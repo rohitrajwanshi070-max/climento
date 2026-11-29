@@ -25,7 +25,10 @@ export function SiteFooter() {
     <footer className="bg-midnight-deep text-ivory">
       <Container className="grid gap-12 py-16 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <Logo tone="light" />
+          {/* The logo is drawn for light backgrounds, so it sits on an ivory plate in the dark footer. */}
+          <div className="inline-block rounded-lg bg-ivory px-5 py-4">
+            <Logo />
+          </div>
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-mist">
             {SITE.tagline} Launching in {SITE.launchRegion}, built to cover all of India.
           </p>
