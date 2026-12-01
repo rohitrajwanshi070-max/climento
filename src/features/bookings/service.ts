@@ -115,7 +115,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
       const commission = splitCommission(total, commissionBps);
       const reference = makeReference();
 
-      const createdBooking = await tx.booking.create({
+      await tx.booking.create({
         data: {
           reference,
           customerId: customer.id,
