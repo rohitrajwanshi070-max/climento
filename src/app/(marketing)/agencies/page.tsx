@@ -74,7 +74,7 @@ export default async function AgenciesPage({ searchParams }: { searchParams: Pro
           </div>
           <div>
             <label htmlFor="agency-city" className="mb-1.5 block text-xs font-semibold text-slate-600">City / town</label>
-            <CityAutocomplete name="city" defaultValue={params.city ?? ""} className={fieldClass} />
+            <CityAutocomplete id="agency-city" name="city" defaultValue={params.city ?? ""} className={fieldClass} />
           </div>
           <div>
             <label htmlFor="agency-sort" className="mb-1.5 block text-xs font-semibold text-slate-600">Sort by</label>
