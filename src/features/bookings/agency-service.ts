@@ -80,8 +80,15 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
       const current = await tx.booking.findFirst({ where: { id: initial.id, agencyId: access.id, status: "PENDING" }, select: { id: true } });
       if (!current) return { ok: false as const, error: "This booking was already processed." };
       if (input.decision === "ACCEPT") {
-        const lockedSlot = await tx.availability.findFirst({ where: { id: slot!.id, status: "AVAILABLE" }, select: { id: true } });
+        const lockedSlot = await tx.availability.findFirst({ where: { id: slot!.id, agencyId: access.id, status: "AVAILABLE" }, select: { id: true } });
         if (!lockedSlot) return { ok: false as const, error: "The slot has just been taken. Refresh the booking inbox." };
+        const competing = await tx.booking.findMany({ where: { id: { not: initial.id }, agencyId: access.id, status: "PENDING", startAt: { lt: initial.endAt }, endAt: { gt: initial.startAt } }, select: { id: true, customer: { select: { userId: true } } } });
+        if (competing.length) {
+          const ids = competing.map((item) => item.id);
+          await tx.booking.updateMany({ where: { id: { in: ids }, status: "PENDING" }, data: { status: "REJECTED", rejectedAt: new Date() } });
+          await tx.bookingHistory.createMany({ data: ids.map((bookingId) => ({ bookingId, fromStatus: "PENDING" as const, toStatus: "REJECTED" as const, actorId: userId, note: "Another agency booking request for this time was accepted" })) });
+          for (const item of competing) await createInAppNotification(tx, { userId: item.customer.userId, type: "BOOKING_REJECTED", title: "Agency time slot no longer available", body: "The agency accepted another request for this time. Please choose a different available slot.", link: "/customer" });
+        }
         await tx.availability.update({ where: { id: lockedSlot.id }, data: { status: "BOOKED" } });
       }
       await tx.booking.update({ where: { id: current.id }, data: { status: input.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", ...(input.decision === "ACCEPT" ? { acceptedAt: new Date() } : { rejectedAt: new Date() }), history: { create: { fromStatus: "PENDING", toStatus: input.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", actorId: userId, note: input.decision === "ACCEPT" ? "Agency accepted booking request" : "Agency rejected booking request" } } } });
