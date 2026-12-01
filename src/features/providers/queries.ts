@@ -15,6 +15,7 @@ export interface ProviderDashboardData {
   draftServices: number;
   portfolioItems: number;
   upcomingBookings: number;
+  pendingBookingRequests: number;
   availableSlots: number;
   startingPrice: string | null;
 }
@@ -33,6 +34,7 @@ const EMPTY: ProviderDashboardData = {
   draftServices: 0,
   portfolioItems: 0,
   upcomingBookings: 0,
+  pendingBookingRequests: 0,
   availableSlots: 0,
   startingPrice: null,
 };
@@ -64,7 +66,7 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
   if (!provider) return EMPTY;
 
   const now = new Date();
-  const [publishedServices, draftServices, upcomingBookings, availableSlots] = await Promise.all([
+  const [publishedServices, draftServices, upcomingBookings, pendingBookingRequests, availableSlots] = await Promise.all([
     prisma.service.count({ where: { providerId: provider.id, status: "PUBLISHED" } }),
     prisma.service.count({ where: { providerId: provider.id, status: "DRAFT" } }),
     prisma.booking.count({
@@ -74,6 +76,7 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
         status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
       },
     }),
+    prisma.booking.count({ where: { providerId: provider.id, status: "PENDING" } }),
     prisma.availability.count({
       where: { providerId: provider.id, status: "AVAILABLE", startsAt: { gte: now } },
     }),
@@ -93,6 +96,7 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
     draftServices,
     portfolioItems: provider._count.portfolios,
     upcomingBookings,
+    pendingBookingRequests,
     availableSlots,
     startingPrice: provider.startingPrice?.toString() ?? null,
   };
