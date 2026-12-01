@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Booking-based customer-professional messaging v1.
+Last updated: Nonce-based CSP and application security headers v1.
 
 ## Phases
 
@@ -15,7 +15,7 @@ Last updated: Booking-based customer-professional messaging v1.
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Booking-scoped customer/professional messaging v1 and in-app notifications implemented; external email/SMS/WhatsApp delivery and real-time push remain |
 | 8 | Reviews, disputes, support tickets and verification workflows | Customer reviews, admin moderation, provider rating aggregates, booking disputes and support ticket workflows v1 implemented; verification workflows remain |
 | 9 | Admin dashboard: users, verification, catalogue, bookings, payments, refunds, promotions, subscriptions, CMS, reports and audit log | Not started (only a protected admin landing page exists). |
-| 10 | Hardening and release: CSP, SEO/structured data per page, caching, end-to-end tests, production deployment | Not started |
+| 10 | Hardening and release: CSP, SEO/structured data per page, caching, end-to-end tests, production deployment | Baseline HTTP security headers plus nonce-based CSP on auth, dashboard, account, messaging and support routes implemented; public SEO-route CSP, E2E coverage, monitoring and release verification remain |
 
 ## What is currently in the repository
 
@@ -56,11 +56,11 @@ Last updated: Booking-based customer-professional messaging v1.
 - `/agency/availability` lets authorized agency owners/members publish agency-wide Available/Blocked time slots for the next 60 days. Public agency service pages now accept customer booking requests against these slots. Requests are stored as agency-owned `PENDING` bookings with package/price snapshots and notify the agency owner.
 - `/agency/bookings` provides a permission-scoped agency inbox. Authorized users can accept/reject pending requests; acceptance locks and reserves the matching agency slot. Authorized staff can assign accepted bookings to active non-owner team members. Assignment is recorded in booking history and notifies the assigned member and customer. Agency bookings remain unpaid until payment integration is implemented.
 
-## Verification status
+### Security hardening v1\n- `next.config.ts` sends `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS, `X-Permitted-Cross-Domain-Policies` and `X-DNS-Prefetch-Control` headers.\n- `src/middleware.ts` preserves the existing early cookie gate and adds a fresh per-request CSP nonce for authentication, account, dashboard, messaging, notification and support routes. The nonce and CSP are forwarded to Next.js so framework scripts can receive the nonce. Production CSP does not enable `unsafe-eval`; development-only eval and HMR websocket sources are enabled only outside production. Cloudinary image, media and upload API origins are explicitly allowed.\n- Nonce CSP is intentionally scoped to application/auth routes for now: Next.js nonce-based CSP requires dynamic rendering, so public SEO pages retain their existing static-generation and caching behavior. Public-route CSP will need a separate strategy before launch.\n\n## Verification status
 
 The repository includes unit tests and Playwright configuration, but the latest branch changes have **not been verified by a full local install/build/test run in this environment**.
 
-Run these on the Windows project folder after pulling the branch. The support, review, dispute, messaging modules and latest marketplace updates need local verification:
+Run these on the Windows project folder after pulling the branch. The support, review, dispute, messaging, CSP middleware and latest marketplace updates need local verification:
 
 ```powershell
 npm install
@@ -84,7 +84,7 @@ Then start the app with `npm run dev` and manually test customer, professional a
 7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
 8. **Add communications and trust features**: customer review submission and admin moderation v1, plus support ticket v1, are implemented; next add disputes, provider replies, messaging, verification and external notification delivery.
 9. **Build real admin controls**: verification queue, user/catalogue moderation, bookings, payments/refunds, CMS, reports and audit logs.
-10. **Release hardening**: CSP, privacy/legal pages, SEO, accessibility, performance, backups, monitoring and deliberate manual deployment.
+10. **Release hardening**: extend CSP to public SEO routes without losing caching, privacy/legal pages, SEO, accessibility, performance, backups, monitoring and deliberate manual deployment.
 
 ## Decisions still needed before launch
 
