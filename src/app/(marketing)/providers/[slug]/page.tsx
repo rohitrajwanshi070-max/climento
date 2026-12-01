@@ -138,6 +138,11 @@ export default async function ProviderProfilePage({ params }: Props) {
             {provider.languages.length ? <p className="mt-4 text-sm text-slate-600"><strong className="text-midnight">Languages:</strong> {provider.languages.join(", ")}</p> : null}
           </section>
 
+          <section className="mt-12">
+            <h2 className="font-display text-2xl font-extrabold text-midnight">Customer reviews</h2>
+            {provider.reviews.length ? <div className="mt-5 space-y-4">{provider.reviews.map((review) => <article key={review.id} className="rounded-2xl border border-midnight/10 bg-white p-5"><p className="text-sm font-bold text-amber-600">{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)} <span className="text-slate-500">{review.rating}/5</span></p>{review.title ? <h3 className="mt-2 font-semibold text-midnight">{review.title}</h3> : null}<p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">{review.body}</p><p className="mt-3 text-xs text-slate-500">By {review.customer.user.name}</p></article>)}</div> : <p className="mt-4 rounded-xl border border-midnight/10 bg-white p-5 text-sm text-slate-600">No published reviews yet.</p>}
+          </section>
+
           <section id="published-services" className="mt-12 scroll-mt-28">
             <h2 className="font-display text-2xl font-extrabold text-midnight">Published services</h2>
             {provider.services.length ? (
