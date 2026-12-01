@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowRight, Bell, LogOut, ShieldCheck } from "lucide-react";
 import { logoutAction } from "@/features/auth/actions";
 import { Logo } from "@/components/ui/logo";
 import { Container } from "@/components/ui/container";
@@ -30,6 +30,10 @@ export function DashboardHome({
         <Container className="flex min-h-[5.25rem] items-center justify-between gap-4">
           <Logo />
           <div className="flex items-center gap-3">
+            <Link href="/notifications" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-midnight/15 px-3 text-sm font-semibold text-midnight transition-colors hover:border-midnight/40 hover:bg-ivory focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-peach">
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Notifications</span>
+            </Link>
             <span className="hidden rounded-full border border-midnight/10 bg-ivory px-3 py-1.5 text-xs font-bold text-midnight sm:inline-flex">
               {roleLabel}
             </span>
