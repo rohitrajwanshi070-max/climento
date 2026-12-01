@@ -43,7 +43,7 @@ export function WhyClimento() {
             />
             <div className="mt-8 rounded-2xl bg-ivory p-6">
               <p className="font-display text-2xl font-extrabold tracking-tight text-midnight">Click Memory Forever.</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">A simple idea at the heart of everything we're building.</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">A simple idea at the heart of everything we&apos;re building.</p>
             </div>
           </div>
           <div className="divide-y divide-midnight/10 border-y border-midnight/10">
