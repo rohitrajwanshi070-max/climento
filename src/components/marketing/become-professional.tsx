@@ -15,7 +15,7 @@ export function BecomeProfessional() {
               Let your work open the next door.
             </h2>
             <p className="mt-5 max-w-xl text-base leading-8 text-mist sm:text-lg">
-              Whether you're an independent creator, a local studio or a full production team, Climento is being built to help the right customers discover your work.
+              Whether you&apos;re an independent creator, a local studio or a full production team, Climento is being built to help the right customers discover your work.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/register/professional" size="lg">
