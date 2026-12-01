@@ -101,7 +101,7 @@ export async function assignAgencyBooking(userId: string, bookingId: string, mem
   if (!booking) return { ok: false, error: "Only accepted agency bookings can be assigned." };
   const member = await prisma.agencyMember.findFirst({ where: { id: memberId, agencyId: access.id, status: "ACTIVE", role: { not: "OWNER" } }, select: { id: true, userId: true } });
   if (!member) return { ok: false, error: "Choose an active team member from this agency." };
-  await prisma.$transaction(async (tx) => {
+  const assigned = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${booking.id} FOR UPDATE`);
     const current = await tx.booking.findFirst({ where: { id: booking.id, agencyId: access.id, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] } }, select: { id: true, status: true } });
     if (!current) throw new Error("BOOKING_NOT_ASSIGNABLE");
