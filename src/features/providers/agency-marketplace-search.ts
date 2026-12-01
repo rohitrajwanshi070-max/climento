@@ -49,7 +49,7 @@ export async function searchMarketplaceAgencies(filters: AgencySearchFilters): P
     OR: [
       { baseDistrict: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } },
       { baseCity: { district: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } } },
-      { serviceAreas: { some: { district: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } } },
+      { serviceAreas: { some: { district: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } } } },
     ],
   });
   if (filters.city?.trim()) {
@@ -57,7 +57,7 @@ export async function searchMarketplaceAgencies(filters: AgencySearchFilters): P
     conditions.push({
       OR: [
         { baseCity: { name: { contains: city, mode: "insensitive" } } },
-        { serviceAreas: { some: { city: { name: { contains: city, mode: "insensitive" } } } },
+        { serviceAreas: { some: { city: { name: { contains: city, mode: "insensitive" } } } } },
       ],
     });
   }
