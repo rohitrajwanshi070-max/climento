@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { depositFor, parsePercentToBps, parseRupees, splitCommission, toDecimalString } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
+import { createInAppNotification } from "@/features/notifications/service";
 import type { BookingRequestInput } from "./schemas";
 
 type BookingResult = { ok: true; reference: string } | { ok: false; error: string };
@@ -51,7 +52,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
           service: {
             select: {
               id: true, title: true, providerId: true,
-              provider: { select: { id: true, displayName: true, commissionRateOverride: true } },
+              provider: { select: { id: true, userId: true, displayName: true, commissionRateOverride: true } },
             },
           },
         },
@@ -114,7 +115,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
       const commission = splitCommission(total, commissionBps);
       const reference = makeReference();
 
-      await tx.booking.create({
+      const createdBooking = await tx.booking.create({
         data: {
           reference,
           customerId: customer.id,
@@ -158,6 +159,14 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
             },
           },
         },
+      });
+
+      await createInAppNotification(tx, {
+        userId: packageRecord.service.provider.userId,
+        type: "BOOKING_REQUESTED",
+        title: "New booking request",
+        body: `A customer has requested ${packageRecord.service.title} for ${input.eventName}.`,
+        link: "/provider/bookings",
       });
 
       return { ok: true as const, reference };
