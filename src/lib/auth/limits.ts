@@ -1,7 +1,7 @@
 import { RateLimitedError } from "@/lib/errors";
 import { createMemoryRateLimiter, RATE_LIMIT_PRESETS, type RateLimiter } from "@/lib/rate-limit";
 
-export type LimiterName = "loginIp" | "loginEmail" | "register" | "passwordReset" | "verificationEmail" | "account";
+export type LimiterName = "loginIp" | "loginEmail" | "register" | "passwordReset" | "verificationEmail" | "account" | "message";
 
 const CONFIG: Record<LimiterName, { limit: number; windowMs: number }> = {
   loginIp: { limit: 20, windowMs: 15 * 60 * 1000 },
@@ -10,6 +10,7 @@ const CONFIG: Record<LimiterName, { limit: number; windowMs: number }> = {
   passwordReset: RATE_LIMIT_PRESETS.passwordReset,
   verificationEmail: { limit: 5, windowMs: 60 * 60 * 1000 },
   account: { limit: 20, windowMs: 60 * 60 * 1000 },
+  message: { limit: 60, windowMs: 10 * 60 * 1000 },
 };
 
 // One set of counters per server process (also survives hot reloads in development).
