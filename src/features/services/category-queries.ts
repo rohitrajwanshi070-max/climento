@@ -33,6 +33,7 @@ export async function getCategoryGroups(): Promise<CategoryGroupDTO[]> {
       id: category.slug,
       slug: category.slug,
       name: category.name,
+      group: category.group,
     })),
   }));
 }
