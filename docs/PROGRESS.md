@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: In-app booking notifications v1.
+Last updated: Customer-requested booking rescheduling v1.
 
 ## Phases
 
@@ -10,7 +10,7 @@ Last updated: In-app booking notifications v1.
 | 2 | Authentication and roles: customer/professional/agency registration, login/logout, hashed passwords, database sessions, email verification and password reset, role guards, protected dashboard entry points | **Core flows and dashboard entry points built; production email and full verification remain.** |
 | 3 | Public marketplace: provider/agency search, filters, sorting, pagination, location autocomplete, public profiles, service detail pages, legal and support pages | Not started (the current Explore page is a category catalogue only). |
 | 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Provider profile editor, portfolio manager, Cloudinary photo/video upload, service listings, package tiers and package add-ons implemented; availability calendar v1 implemented |
-| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer booking request creation, professional booking inbox and provider accept/reject decisions implemented; customer booking details, status timeline and safe cancellation for eligible unpaid PENDING/ACCEPTED bookings implemented; rescheduling and payment/refund lifecycle actions remain |
+| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer booking request creation, professional booking inbox and provider accept/reject decisions implemented; customer booking details, status timeline, safe cancellation for eligible unpaid PENDING/ACCEPTED bookings, and customer-requested rescheduling with professional approval implemented; payment/refund lifecycle actions remain |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Not started |
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | In-app booking notifications v1 implemented; messaging and external delivery remain |
 | 8 | Reviews, disputes, support tickets and verification workflows | Not started |
@@ -39,6 +39,7 @@ Last updated: In-app booking notifications v1.
 
 ### Protected dashboard entry points added
 - `/customer`, `/provider`, `/agency` and `/admin` now have role-protected landing pages.
+- Customer rescheduling v1: customers with a future unpaid ACCEPTED booking can request a different future provider availability slot of the same duration. The original time remains reserved until the professional approves. Professionals review requests in `/provider/bookings`; approval atomically releases the old slot, reserves the new slot, updates the booking schedule and timeline, and notifies the customer. Rejection leaves the original schedule unchanged. A partial unique database index permits only one pending reschedule request per booking. Requests involving recorded/in-progress payments are directed to support.
 - `/notifications` provides a protected in-app notification center for all signed-in account roles, with unread highlighting and a mark-all-as-read action. Booking request, accept, reject (including competing slot requests) and customer cancellation events create notifications transactionally for the other party.
 - Customer dashboard reads the signed-in customer's booking counts, upcoming bookings, recent bookings and saved-creative count from PostgreSQL. Each booking links to `/customer/bookings/[id]`, where only the owning customer can view event details, payment summary and chronological status history. Customers may cancel their own future unpaid PENDING or ACCEPTED bookings with a reason; cancellation is transactional, records history and releases an accepted professional availability slot. If a payment is started/recorded, or the booking has progressed beyond ACCEPTED, online cancellation is blocked and the customer is directed to support. Saved-list management and profile settings are not implemented.
 - Provider dashboard reads the signed-in professional's service counts, portfolio count, upcoming booking count, future available slots, verification state, experience and starting price from PostgreSQL.
@@ -74,7 +75,7 @@ Then start the app with `npm run dev` and manually test customer, professional a
 3. **Build the public marketplace**: real provider/agency listings, category and location filters, sorting, pagination, profile and service pages.
 4. **Continue professional workspace**: refine provider booking management and expand notification preferences and delivery. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
 5. **Build agency workspace**: agency profile, team invites, role permissions, staff assignment and workspace isolation tests.
-6. **Complete customer workspace and booking lifecycle**: booking requests, professional accept/reject decisions, customer booking details, status timeline and safe cancellation for eligible unpaid bookings are implemented; add rescheduling and payment-aware cancellation/refund workflows; basic in-app booking notifications are now implemented.
+6. **Complete customer workspace and booking lifecycle**: booking requests, professional accept/reject decisions, customer booking details, status timeline and safe cancellation for eligible unpaid bookings are implemented; payment-aware cancellation/refund workflows; customer-requested rescheduling with professional approval and basic in-app booking notifications are now implemented.
 7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
 8. **Add communications and trust features**: messaging, notifications, reviews, verification, disputes and support tickets.
 9. **Build real admin controls**: verification queue, user/catalogue moderation, bookings, payments/refunds, CMS, reports and audit logs.
