@@ -5,7 +5,8 @@ import { MapPin } from "lucide-react";
 
 type Suggestion = { city: string; district: string; state: string; label: string };
 
-export function CityAutocomplete({ name = "city", defaultValue = "", className = "" }: {
+export function CityAutocomplete({ id, name = "city", defaultValue = "", className = "" }: {
+  id?: string;
   name?: string;
   defaultValue?: string;
   className?: string;
@@ -45,6 +46,7 @@ export function CityAutocomplete({ name = "city", defaultValue = "", className =
       <div className="relative">
         <MapPin className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" aria-hidden="true" />
         <input
+          id={id}
           name={name}
           value={value}
           onChange={(event) => { setValue(event.target.value); setOpen(true); }}
