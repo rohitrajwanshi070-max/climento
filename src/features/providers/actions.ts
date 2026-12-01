@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { requireRole } from "@/lib/auth/guards";
 import { enforceRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
@@ -30,5 +32,6 @@ export async function updateProviderProfileAction(_previous: FormState, formData
       ? { fieldErrors: { [result.field]: result.error }, values: echoValues(formData) }
       : { error: result.error, values: echoValues(formData) };
   }
+  revalidatePath("/provider");
   return { success: "Your professional profile has been updated.", values: echoValues(formData) };
 }
