@@ -45,5 +45,5 @@ export async function deleteAgencyAvailability(userId: string, slotId: string) {
     if (request) return { ok: false as const, error: "Customers have requested this time. Process those booking requests before removing the slot." };
     await tx.availability.delete({ where: { id: current.id } });
     return { ok: true as const };
-  }, { isolationLevel: "ReadCommitted" });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
