@@ -6,7 +6,11 @@ export const availabilitySlotSchema = z.object({
   endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "Choose a valid end time"),
   status: z.enum(["AVAILABLE", "BLOCKED"]),
   note: z.string().trim().max(240).optional().default(""),
-}).refine((value) => value.endTime > value.startTime, {
+}).refine((value) => {
+  const [year, month, day] = value.date.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return parsed.getUTCFullYear() === year && parsed.getUTCMonth() === month - 1 && parsed.getUTCDate() === day;
+}, { message: "Choose a real calendar date", path: ["date"] }).refine((value) => value.endTime > value.startTime, {
   message: "End time must be later than start time",
   path: ["endTime"],
 });
