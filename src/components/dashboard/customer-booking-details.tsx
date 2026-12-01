@@ -8,6 +8,7 @@ import { initialFormState } from "@/features/auth/form-state";
 import { cancelCustomerBookingAction } from "@/features/bookings/customer-cancellation-actions";
 import { requestCustomerRescheduleAction } from "@/features/bookings/reschedule-actions";
 import { BookingReviewForm } from "@/components/dashboard/booking-review-form";
+import { BookingDisputeForm } from "@/components/dashboard/booking-dispute-form";
 
 type BookingDetails = {
   id: string;
@@ -32,6 +33,7 @@ type BookingDetails = {
   servicePackage: { name: string };
   review: { id: string; rating: number; title: string | null; body: string; status: string; createdAt: Date } | null;
   canReview: boolean;
+  disputes: { id: string; reason: string; description: string | null; status: string; resolution: string | null; createdAt: Date; updatedAt: Date }[];
   payments: { id: string; status: string; amount: string; kind: string; createdAt: Date }[];
   history: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: Date }[];
   canCancel: boolean;
@@ -203,6 +205,18 @@ export function CustomerBookingDetails({ booking }: { booking: BookingDetails })
         <div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><CalendarDays className="h-4 w-4" aria-hidden="true" /> Request created {dateOnly(booking.createdAt)}</div>
       </section>
 
+      {booking.disputes.length > 0 ? <section className="rounded-2xl border border-amber-200 bg-white p-6">
+        <h2 className="font-display text-lg font-extrabold text-midnight">Booking disputes</h2>
+        <div className="mt-4 space-y-4">
+          {booking.disputes.map((dispute) => <article key={dispute.id} className="border-t border-midnight/10 pt-4 first:border-0 first:pt-0">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-peach-deep">{dispute.reason.replaceAll("_", " ")} · {dispute.status.replaceAll("_", " ")}</p>
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{dispute.description}</p>
+            {dispute.resolution ? <div className="mt-3 rounded-xl bg-ivory p-3"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Climento decision</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{dispute.resolution}</p></div> : null}
+            <p className="mt-2 text-xs text-slate-500">Submitted {dateOnly(dispute.createdAt)}</p>
+          </article>)}
+        </div>
+      </section> : null}
+      {booking.disputes.some((dispute) => dispute.status === "OPEN" || dispute.status === "UNDER_REVIEW") ? null : <BookingDisputeForm bookingId={booking.id} />}
       {booking.canReview ? <BookingReviewForm bookingId={booking.id} /> : null}
       {booking.review ? <section className="rounded-2xl border border-midnight/10 bg-white p-6"><h2 className="font-display text-lg font-extrabold text-midnight">Your review</h2><p className="mt-2 text-sm font-semibold text-peach-deep">{"★".repeat(booking.review.rating)}{"☆".repeat(5 - booking.review.rating)} · {booking.review.status.replaceAll("_", " ")}</p>{booking.review.title ? <h3 className="mt-3 font-semibold text-midnight">{booking.review.title}</h3> : null}<p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{booking.review.body}</p><p className="mt-3 text-xs text-slate-500">Submitted {dateOnly(booking.review.createdAt)}. Your review is subject to moderation.</p></section> : null}
       <Link href={`/support?bookingId=${booking.id}`} className="inline-flex min-h-11 items-center justify-center rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight transition hover:border-peach-deep hover:bg-ivory">Need help with this booking? Contact support</Link>
