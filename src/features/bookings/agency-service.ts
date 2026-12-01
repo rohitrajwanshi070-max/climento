@@ -1,5 +1,7 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
+import { depositFor, parsePercentToBps, parseRupees, splitCommission, toDecimalString } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import { agencyMemberCan } from "@/lib/permissions";
@@ -40,19 +42,19 @@ export async function createAgencyBookingRequest(userId: string, input: BookingR
       const settings = await tx.platformSetting.findMany({ where: { key: { in: ["commission.default_bps", "booking.default_deposit_bps"] } }, select: { key: true, value: true } });
       const map = new Map<string, Prisma.JsonValue>(settings.map((item) => [item.key, item.value] as const));
       const bps = (value: Prisma.JsonValue | undefined, fallback: number) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 10000 ? value : fallback;
-      const commissionBps = pkg.service.agency.commissionRateOverride ? Math.round(Number(pkg.service.agency.commissionRateOverride.toString()) * 100) : bps(map.get("commission.default_bps"), 1000);
+      const commissionBps = pkg.service.agency.commissionRateOverride ? parsePercentToBps(pkg.service.agency.commissionRateOverride.toString()) : bps(map.get("commission.default_bps"), 1000);
       const depositBps = bps(map.get("booking.default_deposit_bps"), 3000);
-      const total = Number(pkg.price.toString());
-      const deposit = Math.round(total * depositBps) / 10000;
-      const commission = Math.round(total * commissionBps) / 10000;
-      const reference = `CLM-${cryptoRandom()}`;
+      const total = parseRupees(pkg.price.toString());
+      const deposit = depositFor(total, depositBps);
+      const commission = splitCommission(total, commissionBps);
+      const reference = `CLM-${randomBytes(5).toString("hex").toUpperCase()}`;
       await tx.booking.create({ data: {
         reference, customerId: customer.id, agencyId: pkg.service.agencyId, serviceId: pkg.service.id, packageId: pkg.id, status: "PENDING",
         eventName: input.eventName, eventNotes: input.eventNotes ?? null, guestCount: input.guestCount ?? null,
         startAt: slot.startsAt, endAt: slot.endsAt, venueName: input.venueName ?? null, venueAddress: input.venueAddress ?? null,
-        currency: pkg.currency, subtotal: total.toFixed(2), totalAmount: total.toFixed(2), depositAmount: deposit.toFixed(2),
-        amountPaid: "0.00", commissionRate: (commissionBps / 100).toFixed(2), commissionAmount: commission.toFixed(2),
-        packageSnapshot: { serviceTitle: pkg.service.title, professionalName: pkg.service.agency.name, packageName: pkg.name, tier: pkg.tier, price: total.toFixed(2), currency: pkg.currency, depositPercent: (depositBps / 100).toFixed(2), inclusions: pkg.inclusions },
+        currency: pkg.currency, subtotal: toDecimalString(total), totalAmount: toDecimalString(total), depositAmount: toDecimalString(deposit),
+        amountPaid: "0.00", commissionRate: (commissionBps / 100).toFixed(2), commissionAmount: toDecimalString(commission.commission),
+        packageSnapshot: { serviceTitle: pkg.service.title, professionalName: pkg.service.agency.name, packageName: pkg.name, tier: pkg.tier, price: toDecimalString(total), currency: pkg.currency, depositPercent: (depositBps / 100).toFixed(2), inclusions: pkg.inclusions },
         history: { create: { fromStatus: null, toStatus: "PENDING", actorId: userId, note: "Agency booking request submitted by customer" } },
       } });
       await createInAppNotification(tx, { userId: pkg.service.agency.ownerId, type: "BOOKING_REQUESTED", title: "New agency booking request", body: `A customer requested ${pkg.service.title} for ${input.eventName}.`, link: "/agency/bookings" });
@@ -64,12 +66,8 @@ export async function createAgencyBookingRequest(userId: string, input: BookingR
   }
 }
 
-function cryptoRandom() {
-  return Array.from({ length: 10 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
-}
-
 export async function decideAgencyBooking(userId: string, input: AgencyBookingDecisionInput): Promise<Result> {
-  const access = await getAgencyAccess(userId, "agency.bookings.view");
+  const access = await getAgencyAccess(userId, "agency.bookings.assign");
   if (!access) return { ok: false, error: "You do not have permission to manage this agency's bookings." };
   try {
     return await prisma.$transaction(async (tx) => {
@@ -99,14 +97,18 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
 export async function assignAgencyBooking(userId: string, bookingId: string, memberId: string): Promise<Result> {
   const access = await getAgencyAccess(userId, "agency.bookings.assign");
   if (!access) return { ok: false, error: "You do not have permission to assign agency bookings." };
-  const booking = await prisma.booking.findFirst({ where: { id: bookingId, agencyId: access.id, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] } }, select: { id: true, assignedMemberId: true, customer: { select: { userId: true } }, service: { select: { title: true } } } });
+  const booking = await prisma.booking.findFirst({ where: { id: bookingId, agencyId: access.id, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] } }, select: { id: true, status: true, assignedMemberId: true, customer: { select: { userId: true } }, service: { select: { title: true } } } });
   if (!booking) return { ok: false, error: "Only accepted agency bookings can be assigned." };
   const member = await prisma.agencyMember.findFirst({ where: { id: memberId, agencyId: access.id, status: "ACTIVE", role: { not: "OWNER" } }, select: { id: true, userId: true } });
   if (!member) return { ok: false, error: "Choose an active team member from this agency." };
   await prisma.$transaction(async (tx) => {
-    await tx.booking.update({ where: { id: booking.id }, data: { assignedMemberId: member.id, history: { create: { fromStatus: "ACCEPTED", toStatus: "ACCEPTED", actorId: userId, note: "Agency assigned booking to a team member", metadata: { assignedMemberId: member.id } } } } });
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${booking.id} FOR UPDATE`);
+    const current = await tx.booking.findFirst({ where: { id: booking.id, agencyId: access.id, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] } }, select: { id: true, status: true } });
+    if (!current) throw new Error("BOOKING_NOT_ASSIGNABLE");
+    await tx.booking.update({ where: { id: current.id }, data: { assignedMemberId: member.id, history: { create: { fromStatus: current.status, toStatus: current.status, actorId: userId, note: "Agency assigned booking to a team member", metadata: { assignedMemberId: member.id } } } } });
     await createInAppNotification(tx, { userId: member.userId, type: "SYSTEM", title: "A project has been assigned to you", body: `You have been assigned to ${booking.service.title}.`, link: "/agency/bookings" });
     await createInAppNotification(tx, { userId: booking.customer.userId, type: "SYSTEM", title: "Your agency team is assigned", body: "The agency has assigned a team member to coordinate your project.", link: `/customer/bookings/${booking.id}` });
-  });
+  }).catch((error) => { if (error instanceof Error && error.message === "BOOKING_NOT_ASSIGNABLE") return false; throw error; });
+  if (!assigned) return { ok: false, error: "This booking can no longer be assigned." };
   return { ok: true };
 }
