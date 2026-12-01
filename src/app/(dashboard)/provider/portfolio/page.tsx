@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { ProviderPortfolioManager } from "@/components/dashboard/provider-portfolio-manager";
 import { listProviderPortfolios } from "@/features/providers/portfolio-service";
