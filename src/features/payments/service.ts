@@ -229,6 +229,6 @@ export async function issueAdminRefund(adminId: string, paymentId: string, reaso
     return { ok: true, data: { refundId: reservation.id } };
   } catch (error) {
     console.error("[payments] refund request failed", error);
-    return { ok: false, error: error instanceof Error ? error.message : "We couldn't start the refund." };
+    return { ok: false, error: reservation ? "Razorpay did not confirm the refund request. It remains pending for admin review; check the Razorpay dashboard before retrying." : error instanceof Error ? error.message : "We could not start the refund." };
   }
 }
