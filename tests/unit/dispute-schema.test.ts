@@ -18,11 +18,16 @@ describe("booking dispute schemas", () => {
     }).success).toBe(false);
   });
 
-  it("requires an admin resolution note before a resolved decision", () => {
+  it("requires a useful admin resolution note before a resolved decision", () => {
     expect(updateDisputeSchema.safeParse({
       disputeId: "dispute_123",
       status: "RESOLVED_FOR_CUSTOMER",
       resolution: "ok",
+    }).success).toBe(false);
+    expect(updateDisputeSchema.safeParse({
+      disputeId: "dispute_123",
+      status: "RESOLVED_FOR_CUSTOMER",
+      resolution: "The booking evidence was reviewed and the decision is recorded.",
     }).success).toBe(true);
   });
 
