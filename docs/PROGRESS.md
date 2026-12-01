@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Customer booking details, cancellation and timeline v1.
+Last updated: In-app booking notifications v1.
 
 ## Phases
 
@@ -12,7 +12,7 @@ Last updated: Customer booking details, cancellation and timeline v1.
 | 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Provider profile editor, portfolio manager, Cloudinary photo/video upload, service listings, package tiers and package add-ons implemented; availability calendar v1 implemented |
 | 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer booking request creation, professional booking inbox and provider accept/reject decisions implemented; customer booking details, status timeline and safe cancellation for eligible unpaid PENDING/ACCEPTED bookings implemented; rescheduling and payment/refund lifecycle actions remain |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Not started |
-| 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Not started |
+| 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | In-app booking notifications v1 implemented; messaging and external delivery remain |
 | 8 | Reviews, disputes, support tickets and verification workflows | Not started |
 | 9 | Admin dashboard: users, verification, catalogue, bookings, payments, refunds, promotions, subscriptions, CMS, reports and audit log | Not started (only a protected admin landing page exists). |
 | 10 | Hardening and release: CSP, SEO/structured data per page, caching, end-to-end tests, production deployment | Not started |
@@ -39,6 +39,7 @@ Last updated: Customer booking details, cancellation and timeline v1.
 
 ### Protected dashboard entry points added
 - `/customer`, `/provider`, `/agency` and `/admin` now have role-protected landing pages.
+- `/notifications` provides a protected in-app notification center for all signed-in account roles, with unread highlighting and a mark-all-as-read action. Booking request, accept, reject (including competing slot requests) and customer cancellation events create notifications transactionally for the other party.
 - Customer dashboard reads the signed-in customer's booking counts, upcoming bookings, recent bookings and saved-creative count from PostgreSQL. Each booking links to `/customer/bookings/[id]`, where only the owning customer can view event details, payment summary and chronological status history. Customers may cancel their own future unpaid PENDING or ACCEPTED bookings with a reason; cancellation is transactional, records history and releases an accepted professional availability slot. If a payment is started/recorded, or the booking has progressed beyond ACCEPTED, online cancellation is blocked and the customer is directed to support. Saved-list management and profile settings are not implemented.
 - Provider dashboard reads the signed-in professional's service counts, portfolio count, upcoming booking count, future available slots, verification state, experience and starting price from PostgreSQL.
 - Professional profile editing is available inside `/provider`: display name, headline, bio, experience, public contact number and website. The server action enforces the PROVIDER role, validates fields, rate-limits updates and writes only the signed-in provider's own profile. Profile slugs are updated with collision handling.
@@ -71,9 +72,9 @@ Then start the app with `npm run dev` and manually test customer, professional a
 1. **Verify the foundation and auth flows locally**: install dependencies, validate Prisma, typecheck, lint, run unit tests and production build; fix any failures.
 2. **Finish authentication release readiness**: configure a real production email transport, test verification/reset links, review session expiry and rate limiting, and add account settings screens.
 3. **Build the public marketplace**: real provider/agency listings, category and location filters, sorting, pagination, profile and service pages.
-4. **Continue professional workspace**: refine provider booking management and add response notifications. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
+4. **Continue professional workspace**: refine provider booking management and expand notification preferences and delivery. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
 5. **Build agency workspace**: agency profile, team invites, role permissions, staff assignment and workspace isolation tests.
-6. **Complete customer workspace and booking lifecycle**: booking requests, professional accept/reject decisions, customer booking details, status timeline and safe cancellation for eligible unpaid bookings are implemented; add rescheduling, notification delivery and payment-aware cancellation/refund workflows.
+6. **Complete customer workspace and booking lifecycle**: booking requests, professional accept/reject decisions, customer booking details, status timeline and safe cancellation for eligible unpaid bookings are implemented; add rescheduling and payment-aware cancellation/refund workflows; basic in-app booking notifications are now implemented.
 7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
 8. **Add communications and trust features**: messaging, notifications, reviews, verification, disputes and support tickets.
 9. **Build real admin controls**: verification queue, user/catalogue moderation, bookings, payments/refunds, CMS, reports and audit logs.
