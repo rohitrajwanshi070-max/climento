@@ -157,7 +157,7 @@ export function CustomerBookingDetails({ booking }: { booking: BookingDetails })
       <section className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 sm:p-7">
         <div className="flex items-center gap-2"><Clock3 className="h-5 w-5 text-peach-deep" aria-hidden="true" /><h2 className="font-display text-xl font-extrabold text-midnight">Booking timeline</h2></div>
         <ol className="mt-6 space-y-5">
-          {booking.history.map((entry, index) => (
+          {booking.history.map((entry) => (
             <li key={entry.id} className="relative flex gap-4">
               <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ivory text-peach-deep"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /></span>
               <div className="min-w-0 flex-1 border-b border-midnight/10 pb-5 last:border-0 last:pb-0">
