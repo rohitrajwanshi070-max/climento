@@ -200,6 +200,7 @@ export function CustomerBookingDetails({ booking }: { booking: BookingDetails })
         <div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><CalendarDays className="h-4 w-4" aria-hidden="true" /> Request created {dateOnly(booking.createdAt)}</div>
       </section>
 
+      <Link href={`/support?bookingId=${booking.id}`} className="inline-flex min-h-11 items-center justify-center rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight transition hover:border-peach-deep hover:bg-ivory">Need help with this booking? Contact support</Link>
       {booking.latestRescheduleRequest?.status === "PENDING" ? <section className="rounded-2xl border border-sky-200 bg-sky-50 p-5"><h2 className="font-bold text-midnight">Reschedule request awaiting response</h2><p className="mt-2 text-sm text-slate-700">Requested time: {dateTime(booking.latestRescheduleRequest.proposedStartAt)} – {dateTime(booking.latestRescheduleRequest.proposedEndAt)}</p><p className="mt-1 text-xs text-slate-600">Your original booking time remains reserved until the professional responds.</p></section> : null}
       {booking.canReschedule ? <RescheduleForm booking={booking} /> : null}
       {booking.canCancel ? <CancellationForm booking={booking} /> : null}
