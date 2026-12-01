@@ -38,7 +38,7 @@ async function getPublicService(slug: string) {
         },
       },
       agency: {
-        select: { slug: true, name: true, tagline: true, contactEmail: true, contactPhone: true, websiteUrl: true, verificationStatus: true },
+        select: { slug: true, name: true, tagline: true, contactEmail: true, contactPhone: true, websiteUrl: true, verificationStatus: true, baseDistrict: { select: { name: true, state: { select: { name: true } } } }, baseCity: { select: { name: true, district: { select: { name: true, state: { select: { name: true } } } } } } },
       },
     },
   });
@@ -64,7 +64,13 @@ export default async function PublicServicePage({ params }: Props) {
   const agency = service.agency;
   const ownerName = provider?.displayName ?? agency?.name ?? "Creative professional";
   const ownerHref = provider ? `/providers/${provider.slug}` : agency ? `/agencies/${agency.slug}` : "/explore";
-  const location = provider?.baseDistrict ? `${provider.baseDistrict.name}, ${provider.baseDistrict.state.name}` : "India";
+  const location = provider?.baseDistrict
+    ? `${provider.baseDistrict.name}, ${provider.baseDistrict.state.name}`
+    : agency?.baseCity
+      ? `${agency.baseCity.name}, ${agency.baseCity.district.name}, ${agency.baseCity.district.state.name}`
+      : agency?.baseDistrict
+        ? `${agency.baseDistrict.name}, ${agency.baseDistrict.state.name}`
+        : "India";
   const availableSlots = provider?.availability.filter((slot) =>
     !provider.bookings.some((booking) => booking.startAt < slot.endsAt && booking.endAt > slot.startsAt),
   ) ?? [];
