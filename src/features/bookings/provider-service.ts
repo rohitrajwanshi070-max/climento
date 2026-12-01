@@ -22,7 +22,7 @@ export async function decideProviderBooking(
       });
       if (!ownedBooking) return { ok: false as const, error: "Booking not found or it does not belong to your professional account." };
 
-      await tx.$queryRaw(Prisma.sql\`SELECT "id" FROM "Booking" WHERE "id" = \${ownedBooking.id} FOR UPDATE\`);
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${ownedBooking.id} FOR UPDATE`);
 
       const booking = await tx.booking.findFirst({
         where: { id: ownedBooking.id, provider: { userId } },
@@ -70,7 +70,7 @@ export async function decideProviderBooking(
         return { ok: false as const, error: "The original availability slot is no longer available. Please contact the customer." };
       }
 
-      await tx.$queryRaw(Prisma.sql\`SELECT "id" FROM "Availability" WHERE "id" = \${matchingSlot.id} FOR UPDATE\`);
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${matchingSlot.id} FOR UPDATE`);
 
       const slot = await tx.availability.findFirst({
         where: { id: matchingSlot.id, providerId: booking.providerId, status: "AVAILABLE" },
