@@ -9,7 +9,7 @@ Last updated: Phase 2 foundation and protected dashboard entry points.
 | 1 | Foundation: project scaffold, Prisma schema and migrations, seed, location import tool, design system, homepage, core libraries and tests | **Built; local verification still required.** |
 | 2 | Authentication and roles: customer/professional/agency registration, login/logout, hashed passwords, database sessions, email verification and password reset, role guards, protected dashboard entry points | **Core flows and dashboard entry points built; production email and full verification remain.** |
 | 3 | Public marketplace: provider/agency search, filters, sorting, pagination, location autocomplete, public profiles, service detail pages, legal and support pages | Not started (the current Explore page is a category catalogue only). |
-| 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Provider dashboard v1 and secure professional profile editing built; portfolio/media, services/packages and calendar controls pending |
+| 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Provider profile editor and portfolio project manager built; signed Cloudinary photo/video upload implemented; services/packages and calendar controls pending |
 | 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer dashboard overview v1 built; booking lifecycle not started |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Not started |
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Not started |
@@ -41,7 +41,8 @@ Last updated: Phase 2 foundation and protected dashboard entry points.
 - `/customer`, `/provider`, `/agency` and `/admin` now have role-protected landing pages.
 - Customer dashboard now reads the signed-in customer's booking counts, upcoming bookings, recent bookings and saved-creative count from PostgreSQL. It remains a first dashboard slice: booking actions, saved-list management and profile settings are not implemented.
 - Provider dashboard reads the signed-in professional's service counts, portfolio count, upcoming booking count, future available slots, verification state, experience and starting price from PostgreSQL.
-- Professional profile editing is now available inside `/provider`: display name, headline, bio, experience, public contact number and website. The server action enforces the PROVIDER role, validates fields, rate-limits updates and writes only the signed-in provider's own profile. Profile slugs are updated with collision handling. Portfolio uploads, service/package management and calendar controls remain pending.
+- Professional profile editing is available inside `/provider`: display name, headline, bio, experience, public contact number and website. The server action enforces the PROVIDER role, validates fields, rate-limits updates and writes only the signed-in provider's own profile. Profile slugs are updated with collision handling.
+- `/provider/portfolio` now supports creating, editing, deleting and publishing portfolio projects. Publishing requires at least one ready public media asset. The upload flow uses short-lived signed Cloudinary upload parameters, verifies uploaded resources with Cloudinary's authenticated Admin API, checks file formats and size limits, and stores verified metadata in `MediaAsset`. Image limit: 15 MB; video limit: 100 MB. Cloudinary credentials must be configured in the server environment before uploads can work.
 - Agency and admin dashboards remain protected starter pages only. They do not yet provide agency team tools or admin controls.
 
 ## Verification status
@@ -66,7 +67,7 @@ Then start the app with `npm run dev` and manually test customer, professional a
 1. **Verify the foundation and auth flows locally**: install dependencies, validate Prisma, typecheck, lint, run unit tests and production build; fix any failures.
 2. **Finish authentication release readiness**: configure a real production email transport, test verification/reset links, review session expiry and rate limiting, and add account settings screens.
 3. **Build the public marketplace**: real provider/agency listings, category and location filters, sorting, pagination, profile and service pages.
-4. **Continue professional workspace**: portfolio/media upload, service and package management, then availability calendar. Profile editing is implemented.
+4. **Continue professional workspace**: service and package management, then availability calendar. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
 5. **Build agency workspace**: agency profile, team invites, role permissions, staff assignment and workspace isolation tests.
 6. **Build customer workspace and booking lifecycle**: requests, acceptance/rejection, rescheduling, cancellation, booking timeline and slot protection.
 7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
