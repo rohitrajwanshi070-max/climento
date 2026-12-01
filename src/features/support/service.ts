@@ -30,7 +30,7 @@ export async function getSupportTicketDetails(userId: string, role: Role, ticket
     select: {
       id: true, reference: true, subject: true, status: true, priority: true, createdAt: true, updatedAt: true, closedAt: true,
       requesterId: true,
-      requester: { select: { name: true, email: true } },
+      requester: { select: { id: true, name: true, email: true } },
       booking: { select: { id: true, reference: true, status: true } },
       messages: {
         where: isStaff(role) ? {} : { isInternal: false },
@@ -66,15 +66,12 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
       return { ok: false, error: "That booking could not be found in your account." };
     }
     const reference = `CLM-SUP-${randomBytes(4).toString("hex").toUpperCase()}`;
-    const ticket = await prisma.$transaction(async (tx) => {
-      const created = await tx.supportTicket.create({
-        data: {
-          reference, requesterId: userId, bookingId: input.bookingId || null, subject: input.subject,
-          messages: { create: { authorId: userId, body: input.message } },
-        },
-        select: { id: true },
-      });
-      return created;
+    const ticket = await prisma.supportTicket.create({
+      data: {
+        reference, requesterId: userId, bookingId: input.bookingId || null, subject: input.subject,
+        messages: { create: { authorId: userId, body: input.message } },
+      },
+      select: { id: true },
     });
     return { ok: true, reference, ticketId: ticket.id };
   } catch (error) {
