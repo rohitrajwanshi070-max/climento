@@ -98,6 +98,7 @@ function CancellationForm({ booking }: { booking: BookingDetails }) {
           placeholder="Please tell us why you need to cancel (at least 10 characters)."
           className="w-full rounded-xl border border-midnight/15 bg-white px-4 py-3 text-sm text-midnight outline-none transition focus:border-peach-deep focus:ring-2 focus:ring-peach/40"
         />
+        {state.fieldErrors?.reason ? <p className="text-sm font-medium text-rose-700">{state.fieldErrors.reason}</p> : null}
         <SubmitButton pendingLabel="Cancelling booking...">Confirm cancellation</SubmitButton>
       </form>
     </section>
