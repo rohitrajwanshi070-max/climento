@@ -33,7 +33,7 @@ export async function cancelCustomerBooking(
       if (!initial) {
         return { ok: false as const, error: "Booking not found in your account." };
       }
-      if (!canTransition(initial.status, "CANCELLED") || !["PENDING", "ACCEPTED"].includes(initial.status)) {
+      if (!canTransition(initial.status, "CANCELLED") || (initial.status !== "PENDING" && initial.status !== "ACCEPTED")) {
         return { ok: false as const, error: "This booking can no longer be cancelled from your account. Please contact Climento support for help." };
       }
       if (initial.startAt <= new Date()) {
@@ -74,7 +74,7 @@ export async function cancelCustomerBooking(
         where: { id: initial.id, customer: { userId } },
         select: { id: true, status: true, startAt: true, amountPaid: true },
       });
-      if (!current || !canTransition(current.status, "CANCELLED") || !["PENDING", "ACCEPTED"].includes(current.status)) {
+      if (!current || !canTransition(current.status, "CANCELLED") || (current.status !== "PENDING" && current.status !== "ACCEPTED")) {
         return { ok: false as const, error: "This booking was updated before your cancellation could be completed. Refresh the page to see its latest status." };
       }
       if (current.startAt <= new Date()) {
@@ -82,6 +82,16 @@ export async function cancelCustomerBooking(
       }
       if (Number(current.amountPaid.toString()) > 0) {
         return { ok: false as const, error: "A payment was recorded for this booking. Please contact Climento support for a safe cancellation and refund review." };
+      }
+      const paymentAfterLock = await tx.payment.findFirst({
+        where: {
+          bookingId: current.id,
+          status: { in: ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED"] },
+        },
+        select: { id: true },
+      });
+      if (paymentAfterLock) {
+        return { ok: false as const, error: "A payment was started for this booking. Please contact Climento support so it can be cancelled safely." };
       }
 
       const now = new Date();
