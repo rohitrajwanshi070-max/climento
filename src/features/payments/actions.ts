@@ -1,0 +1,22 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireRole } from "@/lib/auth/guards";
+import { enforceRateLimit } from "@/lib/auth/limits";
+import { RateLimitedError } from "@/lib/errors";
+import { issueAdminRefund } from "./service";
+import type { FormState } from "@/features/auth/form-state";
+
+export async function issueAdminRefundAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  try { enforceRateLimit("account", user.id); }
+  catch (error) { if (error instanceof RateLimitedError) return { error: "Too many refund attempts. Please wait and try again." }; throw error; }
+  const paymentId = String(formData.get("paymentId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!paymentId || paymentId.length > 100) return { error: "Invalid payment reference." };
+  if (reason.length < 10 || reason.length > 200) return { fieldErrors: { reason: "Enter a reason between 10 and 200 characters." } };
+  const result = await issueAdminRefund(user.id, paymentId, reason);
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/admin/payments");
+  return { success: "Refund request sent to Razorpay. The final status will update from its signed webhook." };
+}
