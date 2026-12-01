@@ -21,7 +21,12 @@ type Service = {
   startingPrice: string | null; category: { name: string }; packages: Package[];
 };
 
-function FieldErrors({ errors }: { errors?: Record<string, string> }) {\n  if (!errors || Object.keys(errors).length === 0) return null;\n  return <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"><ul className="list-disc space-y-1 pl-5">{Object.entries(errors).map(([field, message]) => <li key={field}>{message}</li>)}</ul></div>;\n}\n\nfunction rupees(value: string) {
+function FieldErrors({ errors }: { errors?: Record<string, string> }) {
+  if (!errors || Object.keys(errors).length === 0) return null;
+  return <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"><ul className="list-disc space-y-1 pl-5">{Object.entries(errors).map(([field, message]) => <li key={field}>{message}</li>)}</ul></div>;
+}
+
+function rupees(value: string) {
   const amount = Number(value);
   return Number.isFinite(amount) ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount) : value;
 }
