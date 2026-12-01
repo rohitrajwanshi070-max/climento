@@ -31,3 +31,22 @@ export async function getProviderBookings(userId: string) {
     customerName: booking.customer.user.name,
   }));
 }
+
+
+export async function getProviderRescheduleRequests(userId: string) {
+  return prisma.rescheduleRequest.findMany({
+    where: { status: "PENDING", booking: { provider: { userId } } },
+    orderBy: { createdAt: "asc" },
+    take: 50,
+    select: {
+      id: true,
+      proposedStartAt: true,
+      proposedEndAt: true,
+      previousStartAt: true,
+      previousEndAt: true,
+      message: true,
+      createdAt: true,
+      booking: { select: { id: true, reference: true, eventName: true, customer: { select: { user: { select: { name: true } } } }, service: { select: { title: true } } } },
+    },
+  });
+}
