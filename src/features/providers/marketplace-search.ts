@@ -104,7 +104,12 @@ export async function searchMarketplaceProviders(filters: MarketplaceFilters): P
         id: true, slug: true, displayName: true, headline: true, type: true,
         verificationStatus: true, ratingAvg: true, ratingCount: true, startingPrice: true, coverImageUrl: true,
         baseDistrict: { select: { name: true, state: { select: { name: true } } } },
-        baseCity: {\n          select: {\n            name: true,\n            district: { select: { name: true, state: { select: { name: true } } } },\n          },\n        },
+        baseCity: {
+          select: {
+            name: true,
+            district: { select: { name: true, state: { select: { name: true } } } },
+          },
+        },
       },
     }),
     prisma.provider.count({ where }),
