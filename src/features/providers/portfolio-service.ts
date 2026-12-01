@@ -63,9 +63,12 @@ export async function setProviderPortfolioPublished(userId: string, portfolioId:
   const portfolio = await prisma.portfolio.findFirst({ where: { id: portfolioId, provider: { userId } }, select: { id: true } });
   if (!portfolio) return { ok: false as const, error: "Portfolio project not found." };
   if (isPublished) {
-    const count = await prisma.mediaAsset.count({ where: { portfolioId, owner: { id: userId }, status: "READY", visibility: "PUBLIC" } });
+    const count = await prisma.mediaAsset.count({ where: { portfolioId, owner: { id: userId }, status: "READY" } });
     if (count === 0) return { ok: false as const, error: "Add at least one ready public photo or video before publishing this project." };
   }
-  await prisma.portfolio.update({ where: { id: portfolio.id }, data: { isPublished } });
+  await prisma.$transaction([
+    prisma.portfolio.update({ where: { id: portfolio.id }, data: { isPublished } }),
+    prisma.mediaAsset.updateMany({ where: { portfolioId: portfolio.id, status: "READY" }, data: { visibility: isPublished ? "PUBLIC" : "PRIVATE" } }),
+  ]);
   return { ok: true as const };
 }
