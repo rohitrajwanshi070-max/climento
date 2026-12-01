@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, MapPin, Phone, ReceiptText } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, Phone, ReceiptText } from "lucide-react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
 import { cancelCustomerBookingAction } from "@/features/bookings/customer-cancellation-actions";
