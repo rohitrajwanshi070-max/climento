@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
 import { decideProviderBookingAction } from "@/features/bookings/provider-actions";
+import { decideRescheduleRequestAction } from "@/features/bookings/reschedule-actions";
 
 type BookingItem = {
   id: string;
@@ -32,6 +33,39 @@ function dateTime(date: Date) {
 
 function money(value: string) {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(value));
+}
+
+type RescheduleRequestItem = {
+  id: string;
+  proposedStartAt: Date;
+  proposedEndAt: Date;
+  previousStartAt: Date;
+  previousEndAt: Date;
+  message: string | null;
+  createdAt: Date;
+  booking: { id: string; reference: string; eventName: string | null; customer: { user: { name: string } }; service: { title: string } };
+};
+
+function RescheduleCard({ request }: { request: RescheduleRequestItem }) {
+  const [state, action] = useActionState(decideRescheduleRequestAction, initialFormState);
+  return (
+    <article className="rounded-2xl border border-sky-200 bg-white p-5 sm:p-6">
+      <p className="text-xs font-bold uppercase tracking-wide text-peach-deep">{request.booking.reference}</p>
+      <h3 className="mt-2 font-display text-lg font-extrabold text-midnight">{request.booking.eventName || "Creative project"}</h3>
+      <p className="mt-1 text-sm text-slate-600">{request.booking.service.title} · {request.booking.customer.user.name}</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl bg-ivory p-3"><p className="text-xs font-bold uppercase text-slate-500">Current time</p><p className="mt-1 text-sm font-semibold text-midnight">{dateTime(request.previousStartAt)} – {dateTime(request.previousEndAt)}</p></div>
+        <div className="rounded-xl bg-sky-50 p-3"><p className="text-xs font-bold uppercase text-slate-500">Requested time</p><p className="mt-1 text-sm font-semibold text-midnight">{dateTime(request.proposedStartAt)} – {dateTime(request.proposedEndAt)}</p></div>
+      </div>
+      {request.message ? <p className="mt-3 rounded-xl bg-ivory p-3 text-sm leading-6 text-slate-700">{request.message}</p> : null}
+      {state.error ? <div className="mt-3"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
+      {state.success ? <div className="mt-3"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <form action={action}><input type="hidden" name="requestId" value={request.id} /><input type="hidden" name="decision" value="APPROVE" /><SubmitButton pendingLabel="Approving...">Approve new time</SubmitButton></form>
+        <form action={action}><input type="hidden" name="requestId" value={request.id} /><input type="hidden" name="decision" value="REJECT" /><button type="submit" className="inline-flex min-h-12 w-full items-center justify-center rounded-full border border-rose-200 px-5 text-sm font-bold text-rose-700 transition hover:bg-rose-50">Decline request</button></form>
+      </div>
+    </article>
+  );
 }
 
 function BookingCard({ booking }: { booking: BookingItem }) {
@@ -99,7 +133,7 @@ function BookingCard({ booking }: { booking: BookingItem }) {
   );
 }
 
-export function ProviderBookingInbox({ bookings }: { bookings: BookingItem[] }) {
+export function ProviderBookingInbox({ bookings, rescheduleRequests = [] }: { bookings: BookingItem[]; rescheduleRequests?: RescheduleRequestItem[] }) {
   const pending = bookings.filter((booking) => booking.status === "PENDING");
   const other = bookings.filter((booking) => booking.status !== "PENDING");
 
@@ -111,7 +145,7 @@ export function ProviderBookingInbox({ bookings }: { bookings: BookingItem[] }) 
         <p className="mt-2 text-sm leading-6 text-slate-600">Review each customer&apos;s event details and decide whether you can take the booking.</p>
       </section>
 
-      {pending.length ? (
+      {rescheduleRequests.length ? (\n        <section className="space-y-4">\n          <h2 className="font-display text-xl font-extrabold text-midnight">Reschedule requests ({rescheduleRequests.length})</h2>\n          {rescheduleRequests.map((request) => <RescheduleCard key={request.id} request={request} />)}\n        </section>\n      ) : null}\n\n      {pending.length ? (
         <section className="space-y-4">
           <h2 className="font-display text-xl font-extrabold text-midnight">New requests</h2>
           {pending.map((booking) => <BookingCard key={booking.id} booking={booking} />)}
