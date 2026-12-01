@@ -189,6 +189,8 @@ export function CustomerBookingDetails({ booking }: { booking: BookingDetails })
         {booking.cancellationReason ? <div className="mt-5 rounded-xl border border-rose-100 bg-rose-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-rose-700">Cancellation reason</p><p className="mt-1 text-sm leading-6 text-rose-900">{booking.cancellationReason}</p></div> : null}
       </section>
 
+      {booking.status !== "REJECTED" ? <Link href={`/messages/${booking.id}`} className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-midnight px-6 text-sm font-bold text-white transition hover:bg-midnight/90">Open private booking chat</Link> : null}
+
       <section className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 sm:p-7">
         <div className="flex items-center gap-2"><Clock3 className="h-5 w-5 text-peach-deep" aria-hidden="true" /><h2 className="font-display text-xl font-extrabold text-midnight">Booking timeline</h2></div>
         <ol className="mt-6 space-y-5">
