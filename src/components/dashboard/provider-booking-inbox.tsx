@@ -46,7 +46,7 @@ function BookingCard({ booking }: { booking: BookingItem }) {
           <h3 className="mt-2 font-display text-xl font-extrabold text-midnight">{booking.eventName || "Creative project"}</h3>
           <p className="mt-1 text-sm text-slate-600">{booking.service.title} · {booking.servicePackage.name}</p>
         </div>
-        <span className={\`rounded-full px-3 py-1.5 text-xs font-bold \${pending ? "bg-amber-50 text-amber-800" : booking.status === "ACCEPTED" ? "bg-sky-50 text-sky-700" : "bg-rose-50 text-rose-700"}\`}>
+        <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${pending ? "bg-amber-50 text-amber-800" : booking.status === "ACCEPTED" ? "bg-sky-50 text-sky-700" : "bg-rose-50 text-rose-700"}`}>
           {booking.status.replaceAll("_", " ")}
         </span>
       </div>
