@@ -87,7 +87,7 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
     if (!payment) throw new Error("Payment order is not registered in Climento.");
     if (payment.currency !== input.currency || input.currency !== "INR" || Number(parseRupees(payment.amount.toString())) !== input.amount) throw new Error("Captured amount or currency does not match the registered payment order.");
     const changed = await tx.payment.updateMany({
-      where: { id: payment.id, status: { notIn: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } },
+      where: { id: payment.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] } },
       data: { gatewayPaymentId: input.paymentId, status: "CAPTURED", method: paymentMethod(input.method), capturedAt: new Date(), failureReason: null },
     });
     if (changed.count === 0) return { alreadyCaptured: true };
@@ -142,7 +142,7 @@ export async function verifyCustomerCheckout(userId: string, input: { orderId: s
       return { ok: true, data: { status: "CAPTURED" } };
     }
     if (gatewayPayment.status === "authorized") {
-      await prisma.payment.updateMany({ where: { id: payment.id, status: { not: "CAPTURED" } }, data: { gatewayPaymentId: input.paymentId, status: "AUTHORIZED", method: paymentMethod(gatewayPayment.method) } });
+      await prisma.payment.updateMany({ where: { id: payment.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } }, data: { gatewayPaymentId: input.paymentId, status: "AUTHORIZED", method: paymentMethod(gatewayPayment.method) } });
       return { ok: true, data: { status: "AUTHORIZED" } };
     }
     return { ok: false, error: "Razorpay has not confirmed this payment yet. Refresh the booking page in a moment." };
@@ -224,6 +224,7 @@ export async function getAdminPaymentOverview() {
 export async function issueAdminRefund(adminId: string, paymentId: string, reason: string): Promise<Result<{ refundId: string }>> {
   let reservation: { id: string; gatewayPaymentId: string; amount: Prisma.Decimal } | null = null;
   try {
+    razorpayKeyId();
     reservation = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Payment" WHERE "id" = ${paymentId} FOR UPDATE`);
       const payment = await tx.payment.findUnique({ where: { id: paymentId }, select: { id: true, gateway: true, gatewayPaymentId: true, amount: true, amountRefunded: true, status: true, refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { amount: true } } } });
