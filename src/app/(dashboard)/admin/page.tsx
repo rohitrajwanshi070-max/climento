@@ -13,6 +13,7 @@ export default async function AdminDashboardPage() {
         <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">Open support tickets, reply to the requester and update the request status from one inbox.</p>
         <Link href="/admin/reviews" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight transition hover:border-peach-deep hover:bg-ivory">Moderate customer reviews <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
         <Link href="/admin/support" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-midnight px-5 text-sm font-bold text-white transition hover:bg-midnight-raised">Open support inbox <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+        <Link href="/admin/disputes" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight transition hover:border-peach-deep hover:bg-ivory">Manage booking disputes <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
       </section>
     </DashboardHome>
   );
