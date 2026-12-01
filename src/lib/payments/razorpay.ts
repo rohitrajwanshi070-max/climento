@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { verifyCheckoutSignatureWithSecret, verifyWebhookSignatureWithSecret } from "@/lib/payments/signatures";
 import { requireEnv } from "@/lib/env";
 
 type RazorpayOrderResponse = { id: string; amount: number; currency: string; receipt: string; status: string };
@@ -35,21 +35,12 @@ export function razorpayKeyId() {
 
 export function verifyRazorpayCheckoutSignature(orderId: string, paymentId: string, signature: string): boolean {
   const secret = requireEnv("RAZORPAY_KEY_SECRET");
-  const expected = createHmac("sha256", secret).update(`${orderId}|${paymentId}`).digest("hex");
-  return safeHexEqual(expected, signature);
+  return verifyCheckoutSignatureWithSecret(orderId, paymentId, signature, secret);
 }
 
 export function verifyRazorpayWebhookSignature(rawBody: string, signature: string): boolean {
   const secret = requireEnv("RAZORPAY_WEBHOOK_SECRET");
-  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
-  return safeHexEqual(expected, signature);
-}
-
-function safeHexEqual(expected: string, received: string): boolean {
-  if (!/^[a-f0-9]{64}$/i.test(received) || !/^[a-f0-9]{64}$/i.test(expected)) return false;
-  const left = Buffer.from(expected, "hex");
-  const right = Buffer.from(received, "hex");
-  return left.length === right.length && timingSafeEqual(left, right);
+  return verifyWebhookSignatureWithSecret(rawBody, signature, secret);
 }
 
 export function createRazorpayOrder(input: { amount: number; receipt: string; bookingId: string }) {
