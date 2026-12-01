@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
@@ -109,6 +110,7 @@ function BookingCard({ booking }: { booking: BookingItem }) {
       </div>
 
       {booking.eventNotes ? <div className="mt-4 rounded-xl bg-ivory p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Customer requirements</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{booking.eventNotes}</p></div> : null}
+      {booking.status !== "REJECTED" ? <Link href={`/messages/${booking.id}`} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight transition hover:border-peach-deep hover:bg-ivory">Message customer</Link> : null}
 
       {state.error ? <div className="mt-4"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
       {state.success ? <div className="mt-4"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
