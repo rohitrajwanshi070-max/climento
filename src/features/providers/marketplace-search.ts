@@ -47,6 +47,39 @@ export async function searchMarketplaceProviders(filters: MarketplaceFilters): P
   const maxPrice = safePrice(filters.maxPrice);
   const type = providerTypes.includes(filters.type as (typeof providerTypes)[number]) ? filters.type : undefined;
 
+  const conditions: Prisma.ProviderWhereInput[] = [];
+  if (filters.state) conditions.push({
+    OR: [
+      { baseDistrict: { state: { slug: filters.state } } },
+      { baseCity: { district: { state: { slug: filters.state } } } },
+      { serviceAreas: { some: { state: { slug: filters.state } } } },
+    ],
+  });
+  if (filters.district) conditions.push({
+    OR: [
+      { baseDistrict: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } },
+      { baseCity: { district: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } } },
+      { serviceAreas: { some: { district: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } } } },
+    ],
+  });
+  if (filters.city?.trim()) {
+    const city = filters.city.trim().slice(0, 60);
+    conditions.push({
+      OR: [
+        { baseCity: { name: { contains: city, mode: "insensitive" } } },
+        { serviceAreas: { some: { city: { name: { contains: city, mode: "insensitive" } } } } },
+      ],
+    });
+  }
+  if (q) conditions.push({
+    OR: [
+      { displayName: { contains: q, mode: "insensitive" } },
+      { headline: { contains: q, mode: "insensitive" } },
+      { bio: { contains: q, mode: "insensitive" } },
+      { services: { some: { status: "PUBLISHED", OR: [{ title: { contains: q, mode: "insensitive" } }, { summary: { contains: q, mode: "insensitive" } }, { category: { name: { contains: q, mode: "insensitive" } } }] } } },
+    ],
+  });
+
   const where: Prisma.ProviderWhereInput = {
     isActive: true,
     verificationStatus: "VERIFIED",
@@ -54,40 +87,7 @@ export async function searchMarketplaceProviders(filters: MarketplaceFilters): P
     ...(type ? { type } : {}),
     ...(filters.category ? { services: { some: { status: "PUBLISHED", category: { slug: filters.category, isActive: true } } } } : {}),
     ...(minPrice || maxPrice ? { startingPrice: { ...(minPrice ? { gte: minPrice } : {}), ...(maxPrice ? { lte: maxPrice } : {}) } } : {}),
-    ...(filters.state ? {
-      OR: [
-        { baseDistrict: { state: { slug: filters.state } } },
-        { baseCity: { district: { state: { slug: filters.state } } } },
-        { serviceAreas: { some: { state: { slug: filters.state } } } },
-      ],
-    } : {}),
-    ...(filters.district ? {
-      AND: [{
-        OR: [
-          { baseDistrict: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } },
-          { baseCity: { district: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } } },
-          { serviceAreas: { some: { district: { slug: filters.district, ...(filters.state ? { state: { slug: filters.state } } : {}) } } } },
-        ],
-      }],
-    } : {}),
-    ...(filters.city?.trim() ? {
-      AND: [{
-        OR: [
-          { baseCity: { name: { contains: filters.city.trim().slice(0, 60), mode: "insensitive" } } },
-          { serviceAreas: { some: { city: { name: { contains: filters.city.trim().slice(0, 60), mode: "insensitive" } } } } },
-        ],
-      }],
-    } : {}),
-    ...(q ? {
-      AND: [{
-        OR: [
-          { displayName: { contains: q, mode: "insensitive" } },
-          { headline: { contains: q, mode: "insensitive" } },
-          { bio: { contains: q, mode: "insensitive" } },
-          { services: { some: { status: "PUBLISHED", OR: [{ title: { contains: q, mode: "insensitive" } }, { summary: { contains: q, mode: "insensitive" } }, { category: { name: { contains: q, mode: "insensitive" } } }] } } },
-        ],
-      }],
-    } : {}),
+    ...(conditions.length ? { AND: conditions } : {}),
   };
 
   const orderBy: Prisma.ProviderOrderByWithRelationInput[] =
