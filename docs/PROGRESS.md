@@ -82,7 +82,7 @@ Then start the app with `npm run dev` and manually test customer, professional a
 5. **Build agency workspace**: owner dashboard, profile editing, single-use invitation links, member role/permission editing and suspend/reactivate controls are implemented. Next add team-member self-registration, production invitation email, per-member availability, reassignment safeguards and workspace-isolation tests.
 6. **Complete customer workspace and booking lifecycle**: booking requests, professional accept/reject decisions, customer booking details, status timeline and safe cancellation for eligible unpaid bookings are implemented; payment-aware cancellation/refund workflows; customer-requested rescheduling with professional approval and basic in-app booking notifications are now implemented.
 7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
-8. **Add communications and trust features**: customer review submission and admin moderation v1, plus support ticket v1, are implemented; next add disputes, provider replies, messaging, verification and external notification delivery.
+8. **Add communications and trust features**: customer reviews, admin moderation, disputes, support tickets and booking-scoped messaging v1 are implemented; next add verification workflows, evidence attachments and external notification delivery.
 9. **Build real admin controls**: verification queue, user/catalogue moderation, bookings, payments/refunds, CMS, reports and audit logs.
 10. **Release hardening**: extend CSP to public SEO routes without losing caching, privacy/legal pages, SEO, accessibility, performance, backups, monitoring and deliberate manual deployment.
 
@@ -92,7 +92,7 @@ Then start the app with `npm run dev` and manually test customer, professional a
 - Confirm the final official logo artwork and hero photography. Current branding still includes a wordmark/brand mark asset and homepage visual placeholders; inspect the actual local rendering before replacing assets.
 - Production email provider and payment gateway accounts/keys must be configured by the project owner. Never commit secrets to GitHub.
 - A shared rate-limit store is needed before running multiple app instances; current limiter is process-local.
-- Content-Security-Policy still needs to be implemented during hardening.
+- Nonce-based CSP currently protects auth and signed-in application routes. Extend coverage to public SEO routes using a caching-compatible strategy before launch.
 
 ## Deployment rule
 
