@@ -35,6 +35,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
       const packageRecord = await tx.package.findFirst({
         where: {
           id: input.packageId,
+          serviceId: input.serviceId,
           isActive: true,
           service: {
             status: "PUBLISHED",
