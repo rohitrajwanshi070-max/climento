@@ -143,7 +143,7 @@ export function CustomerDashboardContent({ data }: { data: CustomerDashboardData
             </div>
             <h3 className="mt-3 font-display text-lg font-extrabold text-midnight">Find talent closer to your event.</h3>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Browse creative services and send booking requests directly from a verified professional's profile.
+              Browse creative services and send booking requests directly from a verified professional&apos;s profile.
             </p>
             <Link href="/explore" className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-midnight hover:text-peach-deep">
               Browse services <ArrowRight className="h-4 w-4" aria-hidden="true" />
