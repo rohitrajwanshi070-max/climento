@@ -34,8 +34,8 @@ function DisputeDecisionForm({ dispute }: { dispute: DisputeItem }) {
       <label className="block text-xs font-bold uppercase tracking-wide text-slate-500" htmlFor={`dispute-status-${dispute.id}`}>Admin decision</label>
       <select id={`dispute-status-${dispute.id}`} name="status" defaultValue={dispute.status === "OPEN" ? "UNDER_REVIEW" : dispute.status} disabled={!isActive} className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2.5 text-sm text-midnight">
         <option value="UNDER_REVIEW">Under review</option>
-        <option value="RESOLVED_FOR_CUSTOMER">Resolved in customer's favour</option>
-        <option value="RESOLVED_FOR_PROVIDER">Resolved in professional's favour</option>
+        <option value="RESOLVED_FOR_CUSTOMER">Resolved in customer&apos;s favour</option>
+        <option value="RESOLVED_FOR_PROVIDER">Resolved in professional&apos;s favour</option>
         <option value="CLOSED">Close without a decision</option>
       </select>
       <label className="block text-xs font-bold uppercase tracking-wide text-slate-500" htmlFor={`dispute-resolution-${dispute.id}`}>Resolution / admin note</label>
