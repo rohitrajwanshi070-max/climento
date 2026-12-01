@@ -6,6 +6,7 @@ const optionalText = (max: number) => z.preprocess(
 );
 
 export const bookingRequestSchema = z.object({
+  serviceId: z.string().trim().min(1).max(64),
   packageId: z.string().trim().min(1).max(64),
   availabilitySlotId: z.string().trim().min(1).max(64),
   eventName: z.string().trim().min(3, "Tell the professional what the event is").max(120),
