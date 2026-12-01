@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Professional booking inbox and decisions v1.
+Last updated: Customer booking details, cancellation and timeline v1.
 
 ## Phases
 
@@ -10,7 +10,7 @@ Last updated: Professional booking inbox and decisions v1.
 | 2 | Authentication and roles: customer/professional/agency registration, login/logout, hashed passwords, database sessions, email verification and password reset, role guards, protected dashboard entry points | **Core flows and dashboard entry points built; production email and full verification remain.** |
 | 3 | Public marketplace: provider/agency search, filters, sorting, pagination, location autocomplete, public profiles, service detail pages, legal and support pages | Not started (the current Explore page is a category catalogue only). |
 | 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Provider profile editor, portfolio manager, Cloudinary photo/video upload, service listings, package tiers and package add-ons implemented; availability calendar v1 implemented |
-| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer booking request creation, professional booking inbox and provider accept/reject decisions implemented; customer cancellation and remaining lifecycle actions remain |
+| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer booking request creation, professional booking inbox and provider accept/reject decisions implemented; customer booking details, status timeline and safe cancellation for eligible unpaid PENDING/ACCEPTED bookings implemented; rescheduling and payment/refund lifecycle actions remain |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Not started |
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Not started |
 | 8 | Reviews, disputes, support tickets and verification workflows | Not started |
