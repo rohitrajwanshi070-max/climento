@@ -26,6 +26,7 @@ export async function decideRescheduleRequestAction(_previous: FormState, formDa
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const result = await decideRescheduleRequest(user.id, parsed.data.requestId, parsed.data.decision);
   if (!result.ok) return { error: result.error };
-  revalidatePath("/provider"); revalidatePath("/provider/bookings"); revalidatePath("/customer"); revalidatePath("/customer/bookings"); revalidatePath("/notifications");
+  revalidatePath("/provider"); revalidatePath("/provider/bookings"); revalidatePath("/customer"); revalidatePath("/customer/bookings/[id]", "page"); revalidatePath("/notifications");
+  revalidatePath("/providers/[slug]", "page");
   return { success: parsed.data.decision === "APPROVE" ? "The booking has been moved to the requested time." : "The reschedule request was declined. The original booking time is unchanged." };
 }
