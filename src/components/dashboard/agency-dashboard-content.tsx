@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BadgeCheck, BriefcaseBusiness, CalendarDays, ImageIcon, Users } from "lucide-react";
 import { AgencyProfileForm } from "@/components/dashboard/agency-profile-form";
+import { AgencyTeamManager } from "@/components/dashboard/agency-team-manager";
 import { formatINR, parseRupees } from "@/lib/money";
 
 type AgencyData = NonNullable<Awaited<ReturnType<typeof import("@/features/agencies/queries").getAgencyDashboardData>>>;
@@ -35,7 +36,8 @@ export function AgencyDashboardContent({ data }: { data: AgencyData }) {
     <section className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Your people</p><h2 className="mt-2 font-display text-2xl font-extrabold text-midnight">Agency team</h2><p className="mt-2 text-sm text-slate-600">Review the members already linked to this workspace.</p></div><span className="rounded-full bg-ivory px-3 py-2 text-xs font-bold text-slate-600">{data.members.length} shown</span></div>
       {data.members.length ? <div className="mt-6 divide-y divide-midnight/10">{data.members.map((member) => <div key={member.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p className="font-semibold text-midnight">{member.name}{member.title ? <span className="ml-2 text-xs font-normal text-slate-500">· {member.title}</span> : null}</p><p className="mt-1 text-xs text-slate-500">{member.email}</p></div><div className="flex items-center gap-2"><span className="rounded-full bg-ivory px-3 py-1.5 text-xs font-semibold text-slate-700">{member.role.toLowerCase().replaceAll("_", " ")}</span><span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${member.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{member.status.toLowerCase()}</span></div></div>)}</div> : <p className="mt-5 rounded-xl bg-ivory p-4 text-sm text-slate-600">No team members have joined this agency yet.</p>}
-      <p className="mt-5 rounded-xl bg-ivory p-4 text-xs leading-5 text-slate-600">Team invitations, role editing and booking assignments are the next agency-workspace module. Invitation emails are not enabled yet.</p>
+      <AgencyTeamManager isOwner={data.isOwner} members={data.members} invitations={data.invitations} />
+      <p className="mt-5 rounded-xl bg-ivory p-4 text-xs leading-5 text-slate-600">Invitation links can be copied and shared manually. Automatic invitation emails are not enabled in production yet. Booking assignment will be added in a later module.</p>
     </section>
     {data.startingPrice ? <p className="text-xs text-slate-500">Current starting package price: {formatINR(parseRupees(data.startingPrice))}</p> : null}
   </div>;
