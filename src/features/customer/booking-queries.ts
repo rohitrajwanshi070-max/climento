@@ -27,9 +27,10 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
       updatedAt: true,
       service: { select: { title: true } },
       servicePackage: { select: { name: true } },
-      provider: { select: { displayName: true, slug: true, contactPhone: true } },
+      provider: { select: { displayName: true, slug: true, contactPhone: true, availability: { where: { status: "AVAILABLE", startsAt: { gt: new Date() } }, orderBy: { startsAt: "asc" }, take: 30, select: { id: true, startsAt: true, endsAt: true } } } },
       agency: { select: { name: true, slug: true, contactPhone: true } },
       payments: { select: { id: true, status: true, amount: true, kind: true, createdAt: true } },
+      rescheduleRequests: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true, proposedStartAt: true, proposedEndAt: true, message: true, createdAt: true } },
       history: {
         orderBy: { createdAt: "asc" },
         select: { id: true, fromStatus: true, toStatus: true, note: true, createdAt: true },
@@ -42,6 +43,8 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
   const hasPaymentNeedingReview = booking.payments.some((payment) =>
     PAYMENT_STATES_NEEDING_REVIEW.includes(payment.status as (typeof PAYMENT_STATES_NEEDING_REVIEW)[number]),
   );
+  const pendingReschedule = booking.rescheduleRequests[0]?.status === "PENDING";
+  const canReschedule = booking.status === "ACCEPTED" && booking.startAt > new Date() && !hasPaymentNeedingReview && Number(booking.amountPaid.toString()) === 0 && !pendingReschedule && (booking.provider?.availability.length ?? 0) > 0;
   const canCancel =
     (booking.status === "PENDING" || booking.status === "ACCEPTED") &&
     booking.startAt > new Date() &&
@@ -58,6 +61,9 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
       amount: payment.amount.toString(),
     })),
     canCancel,
+    canReschedule,
+    availableRescheduleSlots: booking.provider?.availability ?? [],
+    latestRescheduleRequest: booking.rescheduleRequests[0] ?? null,
     professionalName: booking.provider?.displayName ?? booking.agency?.name ?? "Creative professional",
     professionalSlug: booking.provider?.slug ?? booking.agency?.slug ?? null,
     professionalPhone: booking.provider?.contactPhone ?? booking.agency?.contactPhone ?? null,
