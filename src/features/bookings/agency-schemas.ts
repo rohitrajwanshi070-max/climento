@@ -15,7 +15,7 @@ export const agencyAvailabilitySchema = z.object({
   status: z.enum(["AVAILABLE", "BLOCKED"]),
   note: z.string().trim().max(240).optional().default(""),
 }).refine((v) => {
-  const date = new Date(\`\${v.date}T00:00:00.000Z\`);
+  const date = new Date(v.date + "T00:00:00.000Z");
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === v.date;
 }, { message: "Choose a real calendar date", path: ["date"] }).refine((v) => v.endTime > v.startTime, { message: "End time must be later than start time", path: ["endTime"] });
 export const agencyAvailabilityIdSchema = z.string().trim().min(1).max(64);
