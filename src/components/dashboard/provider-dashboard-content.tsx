@@ -1,6 +1,7 @@
 import { BadgeCheck, BriefcaseBusiness, CalendarDays, Clock3, ImageIcon, IndianRupee, ShieldCheck, Sparkles } from "lucide-react";
 import { formatINR, parseRupees } from "@/lib/money";
 import type { ProviderDashboardData } from "@/features/providers/queries";
+import { ProviderProfileForm } from "@/components/dashboard/provider-profile-form";
 
 const verificationCopy: Record<ProviderDashboardData["verificationStatus"], { label: string; detail: string; className: string }> = {
   UNVERIFIED: { label: "Not submitted", detail: "Complete your profile and prepare your verification documents.", className: "bg-amber-50 text-amber-800" },
@@ -70,6 +71,22 @@ export function ProviderDashboardContent({ data }: { data: ProviderDashboardData
         <StatCard label="Starting price" value={data.startingPrice ? formatINR(parseRupees(data.startingPrice)) : "Not set"} detail="Based on your active service packages" icon={IndianRupee} />
       </section>
 
+      <section id="professional-profile" className="scroll-mt-8 rounded-[1.6rem] border border-midnight/10 bg-white p-6 shadow-[0_12px_36px_rgba(16,28,44,0.04)] sm:p-8">
+        <div className="mb-6 max-w-2xl">
+          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Profile settings</p>
+          <h2 className="mt-2 font-display text-2xl font-extrabold text-midnight">Edit your professional profile</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">These details help customers understand your creative work and contact your business. Changes are saved to your Climento account.</p>
+        </div>
+        <ProviderProfileForm profile={{
+          displayName: data.displayName,
+          headline: data.headline,
+          bio: data.bio,
+          experienceYears: data.experienceYears,
+          websiteUrl: data.websiteUrl,
+          contactPhone: data.contactPhone,
+        }} />
+      </section>
+
       <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <div className="rounded-[1.6rem] bg-midnight p-6 text-white shadow-[0_12px_36px_rgba(16,28,44,0.10)] sm:p-8">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/10 text-peach">
@@ -92,7 +109,7 @@ export function ProviderDashboardContent({ data }: { data: ProviderDashboardData
             <li className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-peach-deep" />Keep your service locations and calendar ready.</li>
           </ul>
           <div className="mt-6 rounded-xl bg-ivory p-4 text-xs leading-5 text-slate-600">
-            These are preparation tips only. Editing and publishing controls are not active yet.
+            Keep your profile accurate and your portfolio focused on your best work. Publishing and booking tools will be added in their dedicated modules.
           </div>
         </div>
       </section>
