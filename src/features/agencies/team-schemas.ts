@@ -1,10 +1,9 @@
 import { z } from "zod";
-import { AGENCY_MEMBER_ROLES } from "@/constants/roles";
 import { AGENCY_PERMISSIONS } from "@/lib/permissions";
 
 export const inviteAgencyMemberSchema = z.object({
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
-  role: z.enum(AGENCY_MEMBER_ROLES.filter((role) => role !== "OWNER") as [Exclude<(typeof AGENCY_MEMBER_ROLES)[number], "OWNER">, ...Exclude<(typeof AGENCY_MEMBER_ROLES)[number], "OWNER">[]]),
+  role: z.enum(["MANAGER", "COORDINATOR", "PHOTOGRAPHER", "VIDEOGRAPHER", "EDITOR"]),
 });
 
 export const updateAgencyMemberSchema = z.object({
