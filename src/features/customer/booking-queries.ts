@@ -1,0 +1,65 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+
+const PAYMENT_STATES_NEEDING_REVIEW = ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED"] as const;
+
+export async function getCustomerBookingDetails(userId: string, bookingId: string) {
+  const booking = await prisma.booking.findFirst({
+    where: { id: bookingId, customer: { userId } },
+    select: {
+      id: true,
+      reference: true,
+      status: true,
+      eventName: true,
+      eventNotes: true,
+      guestCount: true,
+      startAt: true,
+      endAt: true,
+      venueName: true,
+      venueAddress: true,
+      totalAmount: true,
+      depositAmount: true,
+      amountPaid: true,
+      currency: true,
+      cancellationReason: true,
+      cancelledAt: true,
+      createdAt: true,
+      updatedAt: true,
+      service: { select: { title: true } },
+      servicePackage: { select: { name: true } },
+      provider: { select: { displayName: true, slug: true, contactPhone: true } },
+      agency: { select: { name: true, slug: true, contactPhone: true } },
+      payments: { select: { id: true, status: true, amount: true, kind: true, createdAt: true } },
+      history: {
+        orderBy: { createdAt: "asc" },
+        select: { id: true, fromStatus: true, toStatus: true, note: true, createdAt: true },
+      },
+    },
+  });
+
+  if (!booking) return null;
+
+  const hasPaymentNeedingReview = booking.payments.some((payment) =>
+    PAYMENT_STATES_NEEDING_REVIEW.includes(payment.status as (typeof PAYMENT_STATES_NEEDING_REVIEW)[number]),
+  );
+  const canCancel =
+    (booking.status === "PENDING" || booking.status === "ACCEPTED") &&
+    booking.startAt > new Date() &&
+    !hasPaymentNeedingReview &&
+    Number(booking.amountPaid.toString()) === 0;
+
+  return {
+    ...booking,
+    totalAmount: booking.totalAmount.toString(),
+    depositAmount: booking.depositAmount.toString(),
+    amountPaid: booking.amountPaid.toString(),
+    payments: booking.payments.map((payment) => ({
+      ...payment,
+      amount: payment.amount.toString(),
+    })),
+    canCancel,
+    professionalName: booking.provider?.displayName ?? booking.agency?.name ?? "Creative professional",
+    professionalSlug: booking.provider?.slug ?? booking.agency?.slug ?? null,
+    professionalPhone: booking.provider?.contactPhone ?? booking.agency?.contactPhone ?? null,
+  };
+}
