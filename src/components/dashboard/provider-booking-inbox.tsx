@@ -145,7 +145,14 @@ export function ProviderBookingInbox({ bookings, rescheduleRequests = [] }: { bo
         <p className="mt-2 text-sm leading-6 text-slate-600">Review each customer&apos;s event details and decide whether you can take the booking.</p>
       </section>
 
-      {rescheduleRequests.length ? (\n        <section className="space-y-4">\n          <h2 className="font-display text-xl font-extrabold text-midnight">Reschedule requests ({rescheduleRequests.length})</h2>\n          {rescheduleRequests.map((request) => <RescheduleCard key={request.id} request={request} />)}\n        </section>\n      ) : null}\n\n      {pending.length ? (
+      {rescheduleRequests.length ? (
+        <section className="space-y-4">
+          <h2 className="font-display text-xl font-extrabold text-midnight">Reschedule requests ({rescheduleRequests.length})</h2>
+          {rescheduleRequests.map((request) => <RescheduleCard key={request.id} request={request} />)}
+        </section>
+      ) : null}
+
+      {pending.length ? (
         <section className="space-y-4">
           <h2 className="font-display text-xl font-extrabold text-midnight">New requests</h2>
           {pending.map((booking) => <BookingCard key={booking.id} booking={booking} />)}
