@@ -26,6 +26,7 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
       createdAt: true,
       updatedAt: true,
       service: { select: { title: true } },
+      review: { select: { id: true, rating: true, title: true, body: true, status: true, createdAt: true } },
       servicePackage: { select: { name: true } },
       provider: { select: { displayName: true, slug: true, contactPhone: true, availability: { where: { status: "AVAILABLE", startsAt: { gt: new Date() } }, orderBy: { startsAt: "asc" }, take: 30, select: { id: true, startsAt: true, endsAt: true } } } },
       agency: { select: { name: true, slug: true, contactPhone: true } },
