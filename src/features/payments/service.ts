@@ -164,11 +164,25 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
       const entity = root.payload?.refund?.entity;
       if (entity?.id) {
         await prisma.$transaction(async (tx) => {
-          const refund = await tx.refund.findUnique({ where: { gatewayRefundId: entity.id }, select: { id: true, paymentId: true, amount: true, status: true } });
-          if (!refund || refund.status === "PROCESSED" || refund.status === "FAILED") return;
+          const refund = await tx.refund.findUnique({ where: { gatewayRefundId: entity.id }, select: { id: true, paymentId: true, bookingId: true, amount: true, status: true } });
+          if (!refund) throw new Error("Razorpay refund is not linked yet; retry this webhook after the refund record is linked.");
+          if (refund.status === "PROCESSED" || refund.status === "FAILED") return;
+          if (typeof entity.amount === "number" && entity.amount !== Number(parseRupees(refund.amount.toString()))) throw new Error("Razorpay refund amount does not match the recorded refund.");
           const processed = eventType === "refund.processed";
           await tx.refund.update({ where: { id: refund.id }, data: { status: processed ? "PROCESSED" : "FAILED", processedAt: processed ? new Date() : null } });
-          if (processed) await tx.payment.update({ where: { id: refund.paymentId }, data: { amountRefunded: { increment: refund.amount }, status: "PARTIALLY_REFUNDED" } });
+          if (processed) {
+            const payment = await tx.payment.findUniqueOrThrow({ where: { id: refund.paymentId }, select: { amount: true, amountRefunded: true } });
+            const nextRefunded = payment.amountRefunded.add(refund.amount);
+            const fullyRefunded = nextRefunded.greaterThanOrEqualTo(payment.amount);
+            await tx.payment.update({ where: { id: refund.paymentId }, data: { amountRefunded: { increment: refund.amount }, status: fullyRefunded ? "REFUNDED" : "PARTIALLY_REFUNDED" } });
+            if (fullyRefunded) {
+              const booking = await tx.booking.findUnique({ where: { id: refund.bookingId }, select: { id: true, status: true, customer: { select: { userId: true } } } });
+              if (booking && booking.status !== "REFUNDED") {
+                await tx.booking.update({ where: { id: booking.id }, data: { status: "REFUNDED", history: { create: { fromStatus: booking.status, toStatus: "REFUNDED", note: "The captured payment was fully refunded through Razorpay." } } } });
+                await createInAppNotification(tx, { userId: booking.customer.userId, type: "REFUND_UPDATE", title: "Refund completed", body: "Razorpay confirmed your refund. Check the original payment method for the credit.", link: "/customer/bookings/" + booking.id });
+              }
+            }
+          }
         });
       }
     }
@@ -214,7 +228,6 @@ export async function issueAdminRefund(adminId: string, paymentId: string, reaso
     await prisma.auditLog.create({ data: { actorId: adminId, action: "payment.refund.request", entityType: "Payment", entityId: paymentId, metadata: { refundId: reservation.id, amount: reservation.amount.toString(), gatewayRefundId: response.id } } });
     return { ok: true, data: { refundId: reservation.id } };
   } catch (error) {
-    if (reservation) await prisma.refund.updateMany({ where: { id: reservation.id, status: "PENDING" }, data: { status: "FAILED" } }).catch(() => undefined);
     console.error("[payments] refund request failed", error);
     return { ok: false, error: error instanceof Error ? error.message : "We couldn't start the refund." };
   }
