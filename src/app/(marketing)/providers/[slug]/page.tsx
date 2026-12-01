@@ -126,7 +126,7 @@ export default async function ProviderProfilePage({ params }: Props) {
             {provider.languages.length ? <p className="mt-4 text-sm text-slate-600"><strong className="text-midnight">Languages:</strong> {provider.languages.join(", ")}</p> : null}
           </section>
 
-          <section className="mt-12">
+          <section id="published-services" className="mt-12 scroll-mt-28">
             <h2 className="font-display text-2xl font-extrabold text-midnight">Published services</h2>
             {provider.services.length ? (
               <div className="mt-5 grid gap-5 sm:grid-cols-2">
