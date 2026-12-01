@@ -51,6 +51,9 @@ function BookingRow({ booking }: { booking: CustomerBookingSummary }) {
           <span aria-hidden="true">·</span>
           Ref. {booking.reference}
         </p>
+        <Link href={`/customer/bookings/${booking.id}`} className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-peach-deep hover:underline">
+          View booking details <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
       </div>
       <p className="shrink-0 font-display text-lg font-extrabold text-midnight">{formatINR(parseRupees(booking.totalAmount))}</p>
     </li>
