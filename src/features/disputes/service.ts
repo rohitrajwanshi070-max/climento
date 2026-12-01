@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { DisputeStatus, Role } from "@prisma/client";
+import { Prisma, type DisputeStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import type { OpenDisputeInput, UpdateDisputeInput } from "./schemas";
@@ -11,6 +11,7 @@ const ACTIVE_DISPUTE_STATUSES: DisputeStatus[] = ["OPEN", "UNDER_REVIEW"];
 export async function openBookingDispute(userId: string, input: OpenDisputeInput): Promise<Result> {
   try {
     return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${input.bookingId} FOR UPDATE`);
       const booking = await tx.booking.findFirst({
         where: { id: input.bookingId, customer: { userId } },
         select: {
@@ -90,7 +91,7 @@ export async function updateDisputeByAdmin(adminId: string, input: UpdateDispute
         select: { id: true, status: true, openedById: true, booking: { select: { reference: true } } },
       });
       if (!dispute) return { ok: false as const, error: "Dispute not found." };
-      if (!ACTIVE_DISPUTE_STATUSES.includes(dispute.status) && dispute.status !== "CLOSED") {
+      if (!ACTIVE_DISPUTE_STATUSES.includes(dispute.status)) {
         return { ok: false as const, error: "This dispute has already been resolved." };
       }
       await tx.dispute.update({
