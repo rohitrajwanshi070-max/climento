@@ -1,0 +1,47 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+
+export async function getAgencyDashboardData(userId: string) {
+  const agency = await prisma.agency.findFirst({
+    where: {
+      isActive: true,
+      OR: [{ ownerId: userId }, { members: { some: { userId, status: "ACTIVE" } } }],
+    },
+    select: {
+      id: true, ownerId: true, name: true, slug: true, tagline: true, description: true,
+      websiteUrl: true, contactEmail: true, contactPhone: true, addressLine: true,
+      verificationStatus: true, ratingAvg: true, ratingCount: true, startingPrice: true,
+      _count: { select: { services: true, portfolios: true, bookings: true, members: true } },
+      members: {
+        where: { status: { in: ["ACTIVE", "INVITED"] } },
+        orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+        take: 30,
+        select: {
+          id: true, role: true, status: true, title: true,
+          user: { select: { name: true, email: true } },
+        },
+      },
+    },
+  });
+  if (!agency) return null;
+
+  const [publishedServices, pendingBookings, pendingInvitations] = await Promise.all([
+    prisma.service.count({ where: { agencyId: agency.id, status: "PUBLISHED" } }),
+    prisma.booking.count({ where: { agencyId: agency.id, status: "PENDING" } }),
+    prisma.agencyInvitation.count({ where: { agencyId: agency.id, status: "PENDING", expiresAt: { gt: new Date() } } }),
+  ]);
+
+  return {
+    ...agency,
+    publishedServices,
+    pendingBookings,
+    pendingInvitations,
+    isOwner: agency.ownerId === userId,
+    ratingAvg: agency.ratingAvg.toString(),
+    startingPrice: agency.startingPrice?.toString() ?? null,
+    members: agency.members.map((member) => ({
+      id: member.id, role: member.role, status: member.status, title: member.title,
+      name: member.user.name, email: member.user.email,
+    })),
+  };
+}
