@@ -1,0 +1,139 @@
+import "server-only";
+
+import { randomBytes } from "node:crypto";
+import type { Role, TicketStatus } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { createInAppNotification } from "@/features/notifications/service";
+import type { CreateSupportTicketInput, SupportMessageInput } from "./schemas";
+
+const STAFF_ROLES: Role[] = ["ADMIN", "SUPER_ADMIN"];
+const isStaff = (role: Role) => STAFF_ROLES.includes(role);
+type Result = { ok: true; reference?: string } | { ok: false; error: string };
+
+export async function getSupportTickets(userId: string, role: Role) {
+  return prisma.supportTicket.findMany({
+    where: isStaff(role) ? {} : { requesterId: userId },
+    orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
+    take: 100,
+    select: {
+      id: true, reference: true, subject: true, status: true, priority: true, createdAt: true, updatedAt: true,
+      requester: { select: { name: true, email: true } },
+      booking: { select: { reference: true } },
+      _count: { select: { messages: true } },
+    },
+  });
+}
+
+export async function getSupportTicketDetails(userId: string, role: Role, ticketId: string) {
+  const ticket = await prisma.supportTicket.findFirst({
+    where: { id: ticketId, ...(isStaff(role) ? {} : { requesterId: userId }) },
+    select: {
+      id: true, reference: true, subject: true, status: true, priority: true, createdAt: true, updatedAt: true, closedAt: true,
+      requesterId: true,
+      requester: { select: { name: true, email: true } },
+      booking: { select: { id: true, reference: true, status: true } },
+      messages: {
+        where: isStaff(role) ? {} : { isInternal: false },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, body: true, isInternal: true, createdAt: true, author: { select: { id: true, name: true, role: true } } },
+      },
+    },
+  });
+  if (!ticket) return null;
+  return { ...ticket, isStaff: isStaff(role), isRequester: ticket.requesterId === userId };
+}
+
+async function userCanAccessBooking(userId: string, role: Role, bookingId: string) {
+  if (role === "ADMIN" || role === "SUPER_ADMIN") return true;
+  const booking = await prisma.booking.findFirst({
+    where: {
+      id: bookingId,
+      OR: [
+        { customer: { userId } },
+        { provider: { userId } },
+        { agency: { ownerId: userId } },
+        { agency: { members: { some: { userId, status: "ACTIVE" } } } },
+      ],
+    },
+    select: { id: true },
+  });
+  return Boolean(booking);
+}
+
+export async function createSupportTicket(userId: string, role: Role, input: CreateSupportTicketInput): Promise<Result & { ticketId?: string }> {
+  try {
+    if (input.bookingId && !(await userCanAccessBooking(userId, role, input.bookingId))) {
+      return { ok: false, error: "That booking could not be found in your account." };
+    }
+    const reference = `CLM-SUP-${randomBytes(4).toString("hex").toUpperCase()}`;
+    const ticket = await prisma.$transaction(async (tx) => {
+      const created = await tx.supportTicket.create({
+        data: {
+          reference, requesterId: userId, bookingId: input.bookingId || null, subject: input.subject,
+          messages: { create: { authorId: userId, body: input.message } },
+        },
+        select: { id: true },
+      });
+      return created;
+    });
+    return { ok: true, reference, ticketId: ticket.id };
+  } catch (error) {
+    console.error("[support] ticket creation failed", error);
+    return { ok: false, error: "We couldn't create your support request. Please try again." };
+  }
+}
+
+export async function replyToSupportTicket(userId: string, role: Role, input: SupportMessageInput): Promise<Result> {
+  try {
+    const staff = isStaff(role);
+    const ticket = await prisma.supportTicket.findFirst({
+      where: { id: input.ticketId, ...(staff ? {} : { requesterId: userId }) },
+      select: { id: true, requesterId: true, assigneeId: true, status: true, reference: true },
+    });
+    if (!ticket) return { ok: false, error: "Support request not found." };
+    if (ticket.status === "CLOSED") return { ok: false, error: "This request is closed. Create a new support request if you still need help." };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.supportTicketMessage.create({ data: { ticketId: ticket.id, authorId: userId, body: input.message } });
+      const nextStatus: TicketStatus = staff ? "WAITING_ON_CUSTOMER" : "IN_PROGRESS";
+      await tx.supportTicket.update({ where: { id: ticket.id }, data: { status: nextStatus, closedAt: null } });
+      if (staff) {
+        await createInAppNotification(tx, {
+          userId: ticket.requesterId, type: "SUPPORT_UPDATE", title: "Climento support replied",
+          body: `There is a new reply on support request ${ticket.reference}.`, link: `/support/${ticket.id}`,
+        });
+      } else if (ticket.assigneeId) {
+        await createInAppNotification(tx, {
+          userId: ticket.assigneeId, type: "SUPPORT_UPDATE", title: "Customer replied to a support request",
+          body: `A new reply was added to ${ticket.reference}.`, link: "/admin/support",
+        });
+      }
+    });
+    return { ok: true };
+  } catch (error) {
+    console.error("[support] ticket reply failed", error);
+    return { ok: false, error: "We couldn't send your reply. Please try again." };
+  }
+}
+
+export async function updateSupportTicketStatus(userId: string, ticketId: string, status: TicketStatus): Promise<Result> {
+  try {
+    const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId }, select: { id: true, requesterId: true, reference: true } });
+    if (!ticket) return { ok: false, error: "Support request not found." };
+    await prisma.$transaction(async (tx) => {
+      await tx.supportTicket.update({
+        where: { id: ticket.id },
+        data: { status, assigneeId: userId, closedAt: status === "CLOSED" ? new Date() : null },
+      });
+      await createInAppNotification(tx, {
+        userId: ticket.requesterId, type: "SUPPORT_UPDATE", title: "Support request status updated",
+        body: `Request ${ticket.reference} is now ${status.replaceAll("_", " ").toLowerCase()}.`,
+        link: `/support/${ticket.id}`,
+      });
+    });
+    return { ok: true };
+  } catch (error) {
+    console.error("[support] status update failed", error);
+    return { ok: false, error: "We couldn't update this support request. Please try again." };
+  }
+}
