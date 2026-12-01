@@ -1,0 +1,102 @@
+import Link from "next/link";
+import { ArrowRight, BadgeCheck, BriefcaseBusiness, CalendarDays, Clock3, ImageIcon, IndianRupee, ShieldCheck, Sparkles } from "lucide-react";
+import { formatINR, parseRupees } from "@/lib/money";
+import type { ProviderDashboardData } from "@/features/providers/queries";
+
+const verificationCopy: Record<ProviderDashboardData["verificationStatus"], { label: string; detail: string; className: string }> = {
+  UNVERIFIED: { label: "Not submitted", detail: "Complete your profile and prepare your verification documents.", className: "bg-amber-50 text-amber-800" },
+  PENDING: { label: "Under review", detail: "Your submitted details are waiting for the Climento team to review.", className: "bg-sky-50 text-sky-700" },
+  VERIFIED: { label: "Verified", detail: "Your professional account has been verified.", className: "bg-emerald-50 text-emerald-700" },
+  REJECTED: { label: "Action required", detail: "Please review the verification decision and update your details.", className: "bg-rose-50 text-rose-700" },
+};
+
+function StatCard({ label, value, detail, icon: Icon }: {
+  label: string;
+  value: number | string;
+  detail: string;
+  icon: typeof BriefcaseBusiness;
+}) {
+  return (
+    <article className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-[0_8px_28px_rgba(16,28,44,0.035)]">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-slate-600">{label}</p>
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-ivory text-midnight">
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+      </div>
+      <p className="mt-4 font-display text-3xl font-extrabold tracking-tight text-midnight">{value}</p>
+      <p className="mt-1 text-xs text-slate-500">{detail}</p>
+    </article>
+  );
+}
+
+export function ProviderDashboardContent({ data }: { data: ProviderDashboardData }) {
+  const verification = verificationCopy[data.verificationStatus];
+
+  if (!data.profileExists) {
+    return (
+      <section className="mt-10 max-w-3xl rounded-[1.6rem] border border-amber-200 bg-amber-50 p-6 sm:p-8">
+        <h2 className="font-display text-xl font-extrabold text-midnight">Professional profile not found</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-700">
+          Your login is active, but Climento could not find a professional profile linked to this account. Please contact support so the account can be checked.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <div className="mt-10 space-y-8">
+      <section className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 shadow-[0_12px_36px_rgba(16,28,44,0.04)] sm:p-8">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Professional profile</p>
+            <h2 className="mt-2 font-display text-2xl font-extrabold text-midnight">{data.displayName}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{data.headline || "Add a professional headline to introduce your creative services."}</p>
+            <p className="mt-3 text-xs text-slate-500">{data.experienceYears} years of experience</p>
+          </div>
+          <span className={`inline-flex w-fit shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-bold ${verification.className}`}>
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            {verification.label}
+          </span>
+        </div>
+        <p className="mt-5 border-t border-midnight/10 pt-4 text-sm leading-6 text-slate-600">{verification.detail}</p>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Professional account overview">
+        <StatCard label="Total services" value={data.totalServices} detail={`${data.publishedServices} published · ${data.draftServices} drafts`} icon={BriefcaseBusiness} />
+        <StatCard label="Portfolio projects" value={data.portfolioItems} detail="Creative work saved to your profile" icon={ImageIcon} />
+        <StatCard label="Upcoming bookings" value={data.upcomingBookings} detail="Requests and active future events" icon={CalendarDays} />
+        <StatCard label="Available time slots" value={data.availableSlots} detail="Future availability entries" icon={Clock3} />
+        <StatCard label="Experience" value={`${data.experienceYears} yrs`} detail="Years in your creative profession" icon={BadgeCheck} />
+        <StatCard label="Starting price" value={data.startingPrice ? formatINR(parseRupees(data.startingPrice)) : "Not set"} detail="Based on your active service packages" icon={IndianRupee} />
+      </section>
+
+      <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
+        <div className="rounded-[1.6rem] bg-midnight p-6 text-white shadow-[0_12px_36px_rgba(16,28,44,0.10)] sm:p-8">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/10 text-peach">
+            <Sparkles className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <h2 className="mt-5 font-display text-xl font-extrabold">Build a profile customers remember.</h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-white/70">
+            A complete profile, strong portfolio and clear service packages will help customers understand your work.
+          </p>
+          <p className="mt-5 text-xs font-semibold text-white/60">Profile editing, portfolio uploads and service publishing are the next modules under development.</p>
+        </div>
+
+        <div className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 sm:p-8">
+          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Next steps</p>
+          <h2 className="mt-2 font-display text-xl font-extrabold text-midnight">Prepare your professional account</h2>
+          <ul className="mt-5 space-y-3 text-sm leading-6 text-slate-600">
+            <li className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-peach-deep" />Add your professional headline and introduction.</li>
+            <li className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-peach-deep" />Prepare high-quality portfolio photos and videos.</li>
+            <li className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-peach-deep" />Decide your services, packages and starting prices.</li>
+            <li className="flex gap-3"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-peach-deep" />Keep your service locations and calendar ready.</li>
+          </ul>
+          <div className="mt-6 rounded-xl bg-ivory p-4 text-xs leading-5 text-slate-600">
+            These are preparation tips only. Editing and publishing controls are not active yet.
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
