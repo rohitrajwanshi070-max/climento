@@ -78,7 +78,31 @@ function statusTone(status: string) {
   return "bg-sky-50 text-sky-700";
 }
 
-function RescheduleForm({ booking }: { booking: BookingDetails }) {\n  const [state, action] = useActionState(requestCustomerRescheduleAction, initialFormState);\n  return (\n    <section className="rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">\n      <h2 className="font-display text-lg font-extrabold text-midnight">Request a different date or time</h2>\n      <p className="mt-2 text-sm leading-6 text-slate-600">Choose another available slot. Your current booking remains reserved until the professional approves the change.</p>\n      {state.error ? <div className="mt-4"><FormAlert tone="error">{state.error}</FormAlert></div> : null}\n      {state.success ? <div className="mt-4"><FormAlert tone="success">{state.success}</FormAlert></div> : null}\n      <form action={action} className="mt-4 space-y-3">\n        <input type="hidden" name="bookingId" value={booking.id} />\n        <label htmlFor="reschedule-slot" className="block text-sm font-semibold text-midnight">Available new time</label>\n        <select id="reschedule-slot" name="availabilitySlotId" required defaultValue="" className="w-full rounded-xl border border-midnight/15 bg-white px-4 py-3 text-sm text-midnight outline-none focus:border-peach-deep focus:ring-2 focus:ring-peach/40">\n          <option value="" disabled>Choose an available slot</option>\n          {booking.availableRescheduleSlots.map((slot) => <option key={slot.id} value={slot.id}>{dateTime(slot.startsAt)} – {dateTime(slot.endsAt)}</option>)}\n        </select>\n        {state.fieldErrors?.availabilitySlotId ? <p className="text-sm text-rose-700">{state.fieldErrors.availabilitySlotId}</p> : null}\n        <label htmlFor="reschedule-message" className="block text-sm font-semibold text-midnight">Message (optional)</label>\n        <textarea id="reschedule-message" name="message" rows={2} maxLength={500} placeholder="Add a short note for the professional" className="w-full rounded-xl border border-midnight/15 px-4 py-3 text-sm text-midnight outline-none focus:border-peach-deep focus:ring-2 focus:ring-peach/40" />\n        <SubmitButton pendingLabel="Sending request...">Send reschedule request</SubmitButton>\n      </form>\n    </section>\n  );\n}\n\nfunction CancellationForm({ booking }: { booking: BookingDetails }) {
+function RescheduleForm({ booking }: { booking: BookingDetails }) {
+  const [state, action] = useActionState(requestCustomerRescheduleAction, initialFormState);
+  return (
+    <section className="rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
+      <h2 className="font-display text-lg font-extrabold text-midnight">Request a different date or time</h2>
+      <p className="mt-2 text-sm leading-6 text-slate-600">Choose another available slot. Your current booking remains reserved until the professional approves the change.</p>
+      {state.error ? <div className="mt-4"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
+      {state.success ? <div className="mt-4"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
+      <form action={action} className="mt-4 space-y-3">
+        <input type="hidden" name="bookingId" value={booking.id} />
+        <label htmlFor="reschedule-slot" className="block text-sm font-semibold text-midnight">Available new time</label>
+        <select id="reschedule-slot" name="availabilitySlotId" required defaultValue="" className="w-full rounded-xl border border-midnight/15 bg-white px-4 py-3 text-sm text-midnight outline-none focus:border-peach-deep focus:ring-2 focus:ring-peach/40">
+          <option value="" disabled>Choose an available slot</option>
+          {booking.availableRescheduleSlots.map((slot) => <option key={slot.id} value={slot.id}>{dateTime(slot.startsAt)} – {dateTime(slot.endsAt)}</option>)}
+        </select>
+        {state.fieldErrors?.availabilitySlotId ? <p className="text-sm text-rose-700">{state.fieldErrors.availabilitySlotId}</p> : null}
+        <label htmlFor="reschedule-message" className="block text-sm font-semibold text-midnight">Message (optional)</label>
+        <textarea id="reschedule-message" name="message" rows={2} maxLength={500} placeholder="Add a short note for the professional" className="w-full rounded-xl border border-midnight/15 px-4 py-3 text-sm text-midnight outline-none focus:border-peach-deep focus:ring-2 focus:ring-peach/40" />
+        <SubmitButton pendingLabel="Sending request...">Send reschedule request</SubmitButton>
+      </form>
+    </section>
+  );
+}
+
+function CancellationForm({ booking }: { booking: BookingDetails }) {
   const [state, action] = useActionState(cancelCustomerBookingAction, initialFormState);
 
   return (
@@ -176,7 +200,9 @@ export function CustomerBookingDetails({ booking }: { booking: BookingDetails })
         <div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><CalendarDays className="h-4 w-4" aria-hidden="true" /> Request created {dateOnly(booking.createdAt)}</div>
       </section>
 
-      {booking.latestRescheduleRequest?.status === "PENDING" ? <section className="rounded-2xl border border-sky-200 bg-sky-50 p-5"><h2 className="font-bold text-midnight">Reschedule request awaiting response</h2><p className="mt-2 text-sm text-slate-700">Requested time: {dateTime(booking.latestRescheduleRequest.proposedStartAt)} – {dateTime(booking.latestRescheduleRequest.proposedEndAt)}</p><p className="mt-1 text-xs text-slate-600">Your original booking time remains reserved until the professional responds.</p></section> : null}\n      {booking.canReschedule ? <RescheduleForm booking={booking} /> : null}\n      {booking.canCancel ? <CancellationForm booking={booking} /> : null}
+      {booking.latestRescheduleRequest?.status === "PENDING" ? <section className="rounded-2xl border border-sky-200 bg-sky-50 p-5"><h2 className="font-bold text-midnight">Reschedule request awaiting response</h2><p className="mt-2 text-sm text-slate-700">Requested time: {dateTime(booking.latestRescheduleRequest.proposedStartAt)} – {dateTime(booking.latestRescheduleRequest.proposedEndAt)}</p><p className="mt-1 text-xs text-slate-600">Your original booking time remains reserved until the professional responds.</p></section> : null}
+      {booking.canReschedule ? <RescheduleForm booking={booking} /> : null}
+      {booking.canCancel ? <CancellationForm booking={booking} /> : null}
     </div>
   );
 }
