@@ -17,7 +17,7 @@ type Package = {
   editedPhotos: number | null; videosDelivered: number | null; albums: number; inclusions: string[]; isActive: boolean; addOns: AddOn[];
 };
 type Service = {
-  id: string; title: string; slug: string; summary: string; description: string | null; status: string; tags: string[];
+  id: string; title: string; slug: string; summary: string | null; description: string | null; status: string; tags: string[];
   startingPrice: string | null; category: { name: string }; packages: Package[];
 };
 
@@ -118,7 +118,7 @@ export function ProviderServiceCatalog({ categories, services }: { categories: C
       <div className="space-y-5">
         {services.map((service) => <article key={service.id} className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-peach-deep">{service.category.name}</p><h3 className="mt-1 font-display text-xl font-extrabold text-midnight">{service.title}</h3><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{service.summary}</p><p className="mt-2 text-xs text-slate-500">{service.tags.length ? service.tags.join(" · ") : "No search tags added"}{service.startingPrice ? ` · Starting at ${rupees(service.startingPrice)}` : ""}</p></div>
+            <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-peach-deep">{service.category.name}</p><h3 className="mt-1 font-display text-xl font-extrabold text-midnight">{service.title}</h3><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{service.summary || "No summary added."}</p><p className="mt-2 text-xs text-slate-500">{service.tags.length ? service.tags.join(" · ") : "No search tags added"}{service.startingPrice ? ` · Starting at ${rupees(service.startingPrice)}` : ""}</p></div>
             <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${service.status === "PUBLISHED" ? "bg-emerald-50 text-emerald-700" : service.status === "ARCHIVED" ? "bg-slate-100 text-slate-600" : "bg-amber-50 text-amber-800"}`}>{service.status === "PUBLISHED" ? "Published" : service.status === "ARCHIVED" ? "Archived" : "Draft"}</span>
           </div>
           {service.description ? <p className="mt-4 whitespace-pre-line text-sm leading-6 text-slate-600">{service.description}</p> : null}
