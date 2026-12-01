@@ -5,7 +5,7 @@ const optionalLongText = z.preprocess(
   z.string().trim().max(4000).nullable().optional(),
 );
 
-const moneyInput = z.string().trim().regex(/^\d{1,10}(?:\.\d{1,2})?$/, "Enter a valid amount in rupees");
+const moneyInput = z.string().trim().regex(/^\d{1,10}(?:\.\d{1,2})?$/, "Enter a valid amount in rupees").refine((value) => Number(value) > 0, "Price must be greater than zero");
 
 export const providerServiceSchema = z.object({
   categoryId: z.string().trim().min(1, "Choose a service category").max(64),
