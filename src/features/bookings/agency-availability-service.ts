@@ -1,4 +1,5 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { agencyMemberCan } from "@/lib/permissions";
 import type { z } from "zod";
@@ -34,9 +35,15 @@ export async function createAgencyAvailability(userId: string, input: Input) {
 }
 export async function deleteAgencyAvailability(userId: string, slotId: string) {
   const agency = await agencyFor(userId); if (!agency) return { ok: false as const, error: "You do not have permission to manage agency availability." };
-  const slot = await prisma.availability.findFirst({ where: { id: slotId, agencyId: agency.id, startsAt: { gt: new Date() }, status: { not: "BOOKED" } }, select: { id: true, startsAt: true, endsAt: true } });
-  if (!slot) return { ok: false as const, error: "This calendar entry cannot be removed." };
-  const request = await prisma.booking.findFirst({ where: { agencyId: agency.id, status: "PENDING", startAt: { lt: slot.endsAt }, endAt: { gt: slot.startsAt } }, select: { id: true } });
-  if (request) return { ok: false as const, error: "Customers have requested this time. Process those booking requests before removing the slot." };
-  await prisma.availability.delete({ where: { id: slot.id } }); return { ok: true as const };
+  return prisma.$transaction(async (tx) => {
+    const slot = await tx.availability.findFirst({ where: { id: slotId, agencyId: agency.id, startsAt: { gt: new Date() }, status: { not: "BOOKED" } }, select: { id: true, startsAt: true, endsAt: true } });
+    if (!slot) return { ok: false as const, error: "This calendar entry cannot be removed." };
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${slot.id} FOR UPDATE`);
+    const current = await tx.availability.findFirst({ where: { id: slot.id, agencyId: agency.id, status: { not: "BOOKED" } }, select: { id: true, startsAt: true, endsAt: true } });
+    if (!current) return { ok: false as const, error: "This calendar entry has changed and cannot be removed." };
+    const request = await tx.booking.findFirst({ where: { agencyId: agency.id, status: "PENDING", startAt: { lt: current.endsAt }, endAt: { gt: current.startsAt } }, select: { id: true } });
+    if (request) return { ok: false as const, error: "Customers have requested this time. Process those booking requests before removing the slot." };
+    await tx.availability.delete({ where: { id: current.id } });
+    return { ok: true as const };
+  }, { isolationLevel: "ReadCommitted" });
 }
