@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Support Center and ticket workflows v1.
+Last updated: Support Center and moderated customer reviews v1.
 
 ## Phases
 
@@ -13,7 +13,7 @@ Last updated: Support Center and ticket workflows v1.
 | 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer booking request creation, professional booking inbox and provider accept/reject decisions implemented; agency booking requests, agency accept/reject inbox and team assignment v1 implemented; customer booking details, status timeline, safe cancellation for eligible unpaid PENDING/ACCEPTED bookings, and customer-requested rescheduling with professional approval implemented; payment/refund lifecycle actions remain |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Not started |
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | In-app booking notifications v1 implemented; messaging and external delivery remain |
-| 8 | Reviews, disputes, support tickets and verification workflows | Support ticket creation, requester-only ticket history, threaded replies, admin inbox and status management v1 implemented; reviews, disputes and verification workflows remain |
+| 8 | Reviews, disputes, support tickets and verification workflows | Customer reviews for completed bookings, admin moderation, public provider review display and rating aggregates v1 implemented; disputes and verification workflows remain |
 | 9 | Admin dashboard: users, verification, catalogue, bookings, payments, refunds, promotions, subscriptions, CMS, reports and audit log | Not started (only a protected admin landing page exists). |
 | 10 | Hardening and release: CSP, SEO/structured data per page, caching, end-to-end tests, production deployment | Not started |
 
@@ -40,7 +40,7 @@ Last updated: Support Center and ticket workflows v1.
 ### Protected dashboard entry points added
 - `/customer`, `/provider`, `/agency` and `/admin` now have role-protected landing pages.
 - Customer rescheduling v1: customers with a future unpaid ACCEPTED booking can request a different future provider availability slot of the same duration. The original time remains reserved until the professional approves. Professionals review requests in `/provider/bookings`; approval atomically releases the old slot, reserves the new slot, updates the booking schedule and timeline, and notifies the customer. Rejection leaves the original schedule unchanged. A partial unique database index permits only one pending reschedule request per booking. Requests involving recorded/in-progress payments are directed to support.
-- `/support` provides a protected Support Center for customers, professionals and agency accounts. Users can create a support request with an optional booking reference, follow their own ticket thread and reply; only the requester and administrators can view a ticket. Administrators can review the support inbox at `/admin/support`, reply and update status. Replies and status changes create in-app support notifications. Production email/SMS/WhatsApp delivery and internal staff notes are not implemented.\n- `/notifications` provides a protected in-app notification center for all signed-in account roles, with unread highlighting and a mark-all-as-read action. Booking request, accept, reject (including competing slot requests) and customer cancellation events create notifications transactionally for the other party.
+- `/admin/reviews` provides a protected moderation queue. Customers can submit one 1–5 star review for a completed booking; reviews remain private until an administrator publishes them. Publishing updates the provider/agency average rating and count transactionally, and customers receive an in-app decision notification. Published reviews appear on professional profiles.\n- `/support` provides a protected Support Center for customers, professionals and agency accounts. Users can create a support request with an optional booking reference, follow their own ticket thread and reply; only the requester and administrators can view a ticket. Administrators can review the support inbox at `/admin/support`, reply and update status. Replies and status changes create in-app support notifications. Production email/SMS/WhatsApp delivery and internal staff notes are not implemented.\n- `/notifications` provides a protected in-app notification center for all signed-in account roles, with unread highlighting and a mark-all-as-read action. Booking request, accept, reject (including competing slot requests) and customer cancellation events create notifications transactionally for the other party.
 - Customer dashboard reads the signed-in customer's booking counts, upcoming bookings, recent bookings and saved-creative count from PostgreSQL. Each booking links to `/customer/bookings/[id]`, where only the owning customer can view event details, payment summary and chronological status history. Customers may cancel their own future unpaid PENDING or ACCEPTED bookings with a reason; cancellation is transactional, records history and releases an accepted professional availability slot. If a payment is started/recorded, or the booking has progressed beyond ACCEPTED, online cancellation is blocked and the customer is directed to support. Saved-list management and profile settings are not implemented.
 - Provider dashboard reads the signed-in professional's service counts, portfolio count, upcoming booking count, future available slots, verification state, experience and starting price from PostgreSQL.
 - Professional profile editing is available inside `/provider`: display name, headline, bio, experience, public contact number and website. The server action enforces the PROVIDER role, validates fields, rate-limits updates and writes only the signed-in provider's own profile. Profile slugs are updated with collision handling.
@@ -57,7 +57,7 @@ Last updated: Support Center and ticket workflows v1.
 
 The repository includes unit tests and Playwright configuration, but the latest branch changes have **not been verified by a full local install/build/test run in this environment**.
 
-Run these on the Windows project folder after pulling the branch. The support ticket module and latest marketplace updates need local verification:
+Run these on the Windows project folder after pulling the branch. The support and review modules and latest marketplace updates need local verification:
 
 ```powershell
 npm install
@@ -79,7 +79,7 @@ Then start the app with `npm run dev` and manually test customer, professional a
 5. **Build agency workspace**: owner dashboard, profile editing, single-use invitation links, member role/permission editing and suspend/reactivate controls are implemented. Next add team-member self-registration, production invitation email, per-member availability, reassignment safeguards and workspace-isolation tests.
 6. **Complete customer workspace and booking lifecycle**: booking requests, professional accept/reject decisions, customer booking details, status timeline and safe cancellation for eligible unpaid bookings are implemented; payment-aware cancellation/refund workflows; customer-requested rescheduling with professional approval and basic in-app booking notifications are now implemented.
 7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
-8. **Add communications and trust features**: support ticket v1 is implemented; next add reviews, disputes, messaging, verification and external notification delivery.
+8. **Add communications and trust features**: customer review submission and admin moderation v1, plus support ticket v1, are implemented; next add disputes, provider replies, messaging, verification and external notification delivery.
 9. **Build real admin controls**: verification queue, user/catalogue moderation, bookings, payments/refunds, CMS, reports and audit logs.
 10. **Release hardening**: CSP, privacy/legal pages, SEO, accessibility, performance, backups, monitoring and deliberate manual deployment.
 
