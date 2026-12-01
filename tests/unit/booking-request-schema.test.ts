@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bookingRequestSchema } from "@/features/bookings/schemas";
 
 const validRequest = {
+  serviceId: "service_123",
   packageId: "package_123",
   availabilitySlotId: "slot_123",
   eventName: "Wedding photography",
@@ -18,6 +19,7 @@ describe("bookingRequestSchema", () => {
 
   it("allows optional details to be empty", () => {
     const result = bookingRequestSchema.safeParse({
+      serviceId: "service_123",
       packageId: "package_123",
       availabilitySlotId: "slot_123",
       eventName: "Wedding event",
