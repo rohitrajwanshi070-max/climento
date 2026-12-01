@@ -1,20 +1,42 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
+import { buildContentSecurityPolicy } from "@/lib/security/csp";
 
 /**
- * A quick first gate: visitors with no session cookie are sent to the login page before any dashboard code
- * runs. It cannot check the database (it runs on the edge), so it is NOT the security boundary. Every
- * dashboard layout, page and server action verifies the session and role again on the server.
+ * Adds a fresh CSP nonce to every page request. Next.js reads the forwarded
+ * Content-Security-Policy header and applies the nonce to its framework scripts.
+ *
+ * The cookie check is only an early navigation gate. Database session and role
+ * validation remains mandatory in every protected page, server action and API.
  */
 export function middleware(request: NextRequest) {
-  if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
+  const nonce = btoa(crypto.randomUUID());
+  const isProduction = process.env.NODE_ENV === "production";
+  const csp = buildContentSecurityPolicy(nonce, isProduction);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
 
-  const url = request.nextUrl.clone();
-  url.pathname = "/login";
-  url.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
-  return NextResponse.redirect(url);
+  const pathname = request.nextUrl.pathname;
+  const protectedPrefixes = ["/customer", "/provider", "/agency", "/admin", "/account"];
+  const isProtectedPath = protectedPrefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+
+  if (isProtectedPath && !request.cookies.has(SESSION_COOKIE)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
+    const response = NextResponse.redirect(url);
+    response.headers.set("Content-Security-Policy", csp);
+    return response;
+  }
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
 }
 
 export const config = {
-  matcher: ["/customer/:path*", "/provider/:path*", "/agency/:path*", "/admin/:path*", "/account/:path*"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
 };
