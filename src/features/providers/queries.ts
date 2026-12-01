@@ -1,0 +1,87 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+
+export interface ProviderDashboardData {
+  profileExists: boolean;
+  displayName: string;
+  headline: string | null;
+  experienceYears: number;
+  verificationStatus: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
+  totalServices: number;
+  publishedServices: number;
+  draftServices: number;
+  portfolioItems: number;
+  upcomingBookings: number;
+  availableSlots: number;
+  startingPrice: string | null;
+}
+
+const EMPTY: ProviderDashboardData = {
+  profileExists: false,
+  displayName: "",
+  headline: null,
+  experienceYears: 0,
+  verificationStatus: "UNVERIFIED",
+  totalServices: 0,
+  publishedServices: 0,
+  draftServices: 0,
+  portfolioItems: 0,
+  upcomingBookings: 0,
+  availableSlots: 0,
+  startingPrice: null,
+};
+
+/** Loads dashboard metrics only for the authenticated professional. */
+export async function getProviderDashboardData(userId: string): Promise<ProviderDashboardData> {
+  const provider = await prisma.provider.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      displayName: true,
+      headline: true,
+      experienceYears: true,
+      verificationStatus: true,
+      startingPrice: true,
+      _count: {
+        select: {
+          services: true,
+          portfolios: true,
+          bookings: true,
+        },
+      },
+    },
+  });
+
+  if (!provider) return EMPTY;
+
+  const now = new Date();
+  const [publishedServices, draftServices, upcomingBookings, availableSlots] = await Promise.all([
+    prisma.service.count({ where: { providerId: provider.id, status: "PUBLISHED" } }),
+    prisma.service.count({ where: { providerId: provider.id, status: "DRAFT" } }),
+    prisma.booking.count({
+      where: {
+        providerId: provider.id,
+        startAt: { gte: now },
+        status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
+      },
+    }),
+    prisma.availability.count({
+      where: { providerId: provider.id, status: "AVAILABLE", startsAt: { gte: now } },
+    }),
+  ]);
+
+  return {
+    profileExists: true,
+    displayName: provider.displayName,
+    headline: provider.headline,
+    experienceYears: provider.experienceYears,
+    verificationStatus: provider.verificationStatus,
+    totalServices: provider._count.services,
+    publishedServices,
+    draftServices,
+    portfolioItems: provider._count.portfolios,
+    upcomingBookings,
+    availableSlots,
+    startingPrice: provider.startingPrice?.toString() ?? null,
+  };
+}
