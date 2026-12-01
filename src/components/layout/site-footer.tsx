@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, ArrowUp, Camera, Heart, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ArrowUp, Camera, Heart } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { Logo } from "@/components/ui/logo";
 import { SITE } from "@/config/site";
