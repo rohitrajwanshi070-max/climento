@@ -40,7 +40,7 @@ export async function openBookingDispute(userId: string, input: OpenDisputeInput
           type: "DISPUTE_UPDATE",
           title: "A booking dispute was opened",
           body: `A customer raised a dispute for booking ${booking.reference}.`,
-          link: "/provider/bookings",
+          link: booking.provider ? "/provider/bookings" : "/agency/bookings",
         });
       }
       return { ok: true as const };
@@ -86,6 +86,7 @@ export async function updateDisputeByAdmin(adminId: string, input: UpdateDispute
       return { ok: false, error: "Add a resolution note of at least 10 characters before resolving." };
     }
     return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Dispute" WHERE "id" = ${input.disputeId} FOR UPDATE`);
       const dispute = await tx.dispute.findUnique({
         where: { id: input.disputeId },
         select: { id: true, status: true, openedById: true, booking: { select: { reference: true } } },
