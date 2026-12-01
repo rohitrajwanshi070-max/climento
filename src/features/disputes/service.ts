@@ -61,7 +61,7 @@ export async function getBookingDisputesForCustomer(userId: string, bookingId: s
 }
 
 export async function getAdminDisputes() {
-  return prisma.dispute.findMany({
+  const disputes = await prisma.dispute.findMany({
     orderBy: [{ status: "asc" }, { createdAt: "asc" }],
     take: 100,
     select: {
@@ -78,6 +78,14 @@ export async function getAdminDisputes() {
       },
     },
   });
+  return disputes.map((dispute) => ({
+    ...dispute,
+    booking: {
+      ...dispute.booking,
+      totalAmount: dispute.booking.totalAmount.toString(),
+      amountPaid: dispute.booking.amountPaid.toString(),
+    },
+  }));
 }
 
 export async function updateDisputeByAdmin(adminId: string, input: UpdateDisputeInput): Promise<Result> {
