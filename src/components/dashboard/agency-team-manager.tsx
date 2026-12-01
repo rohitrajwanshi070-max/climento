@@ -49,10 +49,15 @@ function MemberEditor({ member }: { member: Member }) {
   </form>;
 }
 
+function RevokeInvitationForm({ invitationId }: { invitationId: string }) {
+  const [state, action, pending] = useActionState(revokeAgencyInvitationAction, initialFormState);
+  return <form action={action} className="flex items-center gap-3"><input type="hidden" name="invitationId" value={invitationId} /><button disabled={pending} className="text-xs font-bold text-rose-700 underline underline-offset-2 disabled:opacity-50">{pending ? "Revoking..." : "Revoke"}</button>{state.error ? <span role="alert" className="text-xs text-rose-700">{state.error}</span> : null}{state.success ? <span role="status" className="text-xs text-emerald-700">{state.success}</span> : null}</form>;
+}
+
 export function AgencyTeamManager({ isOwner, members, invitations }: { isOwner: boolean; members: Member[]; invitations: Invitation[] }) {
   return <div className="space-y-6">
     {isOwner ? <InviteForm /> : null}
     {isOwner ? <div className="space-y-3">{members.filter((member) => member.role !== "OWNER").map((member) => <MemberEditor key={member.id} member={member} />)}</div> : <p className="text-sm text-slate-600">Only the agency owner can manage team access.</p>}
-    {invitations.length ? <div className="space-y-3"><h3 className="text-sm font-bold text-midnight">Pending invitations</h3>{invitations.map((invitation) => <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ivory p-3"><div><p className="text-sm font-semibold text-midnight">{invitation.email}</p><p className="text-xs text-slate-500">{invitation.role.toLowerCase()} · expires {new Date(invitation.expiresAt).toLocaleDateString("en-IN")}</p></div><form action={revokeAgencyInvitationAction}><input type="hidden" name="invitationId" value={invitation.id} /><button className="text-xs font-bold text-rose-700 underline underline-offset-2">Revoke</button></form></div>)}</div> : null}
+    {invitations.length ? <div className="space-y-3"><h3 className="text-sm font-bold text-midnight">Pending invitations</h3>{invitations.map((invitation) => <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ivory p-3"><div><p className="text-sm font-semibold text-midnight">{invitation.email}</p><p className="text-xs text-slate-500">{invitation.role.toLowerCase()} · expires {new Date(invitation.expiresAt).toLocaleDateString("en-IN")}</p></div><RevokeInvitationForm invitationId={invitation.id} /></div>)}</div> : null}
   </div>;
 }
