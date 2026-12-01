@@ -7,8 +7,9 @@ type DecisionResult = { ok: true } | { ok: false; error: string };
 
 /**
  * A professional can only decide on their own pending booking.
- * Accepting locks both the booking and matching availability row, then checks
- * for another slot-holding booking before reserving the time.
+ * Accepting serialises on the availability row first, then locks the booking.
+ * This lock order lets competing requests for the same time be resolved without
+ * a booking-row/availability-row deadlock.
  */
 export async function decideProviderBooking(
   userId: string,
@@ -16,31 +17,37 @@ export async function decideProviderBooking(
 ): Promise<DecisionResult> {
   try {
     return await prisma.$transaction(async (tx) => {
-      const ownedBooking = await tx.booking.findFirst({
+      const initialBooking = await tx.booking.findFirst({
         where: { id: input.bookingId, provider: { userId } },
-        select: { id: true },
-      });
-      if (!ownedBooking) return { ok: false as const, error: "Booking not found or it does not belong to your professional account." };
-
-      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${ownedBooking.id} FOR UPDATE`);
-
-      const booking = await tx.booking.findFirst({
-        where: { id: ownedBooking.id, provider: { userId } },
         select: {
-          id: true, providerId: true, status: true, startAt: true, endAt: true,
+          id: true,
+          providerId: true,
+          status: true,
+          startAt: true,
+          endAt: true,
           provider: { select: { isActive: true } },
         },
       });
-      if (!booking || !booking.providerId || !booking.provider?.isActive) {
+      if (!initialBooking) {
+        return { ok: false as const, error: "Booking not found or it does not belong to your professional account." };
+      }
+      if (!initialBooking.providerId || !initialBooking.provider?.isActive) {
         return { ok: false as const, error: "This professional account is not active." };
       }
-      if (booking.status !== "PENDING") {
+      if (initialBooking.status !== "PENDING") {
         return { ok: false as const, error: "This request has already been processed. Refresh your inbox to see its latest status." };
       }
 
       if (input.decision === "REJECT") {
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${initialBooking.id} FOR UPDATE`);
+        const current = await tx.booking.findFirst({
+          where: { id: initialBooking.id, provider: { userId }, status: "PENDING" },
+          select: { id: true },
+        });
+        if (!current) return { ok: false as const, error: "This request has already been processed." };
+
         await tx.booking.update({
-          where: { id: booking.id },
+          where: { id: current.id },
           data: {
             status: "REJECTED",
             rejectedAt: new Date(),
@@ -59,9 +66,9 @@ export async function decideProviderBooking(
 
       const matchingSlot = await tx.availability.findFirst({
         where: {
-          providerId: booking.providerId,
-          startsAt: booking.startAt,
-          endsAt: booking.endAt,
+          providerId: initialBooking.providerId,
+          startsAt: initialBooking.startAt,
+          endsAt: initialBooking.endAt,
           status: "AVAILABLE",
         },
         select: { id: true },
@@ -70,13 +77,23 @@ export async function decideProviderBooking(
         return { ok: false as const, error: "The original availability slot is no longer available. Please contact the customer." };
       }
 
+      // Every acceptance for this exact slot obtains this lock before locking a booking row.
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${matchingSlot.id} FOR UPDATE`);
 
       const slot = await tx.availability.findFirst({
-        where: { id: matchingSlot.id, providerId: booking.providerId, status: "AVAILABLE" },
+        where: { id: matchingSlot.id, providerId: initialBooking.providerId, status: "AVAILABLE" },
         select: { id: true },
       });
       if (!slot) return { ok: false as const, error: "Another booking has already reserved this time." };
+
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${initialBooking.id} FOR UPDATE`);
+      const booking = await tx.booking.findFirst({
+        where: { id: initialBooking.id, provider: { userId }, status: "PENDING" },
+        select: { id: true, providerId: true, startAt: true, endAt: true },
+      });
+      if (!booking || booking.providerId !== initialBooking.providerId) {
+        return { ok: false as const, error: "This request has already been processed. Refresh your inbox." };
+      }
 
       const conflict = await tx.booking.findFirst({
         where: {
@@ -92,6 +109,8 @@ export async function decideProviderBooking(
         return { ok: false as const, error: "This time is already reserved by another accepted booking." };
       }
 
+      // Only one customer can win a slot. Other pending requests for the same
+      // overlapping time are automatically rejected and get their own history.
       const competingRequests = await tx.booking.findMany({
         where: {
           id: { not: booking.id },
