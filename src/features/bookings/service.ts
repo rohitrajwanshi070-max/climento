@@ -87,7 +87,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
       const conflict = await tx.booking.findFirst({
         where: {
           providerId: packageRecord.service.providerId,
-          status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
+          status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
           startAt: { lt: slot.endsAt },
           endAt: { gt: slot.startsAt },
         },
