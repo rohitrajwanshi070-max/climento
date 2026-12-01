@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Search, SlidersHorizontal, Users } from "lucide-
 import { ButtonLink, Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { ProviderCard } from "@/components/search/provider-card";
+import { CityAutocomplete } from "@/components/search/city-autocomplete";
 import { PROVIDER_TYPE_LABELS } from "@/constants/providers";
 import { getCategoryGroups } from "@/features/services/category-queries";
 import { getMarketplaceLocations, searchMarketplaceProviders } from "@/features/providers/marketplace-search";
@@ -120,7 +121,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             </div>
             <div>
               <label htmlFor="market-city" className="mb-1.5 block text-xs font-semibold text-slate-600">City / town</label>
-              <input id="market-city" name="city" defaultValue={params.city} placeholder="Enter city or town" className={fieldClass} maxLength={60} />
+              <CityAutocomplete name="city" defaultValue={params.city ?? ""} className={fieldClass} />
             </div>
             <div>
               <label htmlFor="market-sort" className="mb-1.5 block text-xs font-semibold text-slate-600">Sort by</label>
@@ -185,7 +186,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-peach-deep">Browse by service</p>
               <h2 className="mt-1 font-display text-2xl font-extrabold text-midnight">Explore creative categories</h2>
             </div>
-            <Link href="/register/professional" className="text-sm font-semibold text-midnight underline underline-offset-4">List your services on Climento</Link>
+            <div className="flex flex-wrap gap-4"><Link href="/agencies" className="text-sm font-semibold text-midnight underline underline-offset-4">Explore agencies and studios</Link><Link href="/register/professional" className="text-sm font-semibold text-midnight underline underline-offset-4">List your services on Climento</Link></div>
           </div>
           <div className="mb-6 flex flex-wrap gap-2">
             <Link href="/explore" className={`rounded-full border px-4 py-2 text-sm font-semibold ${!category && !group ? "border-midnight bg-midnight text-white" : "border-midnight/15 bg-white text-midnight hover:border-midnight"}`}>All services</Link>
