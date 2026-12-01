@@ -1,0 +1,162 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowRight, BadgeCheck, MapPin, Star } from "lucide-react";
+import { ButtonLink } from "@/components/ui/button";
+import { Container } from "@/components/ui/container";
+import { PROVIDER_TYPE_LABELS } from "@/constants/providers";
+import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ slug: string }> };
+
+async function getPublicProvider(slug: string) {
+  try {
+    return await prisma.provider.findFirst({
+      where: {
+        slug,
+        isActive: true,
+        verificationStatus: "VERIFIED",
+        user: { status: "ACTIVE" },
+      },
+      select: {
+        displayName: true,
+        headline: true,
+        bio: true,
+        type: true,
+        experienceYears: true,
+        languages: true,
+        coverImageUrl: true,
+        ratingAvg: true,
+        ratingCount: true,
+        startingPrice: true,
+        baseDistrict: { select: { name: true, state: { select: { name: true } } } },
+        services: {
+          where: { status: "PUBLISHED" },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            title: true,
+            summary: true,
+            startingPrice: true,
+            category: { select: { name: true } },
+            packages: {
+              where: { isActive: true },
+              orderBy: { sortOrder: "asc" },
+              select: { id: true, name: true, price: true, description: true },
+            },
+          },
+        },
+      },
+    });
+  } catch (error) {
+    console.error("[providers] failed to load public profile", error);
+    return null;
+  }
+}
+
+function priceLabel(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Number(value));
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const provider = await getPublicProvider(slug);
+  return {
+    title: provider ? provider.displayName : "Professional profile",
+    description: provider?.headline ?? "Explore a verified creative professional on Climento.",
+  };
+}
+
+export default async function ProviderProfilePage({ params }: Props) {
+  const { slug } = await params;
+  const provider = await getPublicProvider(slug);
+  if (!provider) notFound();
+
+  const location = provider.baseDistrict
+    ? `${provider.baseDistrict.name}, ${provider.baseDistrict.state.name}`
+    : "India";
+  const startingPrice = priceLabel(provider.startingPrice);
+
+  return (
+    <div className="min-h-screen bg-ivory">
+      <section className="relative overflow-hidden bg-midnight-deep text-white">
+        {provider.coverImageUrl ? (
+          <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: `url("${provider.coverImageUrl}")` }} />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-r from-midnight-deep via-midnight-deep/95 to-midnight-deep/70" />
+        <Container className="relative py-14 sm:py-20">
+          <Link href="/explore" className="inline-flex items-center gap-2 text-sm font-semibold text-mist hover:text-white">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Explore services
+          </Link>
+          <div className="mt-10 max-w-3xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-peach/30 bg-white/5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-peach">
+              <BadgeCheck className="h-4 w-4" aria-hidden="true" /> Verified professional
+            </div>
+            <h1 className="mt-5 font-display text-4xl font-extrabold tracking-tight sm:text-6xl">{provider.displayName}</h1>
+            <p className="mt-4 text-lg text-mist">{provider.headline ?? PROVIDER_TYPE_LABELS[provider.type]}</p>
+            <div className="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-sm text-mist">
+              <span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4 text-peach" />{location}</span>
+              <span className="inline-flex items-center gap-2"><Star className="h-4 w-4 fill-peach text-peach" />{provider.ratingCount ? `${Number(provider.ratingAvg).toFixed(1)} · ${provider.ratingCount} reviews` : "New profile"}</span>
+              <span>{provider.experienceYears} years of experience</span>
+            </div>
+            {startingPrice ? <p className="mt-5 text-sm text-mist">Services from <strong className="text-white">{startingPrice}</strong></p> : null}
+          </div>
+        </Container>
+      </section>
+
+      <Container className="grid gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div>
+          <section>
+            <h2 className="font-display text-2xl font-extrabold text-midnight">About this professional</h2>
+            <p className="mt-4 whitespace-pre-line leading-8 text-slate-700">{provider.bio || "This professional profile is being completed. Please check back for more details."}</p>
+            {provider.languages.length ? <p className="mt-4 text-sm text-slate-600"><strong className="text-midnight">Languages:</strong> {provider.languages.join(", ")}</p> : null}
+          </section>
+
+          <section className="mt-12">
+            <h2 className="font-display text-2xl font-extrabold text-midnight">Published services</h2>
+            {provider.services.length ? (
+              <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                {provider.services.map((service) => (
+                  <article key={service.id} className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm">
+                    <p className="text-xs font-bold uppercase tracking-wider text-peach-deep">{service.category.name}</p>
+                    <h3 className="mt-2 font-display text-xl font-bold text-midnight">{service.title}</h3>
+                    {service.summary ? <p className="mt-2 text-sm leading-relaxed text-slate-600">{service.summary}</p> : null}
+                    {service.packages.length ? (
+                      <ul className="mt-5 space-y-3 border-t border-midnight/10 pt-4">
+                        {service.packages.map((item) => (
+                          <li key={item.id} className="flex items-start justify-between gap-3 text-sm">
+                            <span className="font-semibold text-midnight">{item.name}</span>
+                            <span className="shrink-0 font-bold text-midnight">{priceLabel(item.price)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-4 rounded-xl border border-midnight/10 bg-white p-5 text-sm text-slate-600">This professional has not published any services yet.</p>
+            )}
+          </section>
+        </div>
+
+        <aside className="h-fit rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm lg:sticky lg:top-28">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-peach-deep">Climento marketplace</p>
+          <h2 className="mt-3 font-display text-xl font-extrabold text-midnight">Interested in working with this professional?</h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-600">Create your Climento account to stay ready for the marketplace launch. Booking requests will be enabled as the service rolls out.</p>
+          <ButtonLink href="/register" variant="dark" className="mt-6 w-full">
+            Create an account <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </ButtonLink>
+          <Link href="/explore" className="mt-4 block text-center text-sm font-semibold text-midnight underline underline-offset-4">Browse other services</Link>
+        </aside>
+      </Container>
+    </div>
+  );
+}
