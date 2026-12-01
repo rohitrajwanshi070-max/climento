@@ -10,6 +10,10 @@ export const updateDisputeSchema = z.object({
   disputeId: z.string().trim().min(1).max(64),
   status: z.enum(["UNDER_REVIEW", "RESOLVED_FOR_CUSTOMER", "RESOLVED_FOR_PROVIDER", "CLOSED"]),
   resolution: z.string().trim().max(3000).optional().default(""),
+}).superRefine((value, context) => {
+  if ((value.status === "RESOLVED_FOR_CUSTOMER" || value.status === "RESOLVED_FOR_PROVIDER") && value.resolution.trim().length < 10) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["resolution"], message: "Enter a resolution note with at least 10 characters." });
+  }
 });
 
 export type OpenDisputeInput = z.infer<typeof openDisputeSchema>;
