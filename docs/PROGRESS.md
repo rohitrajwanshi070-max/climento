@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Professional services and package management v1.
+Last updated: Customer booking request v1.
 
 ## Phases
 
@@ -10,7 +10,7 @@ Last updated: Professional services and package management v1.
 | 2 | Authentication and roles: customer/professional/agency registration, login/logout, hashed passwords, database sessions, email verification and password reset, role guards, protected dashboard entry points | **Core flows and dashboard entry points built; production email and full verification remain.** |
 | 3 | Public marketplace: provider/agency search, filters, sorting, pagination, location autocomplete, public profiles, service detail pages, legal and support pages | Not started (the current Explore page is a category catalogue only). |
 | 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Provider profile editor, portfolio manager, Cloudinary photo/video upload, service listings, package tiers and package add-ons implemented; availability calendar v1 implemented |
-| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer dashboard overview v1 built; booking lifecycle not started |
+| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer dashboard v1 and customer booking request creation implemented; provider response actions and full lifecycle remain |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Not started |
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Not started |
 | 8 | Reviews, disputes, support tickets and verification workflows | Not started |
@@ -68,9 +68,9 @@ Then start the app with `npm run dev` and manually test customer, professional a
 1. **Verify the foundation and auth flows locally**: install dependencies, validate Prisma, typecheck, lint, run unit tests and production build; fix any failures.
 2. **Finish authentication release readiness**: configure a real production email transport, test verification/reset links, review session expiry and rate limiting, and add account settings screens.
 3. **Build the public marketplace**: real provider/agency listings, category and location filters, sorting, pagination, profile and service pages.
-4. **Continue professional workspace**: service editing controls and the booking lifecycle. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
+4. **Continue professional workspace**: provider booking inbox and accept/reject controls. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
 5. **Build agency workspace**: agency profile, team invites, role permissions, staff assignment and workspace isolation tests.
-6. **Build customer workspace and booking lifecycle**: requests, acceptance/rejection, rescheduling, cancellation, booking timeline and slot protection.
+6. **Complete customer workspace and booking lifecycle**: booking request creation is implemented; add request details, cancellation, rescheduling, booking timeline and slot protection.
 7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
 8. **Add communications and trust features**: messaging, notifications, reviews, verification, disputes and support tickets.
 9. **Build real admin controls**: verification queue, user/catalogue moderation, bookings, payments/refunds, CMS, reports and audit logs.
