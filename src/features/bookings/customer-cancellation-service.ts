@@ -52,21 +52,26 @@ export async function cancelCustomerBooking(
       }
 
       let availabilityId: string | null = null;
-      if (initial.status === "ACCEPTED" && initial.providerId) {
+      if (initial.providerId) {
+        // Lock the slot even for a PENDING request. If a provider is accepting it
+        // concurrently, both operations serialise on availability before booking.
         const availability = await tx.availability.findFirst({
           where: {
             providerId: initial.providerId,
             startsAt: initial.startAt,
             endsAt: initial.endAt,
-            status: "BOOKED",
+            status: { in: ["AVAILABLE", "BOOKED"] },
           },
           select: { id: true },
         });
-        if (!availability) {
+        if (availability) {
+          availabilityId = availability.id;
+          await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${availabilityId} FOR UPDATE`);
+        } else if (initial.status === "ACCEPTED") {
           return { ok: false as const, error: "We couldn't safely release the professional's reserved time. Please contact Climento support." };
         }
-        availabilityId = availability.id;
-        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${availabilityId} FOR UPDATE`);
+      } else if (initial.status === "ACCEPTED") {
+        return { ok: false as const, error: "This booking needs a manual cancellation review. Please contact Climento support." };
       }
 
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${initial.id} FOR UPDATE`);
@@ -82,6 +87,18 @@ export async function cancelCustomerBooking(
       }
       if (Number(current.amountPaid.toString()) > 0) {
         return { ok: false as const, error: "A payment was recorded for this booking. Please contact Climento support for a safe cancellation and refund review." };
+      }
+      if (current.status === "ACCEPTED" && !availabilityId) {
+        return { ok: false as const, error: "We couldn't safely release the professional's reserved time. Please contact Climento support." };
+      }
+      if (availabilityId) {
+        const lockedAvailability = await tx.availability.findFirst({
+          where: { id: availabilityId, status: current.status === "ACCEPTED" ? "BOOKED" : "AVAILABLE" },
+          select: { id: true },
+        });
+        if (!lockedAvailability) {
+          return { ok: false as const, error: "The professional's availability changed. Refresh the page and contact support if this continues." };
+        }
       }
       const paymentAfterLock = await tx.payment.findFirst({
         where: {
@@ -114,7 +131,7 @@ export async function cancelCustomerBooking(
         },
       });
 
-      if (availabilityId) {
+      if (availabilityId && current.status === "ACCEPTED") {
         await tx.availability.update({
           where: { id: availabilityId },
           data: { status: "AVAILABLE" },
