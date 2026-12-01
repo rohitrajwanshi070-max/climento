@@ -20,6 +20,8 @@ export default async function CustomerBookingDetailsPage({
       roleLabel="Customer"
       heading="Booking details"
       description="Review your event information, booking status, payment summary and every recorded update."
+      nextStepTitle="Keep your event details up to date"
+      nextStepDescription="Use this page to review your booking and its latest status. Contact the professional if you need to confirm event arrangements."
     >
       <CustomerBookingDetails booking={booking} />
     </DashboardHome>
