@@ -82,6 +82,8 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
       if (input.decision === "ACCEPT") {
         const lockedSlot = await tx.availability.findFirst({ where: { id: slot!.id, agencyId: access.id, status: "AVAILABLE" }, select: { id: true } });
         if (!lockedSlot) return { ok: false as const, error: "The slot has just been taken. Refresh the booking inbox." };
+        const conflict = await tx.booking.findFirst({ where: { id: { not: initial.id }, agencyId: access.id, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: initial.endAt }, endAt: { gt: initial.startAt } }, select: { id: true } });
+        if (conflict) return { ok: false as const, error: "Another accepted agency booking overlaps this time. Please review the calendar." };
         const competing = await tx.booking.findMany({ where: { id: { not: initial.id }, agencyId: access.id, status: "PENDING", startAt: { lt: initial.endAt }, endAt: { gt: initial.startAt } }, select: { id: true, customer: { select: { userId: true } } } });
         if (competing.length) {
           const ids = competing.map((item) => item.id);
