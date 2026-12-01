@@ -1,0 +1,76 @@
+import "server-only";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { requireEnv } from "@/lib/env";
+
+type RazorpayOrderResponse = { id: string; amount: number; currency: string; receipt: string; status: string };
+type RazorpayPaymentResponse = { id: string; order_id: string; amount: number; currency: string; status: string; method?: string };
+
+function credentials() {
+  const keyId = requireEnv("RAZORPAY_KEY_ID");
+  const keySecret = requireEnv("RAZORPAY_KEY_SECRET");
+  return { keyId, authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}` };
+}
+
+async function razorpayRequest<T>(path: string, init: RequestInit): Promise<T> {
+  const { authorization } = credentials();
+  const response = await fetch(`https://api.razorpay.com/v1/${path}`, {
+    ...init,
+    headers: {
+      Authorization: authorization,
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => ({})) as { error?: { description?: string; reason?: string } };
+  if (!response.ok) {
+    throw new Error(payload.error?.description || payload.error?.reason || `Razorpay request failed (${response.status}).`);
+  }
+  return payload as T;
+}
+
+export function razorpayKeyId() {
+  return credentials().keyId;
+}
+
+export function verifyRazorpayCheckoutSignature(orderId: string, paymentId: string, signature: string): boolean {
+  const secret = requireEnv("RAZORPAY_KEY_SECRET");
+  const expected = createHmac("sha256", secret).update(`${orderId}|${paymentId}`).digest("hex");
+  return safeHexEqual(expected, signature);
+}
+
+export function verifyRazorpayWebhookSignature(rawBody: string, signature: string): boolean {
+  const secret = requireEnv("RAZORPAY_WEBHOOK_SECRET");
+  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
+  return safeHexEqual(expected, signature);
+}
+
+function safeHexEqual(expected: string, received: string): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(received) || !/^[a-f0-9]{64}$/i.test(expected)) return false;
+  const left = Buffer.from(expected, "hex");
+  const right = Buffer.from(received, "hex");
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+export function createRazorpayOrder(input: { amount: number; receipt: string; bookingId: string }) {
+  return razorpayRequest<RazorpayOrderResponse>("orders", {
+    method: "POST",
+    body: JSON.stringify({
+      amount: input.amount,
+      currency: "INR",
+      receipt: input.receipt.slice(0, 40),
+      notes: { climento_booking_id: input.bookingId },
+    }),
+  });
+}
+
+export function fetchRazorpayPayment(paymentId: string) {
+  return razorpayRequest<RazorpayPaymentResponse>(`payments/${encodeURIComponent(paymentId)}`, { method: "GET" });
+}
+
+export function createRazorpayRefund(paymentId: string, amount: number, reason: string) {
+  return razorpayRequest<{ id: string; payment_id: string; amount: number; status: string }>(
+    `payments/${encodeURIComponent(paymentId)}/refund`,
+    { method: "POST", body: JSON.stringify({ amount, notes: { climento_reason: reason.slice(0, 200) } }) },
+  );
+}
