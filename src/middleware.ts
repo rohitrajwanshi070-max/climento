@@ -38,5 +38,21 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  // Keep nonce-based rendering on application/auth routes so public SEO pages
+  // can retain static generation and caching until their CSP is separately tuned.
+  matcher: [
+    "/customer/:path*",
+    "/provider/:path*",
+    "/agency/:path*",
+    "/admin/:path*",
+    "/account/:path*",
+    "/messages/:path*",
+    "/notifications/:path*",
+    "/support/:path*",
+    "/login",
+    "/register/:path*",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-email",
+  ],
 };
