@@ -31,7 +31,7 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
       select: {
         id: true, reference: true, status: true, depositAmount: true, amountPaid: true,
         customer: { select: { user: { select: { name: true, email: true } } } },
-        payments: { where: { gateway: "RAZORPAY", status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, gatewayOrderId: true, amount: true, status: true } },
+        payments: { where: { gateway: "RAZORPAY", status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] } }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, gatewayOrderId: true, amount: true, status: true } },
       },
     });
     if (!booking) return { ok: false, error: "Booking not found." };
@@ -47,20 +47,32 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
     }
 
     const order = await createRazorpayOrder({ amount, receipt: booking.reference, bookingId: booking.id });
-    const payment = await prisma.payment.create({
-      data: {
-        bookingId: booking.id,
-        gateway: "RAZORPAY",
-        gatewayOrderId: order.id,
-        idempotencyKey: `razorpay-order:${booking.id}:${randomUUID()}`,
-        kind: "DEPOSIT",
-        status: "CREATED",
-        amount: toDecimalString(due),
-        currency: "INR",
-      },
-      select: { id: true },
-    });
-    return { ok: true, data: { paymentId: payment.id, orderId: order.id, amount, currency: "INR", keyId: razorpayKeyId(), bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
+    let payment: { id: string; gatewayOrderId: string };
+    try {
+      payment = await prisma.payment.create({
+        data: {
+          bookingId: booking.id,
+          gateway: "RAZORPAY",
+          gatewayOrderId: order.id,
+          idempotencyKey: "razorpay-deposit:" + booking.id + ":" + due.toString(),
+          kind: "DEPOSIT",
+          status: "CREATED",
+          amount: toDecimalString(due),
+          currency: "INR",
+        },
+        select: { id: true, gatewayOrderId: true },
+      });
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+      const concurrent = await prisma.payment.findFirst({
+        where: { bookingId: booking.id, gateway: "RAZORPAY", amount: toDecimalString(due), status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, gatewayOrderId: true },
+      });
+      if (!concurrent) throw error;
+      payment = concurrent;
+    }
+    return { ok: true, data: { paymentId: payment.id, orderId: payment.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
   } catch (error) {
     console.error("[payments] order creation failed", error);
     return { ok: false, error: "We couldn't start checkout. Please check payment settings or try again later." };
@@ -123,7 +135,7 @@ export async function verifyCustomerCheckout(userId: string, input: { orderId: s
     });
     if (!payment) return { ok: false, error: "This payment does not belong to your account." };
     const gatewayPayment = await fetchRazorpayPayment(input.paymentId);
-    if (gatewayPayment.order_id !== input.orderId || gatewayPayment.amount !== Number(parseRupees(payment.amount.toString()))) {
+    if (gatewayPayment.order_id !== input.orderId || gatewayPayment.currency !== "INR" || gatewayPayment.amount !== Number(parseRupees(payment.amount.toString()))) {
       return { ok: false, error: "The payment details do not match this booking." };
     }
     if (gatewayPayment.status === "captured") {
