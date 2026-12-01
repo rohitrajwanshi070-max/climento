@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, BadgeCheck, Globe, Mail, MapPin, Phone, Star, Users } from "lucide-react";
 import { Container } from "@/components/ui/container";
@@ -61,7 +60,7 @@ export default async function AgencyProfilePage({ params }: Props) {
         <Container className="relative py-14 sm:py-20">
           <Link href="/agencies" className="inline-flex items-center gap-2 text-sm font-semibold text-mist hover:text-white"><ArrowLeft className="h-4 w-4" /> All agencies</Link>
           <div className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-center">
-            {agency.logoUrl ? <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-2"><Image src={agency.logoUrl} alt={`${agency.name} logo`} width={96} height={96} className="max-h-full max-w-full object-contain" /></div> : null}
+            {agency.logoUrl ? <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-2"><div role="img" aria-label={`${agency.name} logo`} className="h-full w-full rounded-lg bg-contain bg-center bg-no-repeat" style={{ backgroundImage: `url("${agency.logoUrl}")` }} /></div> : null}
             <div className="max-w-3xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-peach/30 bg-white/5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-peach"><BadgeCheck className="h-4 w-4" /> Verified agency</div>
               <h1 className="mt-5 font-display text-4xl font-extrabold tracking-tight sm:text-6xl">{agency.name}</h1>
