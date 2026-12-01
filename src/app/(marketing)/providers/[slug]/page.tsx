@@ -40,7 +40,7 @@ async function getPublicProvider(slug: string) {
         },
         bookings: {
           where: {
-            status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
+            status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
             endAt: { gt: new Date() },
           },
           select: { startAt: true, endAt: true },
