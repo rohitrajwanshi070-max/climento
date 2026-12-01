@@ -89,7 +89,7 @@ export default async function ExplorePage({
           </div>
         ) : (
           <div className="rounded-2xl border border-midnight/10 bg-white p-8">
-            <h2 className="font-display text-xl font-bold text-midnight">We couldn't find that category</h2>
+            <h2 className="font-display text-xl font-bold text-midnight">We couldn&apos;t find that category</h2>
             <p className="mt-2 text-slate-600">Choose another service from the catalogue.</p>
             <ButtonLink href="/explore" variant="dark" className="mt-5">View all services</ButtonLink>
           </div>
