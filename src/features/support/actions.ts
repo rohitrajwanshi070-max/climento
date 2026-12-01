@@ -22,7 +22,8 @@ export async function createSupportTicketAction(_state: FormState, formData: For
   const parsed = createSupportTicketSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const result = await createSupportTicket(user.id, user.role, parsed.data);
-  if (!result.ok || !result.ticketId) return { error: result.error };
+  if (!result.ok) return { error: result.error };
+  if (!result.ticketId) return { error: "Your request was created, but we could not open its conversation. Please check your support list." };
   revalidatePath("/support");
   redirect(`/support/${result.ticketId}`);
 }
