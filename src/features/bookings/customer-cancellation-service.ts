@@ -1,0 +1,120 @@
+import "server-only";
+import { Prisma } from "@prisma/client";
+import { canTransition } from "@/constants/booking";
+import { prisma } from "@/lib/prisma";
+import type { CustomerBookingCancellationInput } from "./customer-cancellation-schemas";
+
+type CancellationResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Customers may cancel only their own future PENDING or ACCEPTED booking.
+ * For an accepted booking, lock the booked availability row before the booking
+ * row (the same order used by provider acceptance) and release the slot atomically.
+ * Payments that need gateway cancellation/refund must be handled by support until
+ * the payment workflow is integrated.
+ */
+export async function cancelCustomerBooking(
+  userId: string,
+  input: CustomerBookingCancellationInput,
+): Promise<CancellationResult> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const initial = await tx.booking.findFirst({
+        where: { id: input.bookingId, customer: { userId } },
+        select: {
+          id: true,
+          providerId: true,
+          status: true,
+          startAt: true,
+          endAt: true,
+          amountPaid: true,
+        },
+      });
+      if (!initial) {
+        return { ok: false as const, error: "Booking not found in your account." };
+      }
+      if (!canTransition(initial.status, "CANCELLED") || !["PENDING", "ACCEPTED"].includes(initial.status)) {
+        return { ok: false as const, error: "This booking can no longer be cancelled from your account. Please contact Climento support for help." };
+      }
+      if (initial.startAt <= new Date()) {
+        return { ok: false as const, error: "An event that has already started cannot be cancelled online. Please contact support." };
+      }
+
+      const activePayment = await tx.payment.findFirst({
+        where: {
+          bookingId: initial.id,
+          status: { in: ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED"] },
+        },
+        select: { id: true },
+      });
+      if (activePayment || Number(initial.amountPaid.toString()) > 0) {
+        return { ok: false as const, error: "This booking has a payment that needs to be checked. Please contact Climento support so the payment or refund is handled safely." };
+      }
+
+      let availabilityId: string | null = null;
+      if (initial.status === "ACCEPTED" && initial.providerId) {
+        const availability = await tx.availability.findFirst({
+          where: {
+            providerId: initial.providerId,
+            startsAt: initial.startAt,
+            endsAt: initial.endAt,
+            status: "BOOKED",
+          },
+          select: { id: true },
+        });
+        if (!availability) {
+          return { ok: false as const, error: "We couldn't safely release the professional's reserved time. Please contact Climento support." };
+        }
+        availabilityId = availability.id;
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${availabilityId} FOR UPDATE`);
+      }
+
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${initial.id} FOR UPDATE`);
+      const current = await tx.booking.findFirst({
+        where: { id: initial.id, customer: { userId } },
+        select: { id: true, status: true, startAt: true, amountPaid: true },
+      });
+      if (!current || !canTransition(current.status, "CANCELLED") || !["PENDING", "ACCEPTED"].includes(current.status)) {
+        return { ok: false as const, error: "This booking was updated before your cancellation could be completed. Refresh the page to see its latest status." };
+      }
+      if (current.startAt <= new Date()) {
+        return { ok: false as const, error: "An event that has already started cannot be cancelled online. Please contact support." };
+      }
+      if (Number(current.amountPaid.toString()) > 0) {
+        return { ok: false as const, error: "A payment was recorded for this booking. Please contact Climento support for a safe cancellation and refund review." };
+      }
+
+      const now = new Date();
+      await tx.booking.update({
+        where: { id: current.id },
+        data: {
+          status: "CANCELLED",
+          cancelledAt: now,
+          cancelledById: userId,
+          cancellationReason: input.reason,
+          history: {
+            create: {
+              fromStatus: current.status,
+              toStatus: "CANCELLED",
+              actorId: userId,
+              note: "Booking cancelled by customer",
+              metadata: { reason: input.reason },
+            },
+          },
+        },
+      });
+
+      if (availabilityId) {
+        await tx.availability.update({
+          where: { id: availabilityId },
+          data: { status: "AVAILABLE" },
+        });
+      }
+
+      return { ok: true as const };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  } catch (error) {
+    console.error("[booking] customer cancellation failed", error);
+    return { ok: false, error: "We couldn't cancel this booking right now. Please refresh and try again." };
+  }
+}
