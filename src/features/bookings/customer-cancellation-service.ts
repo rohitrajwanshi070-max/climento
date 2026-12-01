@@ -25,11 +25,13 @@ export async function cancelCustomerBooking(
         select: {
           id: true,
           providerId: true,
+          agencyId: true,
           status: true,
           startAt: true,
           endAt: true,
           amountPaid: true,
           provider: { select: { userId: true } },
+          agency: { select: { ownerId: true } },
         },
       });
       if (!initial) {
@@ -70,7 +72,15 @@ export async function cancelCustomerBooking(
           availabilityId = availability.id;
           await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${availabilityId} FOR UPDATE`);
         } else if (initial.status === "ACCEPTED") {
-          return { ok: false as const, error: "We couldn't safely release the professional's reserved time. Please contact Climento support." };
+          return { ok: false as const, error: "We could not safely release the reserved time. Please contact Climento support." };
+        }
+      } else if (initial.agencyId) {
+        const availability = await tx.availability.findFirst({ where: { agencyId: initial.agencyId, startsAt: initial.startAt, endsAt: initial.endAt, status: { in: ["AVAILABLE", "BOOKED"] } }, select: { id: true } });
+        if (availability) {
+          availabilityId = availability.id;
+          await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${availabilityId} FOR UPDATE`);
+        } else if (initial.status === "ACCEPTED") {
+          return { ok: false as const, error: "We could not safely release the agency reserved time. Please contact Climento support." };
         }
       } else if (initial.status === "ACCEPTED") {
         return { ok: false as const, error: "This booking needs a manual cancellation review. Please contact Climento support." };
@@ -145,13 +155,14 @@ export async function cancelCustomerBooking(
         data: { status: "CANCELLED", reviewedAt: now, reviewedById: userId },
       });
 
-      if (initial.provider?.userId) {
+      const recipientId = initial.provider?.userId ?? initial.agency?.ownerId;
+      if (recipientId) {
         await createInAppNotification(tx, {
-          userId: initial.provider.userId,
+          userId: recipientId,
           type: "BOOKING_CANCELLED",
           title: "A customer cancelled a booking",
           body: `The customer cancelled booking ${initial.id}. The time slot has been released when applicable.`,
-          link: "/provider/bookings",
+          link: initial.agencyId ? "/agency/bookings" : "/provider/bookings",
         });
       }
 
