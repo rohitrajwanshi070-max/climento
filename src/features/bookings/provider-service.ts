@@ -147,13 +147,15 @@ export async function decideProviderBooking(
             note: "Another customer request for this time was accepted",
           })),
         });
-        await Promise.all(competingRequests.map((request) => createInAppNotification(tx, {
-          userId: request.customer.userId,
-          type: "BOOKING_REJECTED",
-          title: "Time slot no longer available",
-          body: "Another request for this time was accepted by the professional. Please choose another available time.",
-          link: `/customer/bookings/${request.id}`,
-        })));
+        for (const request of competingRequests) {
+          await createInAppNotification(tx, {
+            userId: request.customer.userId,
+            type: "BOOKING_REJECTED",
+            title: "Time slot no longer available",
+            body: "Another request for this time was accepted by the professional. Please choose another available time.",
+            link: `/customer/bookings/${request.id}`,
+          });
+        }
       }
 
       const now = new Date();
