@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { FormAlert, SubmitButton, TextField } from "@/components/auth/form-controls";
+import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
 import { createProviderAvailabilityAction, deleteProviderAvailabilityAction } from "@/features/providers/availability-actions";
 
@@ -39,10 +39,10 @@ export function ProviderAvailabilityManager({ slots }: { slots: Slot[] }) {
       {state.success ? <div className="mt-4"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
       {state.fieldErrors ? <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><ul className="list-disc pl-5">{Object.entries(state.fieldErrors).map(([key, value]) => <li key={key}>{value}</li>)}</ul></div> : null}
       <form action={action} className="mt-5 space-y-4">
-        <TextField label="Date" name="date" type="date" required/>
+        <div><label htmlFor="availability-date" className="text-sm font-medium text-midnight">Date</label><input id="availability-date" name="date" type="date" required className="mt-1.5 block h-12 w-full rounded-lg border border-midnight/20 bg-white px-4 text-base text-midnight focus:outline-none focus:ring-2 focus:ring-peach"/></div>
         <div className="grid grid-cols-2 gap-3">
-          <TextField label="Start time" name="startTime" type="time" required/>
-          <TextField label="End time" name="endTime" type="time" required/>
+          <div><label htmlFor="availability-start" className="text-sm font-medium text-midnight">Start time</label><input id="availability-start" name="startTime" type="time" required className="mt-1.5 block h-12 w-full rounded-lg border border-midnight/20 bg-white px-3 text-base text-midnight focus:outline-none focus:ring-2 focus:ring-peach"/></div>
+          <div><label htmlFor="availability-end" className="text-sm font-medium text-midnight">End time</label><input id="availability-end" name="endTime" type="time" required className="mt-1.5 block h-12 w-full rounded-lg border border-midnight/20 bg-white px-3 text-base text-midnight focus:outline-none focus:ring-2 focus:ring-peach"/></div>
         </div>
         <div>
           <label htmlFor="availability-status" className="text-sm font-medium text-midnight">Calendar status</label>
