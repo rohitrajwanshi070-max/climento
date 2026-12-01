@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BadgeCheck, BriefcaseBusiness, CalendarDays, Clock3, ImageIcon, IndianRupee, ShieldCheck, Sparkles } from "lucide-react";
 import { formatINR, parseRupees } from "@/lib/money";
 import type { ProviderDashboardData } from "@/features/providers/queries";
@@ -61,6 +62,8 @@ export function ProviderDashboardContent({ data }: { data: ProviderDashboardData
         </div>
         <p className="mt-5 border-t border-midnight/10 pt-4 text-sm leading-6 text-slate-600">{verification.detail}</p>
       </section>
+
+      <div className="flex flex-wrap gap-3"><Link href="/provider/portfolio" className="inline-flex h-11 items-center justify-center rounded-full bg-midnight px-6 text-sm font-semibold text-white transition hover:bg-midnight-raised">Manage portfolio</Link></div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Professional account overview">
         <StatCard label="Total services" value={data.totalServices} detail={`${data.publishedServices} published · ${data.draftServices} drafts`} icon={BriefcaseBusiness} />
