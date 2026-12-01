@@ -37,7 +37,7 @@ npx prisma migrate dev --name init
 # 6. Seed states/UTs, categories and default settings (safe to re-run)
 npm run db:seed
 
-# 7. Run the app
+# 6. Run the app
 npm run dev
 ```
 
