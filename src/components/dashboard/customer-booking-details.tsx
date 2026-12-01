@@ -9,6 +9,7 @@ import { cancelCustomerBookingAction } from "@/features/bookings/customer-cancel
 import { requestCustomerRescheduleAction } from "@/features/bookings/reschedule-actions";
 import { BookingReviewForm } from "@/components/dashboard/booking-review-form";
 import { BookingDisputeForm } from "@/components/dashboard/booking-dispute-form";
+import { RazorpayCheckout } from "@/components/dashboard/razorpay-checkout";
 
 type BookingDetails = {
   id: string;
@@ -140,6 +141,9 @@ function CancellationForm({ booking }: { booking: BookingDetails }) {
 }
 
 export function CustomerBookingDetails({ booking }: { booking: BookingDetails }) {
+  const depositDuePaise = Math.max(0, Math.round(Number(booking.depositAmount) * 100) - Math.round(Number(booking.amountPaid) * 100));
+  const depositDue = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(depositDuePaise / 100);
+  const canPayDeposit = (booking.status === "ACCEPTED" || booking.status === "CONFIRMED") && depositDuePaise > 0;
   return (
     <div className="mt-8 space-y-6">
       <Link href="/customer" className="inline-flex items-center gap-2 text-sm font-bold text-midnight hover:text-peach-deep">
@@ -185,7 +189,8 @@ export function CustomerBookingDetails({ booking }: { booking: BookingDetails })
           <div><p className="text-xs font-semibold text-slate-500">Deposit requested</p><p className="mt-1 text-lg font-bold text-midnight">{money(booking.depositAmount)}</p></div>
           <div><p className="text-xs font-semibold text-slate-500">Amount recorded as paid</p><p className="mt-1 text-lg font-bold text-midnight">{money(booking.amountPaid)}</p></div>
         </div>
-        <p className="mt-3 flex items-center gap-2 text-xs leading-5 text-slate-500"><ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" /> Payment checkout is not enabled yet. Do not send money outside Climento based on this booking page.</p>
+        {canPayDeposit ? <div className="mt-5"><RazorpayCheckout bookingId={booking.id} amount={depositDue} /></div> : <p className="mt-3 flex items-center gap-2 text-xs leading-5 text-slate-500"><ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" /> {depositDuePaise === 0 && Number(booking.amountPaid) > 0 ? "The requested deposit is recorded as paid. Any remaining balance will be handled through a later Climento payment step." : "Online deposit checkout appears after the professional accepts your booking."}</p>}
+        {booking.payments.length > 0 ? <div className="mt-4 border-t border-midnight/10 pt-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Payment activity</p><ul className="mt-2 space-y-2">{booking.payments.map((payment) => <li key={payment.id} className="flex flex-wrap justify-between gap-2 text-sm"><span className="text-slate-600">{payment.kind} · {dateOnly(payment.createdAt)}</span><span className="font-semibold text-midnight">{money(payment.amount)} · {statusLabel(payment.status)}</span></li>)}</ul></div> : null}
         {booking.cancellationReason ? <div className="mt-5 rounded-xl border border-rose-100 bg-rose-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-rose-700">Cancellation reason</p><p className="mt-1 text-sm leading-6 text-rose-900">{booking.cancellationReason}</p></div> : null}
       </section>
 
