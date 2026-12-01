@@ -164,8 +164,8 @@ export default async function ProviderProfilePage({ params }: Props) {
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-peach-deep">Climento marketplace</p>
           <h2 className="mt-3 font-display text-xl font-extrabold text-midnight">Ready to book this professional?</h2>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">Choose a published package and an available date to send a booking request. The professional can review your event details and respond through Climento.</p>
-          <ButtonLink href="/register" variant="dark" className="mt-6 w-full">
-            Create an account <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          <ButtonLink href="#published-services" variant="dark" className="mt-6 w-full">
+            View packages and book <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </ButtonLink>
           <Link href="/explore" className="mt-4 block text-center text-sm font-semibold text-midnight underline underline-offset-4">Browse other services</Link>
         </aside>
