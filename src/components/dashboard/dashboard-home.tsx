@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, LogOut, ShieldCheck } from "lucide-react";
 import { logoutAction } from "@/features/auth/actions";
@@ -11,6 +12,7 @@ interface DashboardHomeProps {
   nextStepTitle: string;
   nextStepDescription: string;
   showExploreLink?: boolean;
+  children?: ReactNode;
 }
 
 export function DashboardHome({
@@ -20,6 +22,7 @@ export function DashboardHome({
   nextStepTitle,
   nextStepDescription,
   showExploreLink = false,
+  children,
 }: DashboardHomeProps) {
   return (
     <div className="min-h-screen bg-ivory">
@@ -58,26 +61,28 @@ export function DashboardHome({
             </p>
           </div>
 
-          <section className="mt-10 max-w-4xl rounded-[1.75rem] border border-midnight/10 bg-white p-6 shadow-[0_16px_50px_rgba(16,28,44,0.06)] sm:p-9">
-            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">
-              Your next step
-            </p>
-            <h2 className="mt-3 font-display text-xl font-extrabold text-midnight sm:text-2xl">
-              {nextStepTitle}
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-              {nextStepDescription}
-            </p>
-            {showExploreLink ? (
-              <Link
-                href="/explore"
-                className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-midnight px-5 text-sm font-bold text-white transition-colors hover:bg-midnight-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-peach"
-              >
-                Explore services
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            ) : null}
-          </section>
+          {children ?? (
+            <section className="mt-10 max-w-4xl rounded-[1.75rem] border border-midnight/10 bg-white p-6 shadow-[0_16px_50px_rgba(16,28,44,0.06)] sm:p-9">
+              <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">
+                Your next step
+              </p>
+              <h2 className="mt-3 font-display text-xl font-extrabold text-midnight sm:text-2xl">
+                {nextStepTitle}
+              </h2>
+              <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
+                {nextStepDescription}
+              </p>
+              {showExploreLink ? (
+                <Link
+                  href="/explore"
+                  className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-midnight px-5 text-sm font-bold text-white transition-colors hover:bg-midnight-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-peach"
+                >
+                  Explore services
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              ) : null}
+            </section>
+          )}
 
           <p className="mt-8 text-xs leading-6 text-slate-500">
             CLIMENTO · Click Memory Forever
