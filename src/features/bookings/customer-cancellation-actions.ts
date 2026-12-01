@@ -27,6 +27,9 @@ export async function cancelCustomerBookingAction(_previous: FormState, formData
   revalidatePath(`/customer/bookings/${parsed.data.bookingId}`);
   revalidatePath("/provider");
   revalidatePath("/provider/bookings");
+  revalidatePath("/agency");
+  revalidatePath("/agency/bookings");
   revalidatePath("/providers/[slug]", "page");
+  revalidatePath("/services/[slug]", "page");
   return { success: "Your booking has been cancelled. No payment was collected for this booking." };
 }
