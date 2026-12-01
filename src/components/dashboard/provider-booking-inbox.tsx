@@ -108,7 +108,7 @@ export function ProviderBookingInbox({ bookings }: { bookings: BookingItem[] }) 
       <section className="rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Booking inbox</p>
         <h2 className="mt-2 font-display text-2xl font-extrabold text-midnight">{pending.length} waiting for your response</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">Review each customer's event details and decide whether you can take the booking.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Review each customer&apos;s event details and decide whether you can take the booking.</p>
       </section>
 
       {pending.length ? (
