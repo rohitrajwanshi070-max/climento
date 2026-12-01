@@ -38,6 +38,7 @@ function ServiceCreator({ categories }: { categories: Category[] }) {
     <p className="mt-1 text-sm leading-6 text-slate-600">Example: Wedding Photography, Cinematography, Drone Coverage or Video Editing.</p>
     {state.error ? <div className="mt-4"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
     {state.success ? <div className="mt-4"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
+    <FieldErrors errors={state.fieldErrors}/>
     <div className="mt-5 grid gap-4 sm:grid-cols-2">
       <div>
         <label htmlFor="service-category" className="text-sm font-medium text-midnight">Category</label>
@@ -68,6 +69,7 @@ function PackageCreator({ serviceId }: { serviceId: string }) {
       <input type="hidden" name="serviceId" value={serviceId}/>
       {state.error ? <FormAlert tone="error">{state.error}</FormAlert> : null}
       {state.success ? <FormAlert tone="success">{state.success}</FormAlert> : null}
+      <FieldErrors errors={state.fieldErrors}/>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className="text-sm font-medium text-midnight" htmlFor={`tier-${serviceId}`}>Package tier</label><select id={`tier-${serviceId}`} name="tier" defaultValue="BASIC" className="mt-1.5 block h-11 w-full rounded-lg border border-midnight/20 bg-white px-3 text-sm"><option value="BASIC">Basic</option><option value="STANDARD">Standard</option><option value="PREMIUM">Premium</option><option value="CUSTOM">Custom</option></select></div>
         <TextField label="Package name" name="name" required placeholder="Classic Wedding"/>
@@ -95,6 +97,7 @@ function AddOnCreator({ packageId }: { packageId: string }) {
       <input type="hidden" name="packageId" value={packageId}/>
       {state.error ? <div className="sm:col-span-2"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
       {state.success ? <div className="sm:col-span-2"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
+      {state.fieldErrors ? <div className="sm:col-span-2"><FieldErrors errors={state.fieldErrors}/></div> : null}
       <TextField label="Extra service" name="name" required placeholder="Drone coverage"/>
       <TextField label="Extra price (₹)" name="price" required inputMode="decimal" placeholder="5000"/>
       <div className="sm:col-span-2"><TextField label="Description (optional)" name="description" placeholder="Additional aerial video coverage"/></div>
