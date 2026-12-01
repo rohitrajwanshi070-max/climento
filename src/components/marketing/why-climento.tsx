@@ -3,24 +3,24 @@ import { SectionHeading } from "@/components/ui/section-heading";
 
 const REASONS = [
   {
-    title: "Local talent, easier to discover",
-    body: "Find creative professionals from your own town, nearby districts and cities across India.",
+    title: "Built for local discovery",
+    body: "The platform is designed to help customers discover creative talent in their towns, nearby districts and cities across India.",
   },
   {
-    title: "Portfolios that help you decide",
-    body: "Explore real work and creative styles so you can shortlist people whose vision matches yours.",
+    title: "Work should speak for itself",
+    body: "Portfolio-led profiles will help customers understand a creator's style, experience and the kind of work they do.",
   },
   {
-    title: "Services beyond photography",
-    body: "Discover videographers, editors, drone teams, studios, equipment rental and production support in one place.",
+    title: "More than photography",
+    body: "The service catalogue covers videography, editing, drone work, studios, equipment rental and production support.",
   },
   {
-    title: "For solo creators and full teams",
-    body: "Whether you are an independent photographer, a local studio or a large production agency, CLIMENTO is being built to support your work.",
+    title: "For independent creators and teams",
+    body: "Climento is being built for solo professionals, neighbourhood studios, specialist crews and established agencies.",
   },
   {
-    title: "Made for every kind of story",
-    body: "From intimate family functions and weddings to commercial shoots, events and brand films.",
+    title: "For every kind of project",
+    body: "From weddings and family celebrations to events, commercial shoots, documentaries and brand films.",
   },
 ] as const;
 
@@ -30,8 +30,8 @@ export function WhyClimento() {
       <Container className="grid gap-12 lg:grid-cols-12">
         <SectionHeading
           className="lg:col-span-4"
-          title="One creative marketplace. Countless possibilities."
-          description="A platform designed to connect people who need creative work with the people who make it happen."
+          title="One creative marketplace. More ways to create."
+          description="A focused platform bringing customers and the creative community closer together."
         />
         <dl className="divide-y divide-midnight/10 border-y border-midnight/10 lg:col-span-8">
           {REASONS.map((reason, index) => (
