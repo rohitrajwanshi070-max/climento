@@ -5,6 +5,9 @@ export interface ProviderDashboardData {
   profileExists: boolean;
   displayName: string;
   headline: string | null;
+  bio: string | null;
+  websiteUrl: string | null;
+  contactPhone: string | null;
   experienceYears: number;
   verificationStatus: "UNVERIFIED" | "PENDING" | "VERIFIED" | "REJECTED";
   totalServices: number;
@@ -20,6 +23,9 @@ const EMPTY: ProviderDashboardData = {
   profileExists: false,
   displayName: "",
   headline: null,
+  bio: null,
+  websiteUrl: null,
+  contactPhone: null,
   experienceYears: 0,
   verificationStatus: "UNVERIFIED",
   totalServices: 0,
@@ -39,6 +45,9 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
       id: true,
       displayName: true,
       headline: true,
+      bio: true,
+      websiteUrl: true,
+      contactPhone: true,
       experienceYears: true,
       verificationStatus: true,
       startingPrice: true,
@@ -74,6 +83,9 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
     profileExists: true,
     displayName: provider.displayName,
     headline: provider.headline,
+    bio: provider.bio,
+    websiteUrl: provider.websiteUrl,
+    contactPhone: provider.contactPhone,
     experienceYears: provider.experienceYears,
     verificationStatus: provider.verificationStatus,
     totalServices: provider._count.services,
