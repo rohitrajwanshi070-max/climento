@@ -33,6 +33,7 @@ type BookingDetails = {
   servicePackage: { name: string };
   review: { id: string; rating: number; title: string | null; body: string; status: string; createdAt: Date } | null;
   canReview: boolean;
+  canOpenDispute: boolean;
   disputes: { id: string; reason: string; description: string | null; status: string; resolution: string | null; createdAt: Date; updatedAt: Date }[];
   payments: { id: string; status: string; amount: string; kind: string; createdAt: Date }[];
   history: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: Date }[];
@@ -216,7 +217,7 @@ export function CustomerBookingDetails({ booking }: { booking: BookingDetails })
           </article>)}
         </div>
       </section> : null}
-      {booking.disputes.some((dispute) => dispute.status === "OPEN" || dispute.status === "UNDER_REVIEW") ? null : <BookingDisputeForm bookingId={booking.id} />}
+      {booking.canOpenDispute && !booking.disputes.some((dispute) => dispute.status === "OPEN" || dispute.status === "UNDER_REVIEW") ? <BookingDisputeForm bookingId={booking.id} /> : null}
       {booking.canReview ? <BookingReviewForm bookingId={booking.id} /> : null}
       {booking.review ? <section className="rounded-2xl border border-midnight/10 bg-white p-6"><h2 className="font-display text-lg font-extrabold text-midnight">Your review</h2><p className="mt-2 text-sm font-semibold text-peach-deep">{"★".repeat(booking.review.rating)}{"☆".repeat(5 - booking.review.rating)} · {booking.review.status.replaceAll("_", " ")}</p>{booking.review.title ? <h3 className="mt-3 font-semibold text-midnight">{booking.review.title}</h3> : null}<p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{booking.review.body}</p><p className="mt-3 text-xs text-slate-500">Submitted {dateOnly(booking.review.createdAt)}. Your review is subject to moderation.</p></section> : null}
       <Link href={`/support?bookingId=${booking.id}`} className="inline-flex min-h-11 items-center justify-center rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight transition hover:border-peach-deep hover:bg-ivory">Need help with this booking? Contact support</Link>
