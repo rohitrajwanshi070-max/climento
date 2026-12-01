@@ -16,8 +16,8 @@ type DisputeItem = {
   booking: {
     reference: string;
     status: string;
-    totalAmount: unknown;
-    amountPaid: unknown;
+    totalAmount: string;
+    amountPaid: string;
     service: { title: string };
     provider: { displayName: string } | null;
     agency: { name: string } | null;
@@ -70,8 +70,8 @@ export function AdminDisputeList({ disputes }: { disputes: DisputeItem[] }) {
             <p><span className="font-bold text-midnight">Raised by:</span> {dispute.openedBy.name} · {dispute.openedBy.email}</p>
             <p><span className="font-bold text-midnight">Reason:</span> {label(dispute.reason)}</p>
             <p><span className="font-bold text-midnight">Booking status:</span> {label(dispute.booking.status)}</p>
-            <p><span className="font-bold text-midnight">Booking total:</span> ₹{String(dispute.booking.totalAmount)}</p>
-            <p><span className="font-bold text-midnight">Amount recorded paid:</span> ₹{String(dispute.booking.amountPaid)}</p>
+            <p><span className="font-bold text-midnight">Booking total:</span> ₹{dispute.booking.totalAmount}</p>
+            <p><span className="font-bold text-midnight">Amount recorded paid:</span> ₹{dispute.booking.amountPaid}</p>
           </div>
           <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">{dispute.description}</p>
           <DisputeDecisionForm dispute={dispute} />
