@@ -49,13 +49,13 @@ Last updated: Agency directory, location autocomplete and service detail pages v
 - `/provider/availability` lets a professional add future IST time ranges as Available or Blocked, review the next 60 days, and remove their own future non-booked entries. The server rejects past times, overlapping calendar entries and overlapping active bookings.
 - Verified public professional profiles now show available booking slots and allow a customer to select a published service package, event details and an available time to submit a booking request. Requests are created as `PENDING`, save a price/package snapshot and initial booking-history record, and validate customer email status, provider verification, service/package publication and already-reserved bookings. Multiple customers may request the same open slot; the first professional acceptance wins and the other pending requests for that time are automatically rejected. The selected availability row is locked during the overlap check. No payment is collected in this first booking-request slice; payment checkout remains for a later phase.
 - `/provider/bookings` provides a professional-only inbox for customer requests and recent decisions. Professionals can accept or reject only their own `PENDING` bookings. Acceptance locks the booking and its matching availability row, rechecks slot conflicts, marks the availability `BOOKED`, and moves the booking to `ACCEPTED` with a history entry; the slot is then held while deposit verification is pending. Rejection moves the request to `REJECTED` with history and leaves the availability open. Customer and professional dashboards are revalidated after a decision. No payment is collected or marked paid.
-- Agency and admin dashboards remain protected starter pages only. They do not yet provide agency team tools or admin controls.
+- Agency dashboard v1 now loads the signed-in owner's or active member's agency workspace, shows service/portfolio/booking/team metrics, links to the public agency profile, lists current and invited members, and lets the agency owner update public business details. Team invitations, role editing, booking assignment and admin controls remain.
 
 ## Verification status
 
 The repository includes unit tests and Playwright configuration, but the latest branch changes have **not been verified by a full local install/build/test run in this environment**.
 
-Run these on the Windows project folder after pulling the branch. The latest agency directory, autocomplete and service detail changes still need local verification:
+Run these on the Windows project folder after pulling the branch. The latest agency dashboard/profile changes and marketplace updates still need local verification:
 
 ```powershell
 npm install
@@ -74,7 +74,7 @@ Then start the app with `npm run dev` and manually test customer, professional a
 2. **Finish authentication release readiness**: configure a real production email transport, test verification/reset links, review session expiry and rate limiting, and add account settings screens.
 3. **Expand the public marketplace**: professional and agency directories, live city autocomplete, public agency profiles and dedicated service detail pages are implemented. Next: agency booking workflow, richer location filters and marketplace SEO.
 4. **Continue professional workspace**: refine provider booking management and expand notification preferences and delivery. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
-5. **Build agency workspace**: agency profile, team invites, role permissions, staff assignment and workspace isolation tests.
+5. **Build agency workspace**: owner dashboard and profile editing are implemented; next add secure staff invitations, role/permission management, booking assignment and workspace-isolation tests.
 6. **Complete customer workspace and booking lifecycle**: booking requests, professional accept/reject decisions, customer booking details, status timeline and safe cancellation for eligible unpaid bookings are implemented; payment-aware cancellation/refund workflows; customer-requested rescheduling with professional approval and basic in-app booking notifications are now implemented.
 7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
 8. **Add communications and trust features**: messaging, notifications, reviews, verification, disputes and support tickets.
