@@ -140,6 +140,11 @@ export async function cancelCustomerBooking(
         });
       }
 
+      await tx.rescheduleRequest.updateMany({
+        where: { bookingId: current.id, status: "PENDING" },
+        data: { status: "CANCELLED", reviewedAt: now, reviewedById: userId },
+      });
+
       if (initial.provider?.userId) {
         await createInAppNotification(tx, {
           userId: initial.provider.userId,
