@@ -2,7 +2,7 @@ export const SITE = {
   name: "CLIMENTO",
   tagline: "Click Memory Forever",
   description:
-    "Discover and book trusted photographers, videographers, editors, studios, drone services and creative professionals across India.",
+    "Discover creative services and connect with photographers, filmmakers, editors, studios and production professionals across India.",
   url: (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, ""),
   locale: "en_IN",
   launchRegion: "India",
@@ -13,31 +13,31 @@ export interface NavLink {
   href: string;
 }
 
-/** Anchors on the homepage, so they work from every page. */
+/** Every navigation destination below exists in the current application. */
 export const NAV_LINKS: readonly NavLink[] = [
-  { label: "Categories", href: "/#categories" },
+  { label: "Explore services", href: "/explore" },
   { label: "How it works", href: "/#how-it-works" },
   { label: "For professionals", href: "/#for-professionals" },
-  { label: "FAQ", href: "/#faq" },
+  { label: "FAQs", href: "/#faq" },
 ];
 
 export const FOOTER_LINKS = {
-  marketplace: [
-    { label: "Browse categories", href: "/#categories" },
+  explore: [
+    { label: "All services", href: "/explore" },
+    { label: "Photography", href: "/explore?category=wedding" },
+    { label: "Videography", href: "/explore?category=wedding-films" },
+    { label: "Editing and post-production", href: "/explore?category=video-editing" },
     { label: "How it works", href: "/#how-it-works" },
-    { label: "FAQ", href: "/#faq" },
   ],
-  professionals: [
+  getStarted: [
+    { label: "Create a customer account", href: "/register" },
     { label: "Join as a professional", href: "/register/professional" },
     { label: "Register an agency", href: "/register/agency" },
     { label: "Log in", href: "/login" },
   ],
-  company: [
-    { label: "About", href: "/about" },
-    { label: "Contact", href: "/contact" },
-    { label: "Privacy policy", href: "/privacy" },
-    { label: "Terms", href: "/terms" },
-    { label: "Refund policy", href: "/refund-policy" },
-    { label: "Cancellation policy", href: "/cancellation-policy" },
+  support: [
+    { label: "Frequently asked questions", href: "/#faq" },
+    { label: "Forgot your password?", href: "/forgot-password" },
+    { label: "Back to top", href: "/#main" },
   ],
 } as const satisfies Record<string, readonly NavLink[]>;
