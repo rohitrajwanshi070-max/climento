@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useActionState } from "react";
 import { ArrowLeft, MessageCircle, Send } from "lucide-react";
-import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
+import { FormAlert } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
 import { sendBookingMessageAction, loadOlderBookingMessagesAction } from "@/features/messaging/actions";
 
@@ -35,7 +35,12 @@ export function BookingChat({ data }: { data: ChatData }) {
       formRef.current?.reset();
       router.refresh();
     }
-  }, [state.success, router]);
+  }, [state, router]);
+
+  useEffect(() => {
+    setMessages(data.messages);
+    setHasMore(data.hasMore);
+  }, [data.messages, data.hasMore]);
 
   async function loadOlder() {
     const oldest = messages[0];
@@ -54,7 +59,7 @@ export function BookingChat({ data }: { data: ChatData }) {
 
   return (
     <div className="mt-8 space-y-5">
-      <Link href="/customer" className="inline-flex items-center gap-2 text-sm font-bold text-midnight hover:text-peach-deep">
+      <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-midnight hover:text-peach-deep">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to dashboard
       </Link>
       <section className="overflow-hidden rounded-[1.6rem] border border-midnight/10 bg-white shadow-[0_12px_36px_rgba(16,28,44,0.04)]">
@@ -94,7 +99,7 @@ export function BookingChat({ data }: { data: ChatData }) {
             <input type="hidden" name="bookingId" value={data.booking.id} />
             <label className="sr-only" htmlFor="booking-chat-message">Your message</label>
             <textarea id="booking-chat-message" name="body" required maxLength={4000} rows={2} placeholder="Write a message..." className="min-h-12 min-w-0 flex-1 resize-y rounded-2xl border border-midnight/15 bg-white px-4 py-3 text-sm text-midnight outline-none transition focus:border-peach-deep focus:ring-2 focus:ring-peach/30" />
-            <SubmitButton pendingLabel="Sending..." className="min-h-12 !w-auto !px-5"><Send className="mr-2 inline h-4 w-4" />Send</SubmitButton>
+            <button type="submit" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-midnight px-5 text-sm font-bold text-white transition hover:bg-midnight/90"><Send className="mr-2 inline h-4 w-4" />Send</button>
           </form>
           <p className="mt-2 text-[11px] text-slate-400">Maximum 4,000 characters per message.</p>
         </div>
