@@ -34,7 +34,7 @@ export function SiteFooter() {
   return (
     <footer className="relative overflow-hidden bg-midnight-deep text-ivory">
       <Container className="relative">
-        <div className="grid gap-12 py-14 sm:py-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.45fr)] lg:gap-16 lg:py-[4.5rem]">
+        <div className="grid gap-12 pb-14 pt-20 sm:pb-16 sm:pt-24 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.45fr)] lg:gap-16 lg:pb-[4.5rem] lg:pt-28">
           <div className="max-w-[25rem]">
             <div className="relative z-10 mb-2 inline-flex w-fit max-w-full items-center rounded-2xl border border-slate-900/5 bg-white px-5 py-4 shadow-[0_10px_30px_rgba(0,0,0,0.16)] ring-4 ring-white/[0.04] sm:px-6 sm:py-[1.125rem]">
               <Logo className="shrink-0" />
