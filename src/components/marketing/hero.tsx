@@ -16,7 +16,7 @@ export function Hero({ groups }: { groups: CategoryGroupDTO[] }) {
         <div className="lg:col-span-7">
           <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-peach/30 bg-white/[0.06] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-peach">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            India's creative services marketplace
+            India&apos;s creative services marketplace
           </p>
           <h1 className="max-w-3xl text-balance font-display text-[2.7rem] font-extrabold leading-[1.04] tracking-[-0.045em] sm:text-6xl lg:text-[4.4rem]">
             Find the talent behind your <span className="text-peach">best moments.</span>
