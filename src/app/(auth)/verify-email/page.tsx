@@ -10,20 +10,16 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
 
   if (!token) {
     return (
-      <AuthCard title="This link is not valid" subtitle="The verification link is incomplete.">
+      <AuthCard title="This link is incomplete" subtitle="The email verification link is missing its security token.">
         <p className="text-slate-700">
-          Log in and open your{" "}
-          <Link href="/account" className="font-semibold text-midnight underline underline-offset-2">
-            account page
-          </Link>{" "}
-          to get a new link.
+          Please <Link href="/login" className="font-semibold text-midnight underline underline-offset-2">log in</Link> and request a new verification email if your account still needs confirmation.
         </p>
       </AuthCard>
     );
   }
 
   return (
-    <AuthCard title="Verify your email" subtitle="One click and your email address is confirmed.">
+    <AuthCard title="Verify your email" subtitle="Confirm your email address to secure your Climento account.">
       <VerifyEmailForm token={token} />
     </AuthCard>
   );
