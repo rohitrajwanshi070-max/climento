@@ -16,6 +16,7 @@ export interface NavLink {
 /** Every navigation destination below exists in the current application. */
 export const NAV_LINKS: readonly NavLink[] = [
   { label: "Explore services", href: "/explore" },
+  { label: "Agencies & studios", href: "/agencies" },
   { label: "How it works", href: "/#how-it-works" },
   { label: "For professionals", href: "/#for-professionals" },
   { label: "FAQs", href: "/#faq" },
