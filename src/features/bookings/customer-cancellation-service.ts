@@ -101,7 +101,7 @@ export async function cancelCustomerBooking(
         return { ok: false as const, error: "A payment was recorded for this booking. Please contact Climento support for a safe cancellation and refund review." };
       }
       if (current.status === "ACCEPTED" && !availabilityId) {
-        return { ok: false as const, error: "We couldn't safely release the professional's reserved time. Please contact Climento support." };
+        return { ok: false as const, error: "We could not safely release the reserved time. Please contact Climento support." };
       }
       if (availabilityId) {
         const lockedAvailability = await tx.availability.findFirst({
