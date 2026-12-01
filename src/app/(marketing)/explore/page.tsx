@@ -121,7 +121,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             </div>
             <div>
               <label htmlFor="market-city" className="mb-1.5 block text-xs font-semibold text-slate-600">City / town</label>
-              <CityAutocomplete name="city" defaultValue={params.city ?? ""} className={fieldClass} />
+              <CityAutocomplete id="market-city" name="city" defaultValue={params.city ?? ""} className={fieldClass} />
             </div>
             <div>
               <label htmlFor="market-sort" className="mb-1.5 block text-xs font-semibold text-slate-600">Sort by</label>
