@@ -5,7 +5,7 @@ import { AGENCY_PERMISSIONS } from "@/lib/permissions";
 import { initialFormState } from "@/features/auth/form-state";
 import { createAgencyInvitationAction, revokeAgencyInvitationAction, updateAgencyMemberAction } from "@/features/agencies/team-actions";
 
-type Member = { id: string; role: string; status: string; title: string | null; name: string; email: string };
+type Member = { id: string; role: string; status: string; title: string | null; name: string; email: string; permissions: string[] };
 type Invitation = { id: string; email: string; role: string; expiresAt: Date };
 
 const roles = ["MANAGER", "COORDINATOR", "PHOTOGRAPHER", "VIDEOGRAPHER", "EDITOR"];
@@ -34,7 +34,7 @@ function InviteForm() {
 
 function MemberEditor({ member }: { member: Member }) {
   const [state, action, pending] = useActionState(updateAgencyMemberAction, initialFormState);
-  const [role, setRole] = [member.role, undefined] as const;
+  const role = member.role;
   return <form action={action} className="rounded-xl border border-midnight/10 p-4">
     <input type="hidden" name="memberId" value={member.id} />
     <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-semibold text-midnight">{member.name}</p><p className="text-xs text-slate-500">{member.email}</p></div><span className="rounded-full bg-ivory px-3 py-1 text-xs font-semibold">{member.status.toLowerCase()}</span></div>
