@@ -40,7 +40,7 @@ export function HeroSearch({ groups, className }: { groups: CategoryGroupDTO[]; 
         </div>
       </ViewfinderFrame>
       <p className="mt-3 text-xs leading-relaxed text-mist/75">
-        Browse the services Climento is bringing together. Professional listings and booking are being rolled out.
+        Choose a service category to discover matching verified creative professionals on Climento.
       </p>
     </form>
   );
