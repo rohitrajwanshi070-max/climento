@@ -66,6 +66,7 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
     })),
     canCancel,
     canReschedule,
+    canOpenDispute: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REFUNDED", "REFUND_PENDING"].includes(booking.status),
     canReview: booking.status === "COMPLETED" && !booking.review,
     availableRescheduleSlots,
     latestRescheduleRequest: booking.rescheduleRequests[0] ?? null,
