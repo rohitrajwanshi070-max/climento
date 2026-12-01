@@ -8,7 +8,7 @@ export const inviteAgencyMemberSchema = z.object({
 
 export const updateAgencyMemberSchema = z.object({
   memberId: z.string().cuid(),
-  role: z.enum(AGENCY_MEMBER_ROLES.filter((role) => role !== "OWNER") as [Exclude<(typeof AGENCY_MEMBER_ROLES)[number], "OWNER">, ...Exclude<(typeof AGENCY_MEMBER_ROLES)[number], "OWNER">[]]),
+  role: z.enum(["MANAGER", "COORDINATOR", "PHOTOGRAPHER", "VIDEOGRAPHER", "EDITOR"]),
   permissions: z.array(z.enum(AGENCY_PERMISSIONS)).max(AGENCY_PERMISSIONS.length),
   status: z.enum(["ACTIVE", "SUSPENDED"]),
 });
