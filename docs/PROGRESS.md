@@ -10,7 +10,7 @@ Last updated: Phase 2 foundation and protected dashboard entry points.
 | 2 | Authentication and roles: customer/professional/agency registration, login/logout, hashed passwords, database sessions, email verification and password reset, role guards, protected dashboard entry points | **Core flows and dashboard entry points built; production email and full verification remain.** |
 | 3 | Public marketplace: provider/agency search, filters, sorting, pagination, location autocomplete, public profiles, service detail pages, legal and support pages | Not started (the current Explore page is a category catalogue only). |
 | 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Not started |
-| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Not started |
+| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer dashboard overview v1 built; booking lifecycle not started |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Not started |
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Not started |
 | 8 | Reviews, disputes, support tickets and verification workflows | Not started |
@@ -39,7 +39,8 @@ Last updated: Phase 2 foundation and protected dashboard entry points.
 
 ### Protected dashboard entry points added
 - `/customer`, `/provider`, `/agency` and `/admin` now have role-protected landing pages.
-- These are honest starter pages only. They do not yet provide booking management, provider profile editing, portfolio uploads, agency team tools or admin controls.
+- Customer dashboard now reads the signed-in customer's booking counts, upcoming bookings, recent bookings and saved-creative count from PostgreSQL. It remains a first dashboard slice: booking actions, saved-list management and profile settings are not implemented.
+- Provider, agency and admin dashboards remain protected starter pages only. They do not yet provide profile editing, portfolio uploads, agency team tools or admin controls.
 
 ## Verification status
 
