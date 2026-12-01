@@ -3,31 +3,31 @@ import { SectionHeading } from "@/components/ui/section-heading";
 
 const STEPS = [
   {
-    title: "Tell us what you need",
-    body: "Choose a creative service and enter your city, town or district to discover relevant professionals.",
+    title: "Choose your service",
+    body: "Start with the kind of photography, film or creative support your project needs.",
   },
   {
-    title: "Explore portfolios",
-    body: "Compare creative styles, experience, services and package details before you make a decision.",
+    title: "Discover creative talent",
+    body: "As the directory opens, explore professional profiles, portfolios, experience and service details.",
   },
   {
-    title: "Send your request",
-    body: "Share your event date, location and requirements with the professional or team you want to work with.",
+    title: "Share your brief",
+    body: "When booking launches, send your event date, location and requirements to the professional you choose.",
   },
   {
-    title: "Bring your story to life",
-    body: "Coordinate the work, receive your photos or films, and share feedback after the experience.",
+    title: "Create something memorable",
+    body: "Work with your selected creative team and bring your celebration, story or brand vision to life.",
   },
 ] as const;
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-16 bg-midnight-raised py-20 text-ivory sm:py-28">
+    <section id="how-it-works" className="scroll-mt-20 bg-midnight-raised py-20 text-ivory sm:py-28">
       <Container>
         <SectionHeading
           tone="dark"
-          title="Your story. The right creative team."
-          description="A simple path from finding inspiration to choosing the people who will capture it."
+          title="A clearer way to find creative talent."
+          description="Climento is being developed to make the journey from finding inspiration to choosing the right creative team simpler."
         />
         <ol className="mt-14 grid gap-10 md:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((step, index) => (
