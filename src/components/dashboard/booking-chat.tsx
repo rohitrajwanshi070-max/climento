@@ -60,7 +60,7 @@ export function BookingChat({ data }: { data: ChatData }) {
   return (
     <div className="mt-8 space-y-5">
       <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-midnight hover:text-peach-deep">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to dashboard
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Climento
       </Link>
       <section className="overflow-hidden rounded-[1.6rem] border border-midnight/10 bg-white shadow-[0_12px_36px_rgba(16,28,44,0.04)]">
         <header className="border-b border-midnight/10 bg-ivory/70 p-5 sm:p-6">
