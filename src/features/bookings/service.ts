@@ -94,7 +94,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
         select: { id: true },
       });
       if (conflict) {
-        return { ok: false as const, error: "A booking request already exists for this time. Please choose another available slot." };
+        return { ok: false as const, error: "This time is already reserved by an accepted booking. Please choose another available slot." };
       }
 
       const settings = await tx.platformSetting.findMany({
