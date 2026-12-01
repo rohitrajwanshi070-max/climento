@@ -26,6 +26,7 @@ export async function decideProviderBookingAction(_previous: FormState, formData
   revalidatePath("/provider");
   revalidatePath("/provider/bookings");
   revalidatePath("/customer");
+  revalidatePath("/providers/[slug]", "page");
   return {
     success: parsed.data.decision === "ACCEPT"
       ? "Booking accepted. The time is now reserved while the customer completes the deposit step."
