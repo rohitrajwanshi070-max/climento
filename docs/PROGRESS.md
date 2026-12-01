@@ -106,3 +106,13 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Database constraints enforce exactly one target (provider or agency) and at most one pending request per target.
 - Government ID uploads are deliberately not enabled in this version. The current media upload setup is not confirmed to provide private authenticated document storage; do not send Aadhaar, PAN, bank information or sensitive identity documents through the form. A private document-storage and authorized-viewing workflow is required before adding document uploads.
 - Local Prisma validation, typecheck, lint, unit tests and production build must be run after pulling this commit.
+
+
+## Razorpay payments v1
+- Accepted provider and agency bookings can create a Razorpay deposit order from the customer booking details page. Order amounts are calculated in integer paise from the saved booking deposit balance; the server derives the booking/customer relationship and never trusts a browser-supplied amount.
+- Checkout signatures are verified server-side and the payment is independently fetched from Razorpay before it can be marked captured. A valid captured payment updates the booking's paid amount and confirms the booking once the requested deposit is covered.
+- `/api/webhooks/razorpay` validates the HMAC against the exact raw request body, records event IDs for idempotency, and processes captured/failed payment and refund events. Never expose Razorpay secret or webhook secret in browser code.
+- Administrators can review recent payments at `/admin/payments` and request a refund of the remaining captured amount. Refund completion is not assumed from the API request; the signed Razorpay webhook updates the final refund state.
+- Configure `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in the hosting environment and configure the Razorpay webhook URL as `https://YOUR-DOMAIN/api/webhooks/razorpay`. Do not commit credentials.
+- **Not an escrow or automatic provider payout system:** funds settle to the platform's Razorpay merchant account under its gateway agreement. Provider/agency split settlement, linked-account onboarding, KYC, payout scheduling and actual transfers require a separately approved Razorpay Route/marketplace setup and are not enabled in this v1. Do not advertise customer funds as escrow-protected until that setup and legal review are complete.
+- Test mode credentials and webhook events must be exercised before enabling live payments. Local typecheck, lint, unit tests and production build are still required for this commit.
