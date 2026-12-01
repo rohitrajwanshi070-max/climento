@@ -25,10 +25,11 @@ const TAGLINE: CSSProperties = { color: "#071527" };
 interface LogoProps {
   className?: string;
   priority?: boolean;
+  tone?: "default" | "inverse";
 }
 
 /** Crisp brand mark, wordmark and the official Climento slogan. */
-export function Logo({ className, priority = false }: LogoProps) {
+export function Logo({ className, priority = false, tone = "default" }: LogoProps) {
   return (
     <Link
       href="/"
@@ -55,7 +56,7 @@ export function Logo({ className, priority = false }: LogoProps) {
         </span>
         <span
           className="mt-[0.3em] block whitespace-nowrap text-[0.34em] font-bold uppercase leading-none [text-align-last:justify]"
-          style={TAGLINE}
+          style={tone === "inverse" ? { color: "#F8F4ED" } : TAGLINE}
         >
           Click Memory Forever
         </span>
