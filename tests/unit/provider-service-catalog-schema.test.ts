@@ -46,6 +46,7 @@ describe("professional package validation", () => {
 
   it("rejects invalid prices, negative quantities and invalid package tiers", () => {
     expect(providerPackageSchema.safeParse({ ...validPackage, price: "25,000" }).success).toBe(false);
+    expect(providerPackageSchema.safeParse({ ...validPackage, price: "0" }).success).toBe(false);
     expect(providerPackageSchema.safeParse({ ...validPackage, photographers: "-1" }).success).toBe(false);
     expect(providerPackageSchema.safeParse({ ...validPackage, tier: "GOLD" }).success).toBe(false);
   });
@@ -58,5 +59,6 @@ describe("package add-on validation", () => {
 
   it("rejects zero or malformed add-on prices", () => {
     expect(packageAddOnSchema.safeParse({ packageId: "package-123", name: "Drone", price: "free" }).success).toBe(false);
+    expect(packageAddOnSchema.safeParse({ packageId: "package-123", name: "Drone", price: "0" }).success).toBe(false);
   });
 });
