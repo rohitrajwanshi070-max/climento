@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, BadgeCheck, MapPin, Star } from "lucide-react";
 import { ButtonLink } from "@/components/ui/button";
+import { ProviderBookingForm } from "@/components/marketplace/provider-booking-form";
 import { Container } from "@/components/ui/container";
 import { PROVIDER_TYPE_LABELS } from "@/constants/providers";
 import { prisma } from "@/lib/prisma";
@@ -31,6 +32,12 @@ async function getPublicProvider(slug: string) {
         ratingAvg: true,
         ratingCount: true,
         startingPrice: true,
+        availability: {
+          where: { status: "AVAILABLE", startsAt: { gte: new Date(), lt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000) } },
+          orderBy: { startsAt: "asc" },
+          take: 30,
+          select: { id: true, startsAt: true, endsAt: true },
+        },
         baseDistrict: { select: { name: true, state: { select: { name: true } } } },
         services: {
           where: { status: "PUBLISHED" },
@@ -138,6 +145,12 @@ export default async function ProviderProfilePage({ params }: Props) {
                         ))}
                       </ul>
                     ) : null}
+                    <ProviderBookingForm
+                      serviceId={service.id}
+                      serviceTitle={service.title}
+                      packages={service.packages.map((item) => ({ id: item.id, name: item.name, price: item.price.toString() }))}
+                      slots={provider.availability.map((slot) => ({ id: slot.id, startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() }))}
+                    />
                   </article>
                 ))}
               </div>
@@ -149,8 +162,8 @@ export default async function ProviderProfilePage({ params }: Props) {
 
         <aside className="h-fit rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm lg:sticky lg:top-28">
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-peach-deep">Climento marketplace</p>
-          <h2 className="mt-3 font-display text-xl font-extrabold text-midnight">Interested in working with this professional?</h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate-600">Create your Climento account to stay ready for the marketplace launch. Booking requests will be enabled as the service rolls out.</p>
+          <h2 className="mt-3 font-display text-xl font-extrabold text-midnight">Ready to book this professional?</h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-600">Choose a published package and an available date to send a booking request. The professional can review your event details and respond through Climento.</p>
           <ButtonLink href="/register" variant="dark" className="mt-6 w-full">
             Create an account <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </ButtonLink>
