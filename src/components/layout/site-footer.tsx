@@ -37,7 +37,7 @@ export function SiteFooter() {
         <div className="grid gap-12 pb-14 pt-24 sm:pb-16 sm:pt-28 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.45fr)] lg:gap-16 lg:pb-[4.5rem] lg:pt-32">
           <div className="max-w-[25rem]">
             <div className="relative z-10 mb-7 inline-flex w-fit max-w-full items-center bg-transparent p-0">
-              <Logo className="shrink-0" />
+              <Logo className="shrink-0" tone="inverse" />
             </div>
             <p className="mt-0 max-w-[22rem] text-sm leading-7 text-mist">
               Discover photographers, filmmakers, editors, studios and creative teams for the moments and ideas that matter.
