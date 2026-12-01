@@ -13,7 +13,7 @@ function settingBps(value: Prisma.JsonValue | undefined, fallback: number): numb
 }
 
 function makeReference() {
-  return \`CLM-\${randomBytes(5).toString("hex").toUpperCase()}\`;
+  return `CLM-${randomBytes(5).toString("hex").toUpperCase()}`;
 }
 
 /**
@@ -73,7 +73,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
       }
 
       // Serialise booking requests that target this exact availability row.
-      await tx.$queryRaw(Prisma.sql\`SELECT "id" FROM "Availability" WHERE "id" = \${initialSlot.id} FOR UPDATE\`);
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${initialSlot.id} FOR UPDATE`);
 
       const slot = await tx.availability.findFirst({
         where: { id: initialSlot.id, providerId: packageRecord.service.providerId, status: "AVAILABLE" },
