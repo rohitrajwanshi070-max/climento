@@ -1,0 +1,129 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { appUrl } from "@/lib/env";
+import { hashToken } from "@/lib/auth/tokens";
+import { DEFAULT_AGENCY_ROLE_PERMISSIONS, type AgencyPermission } from "@/lib/permissions";
+import type { inviteAgencyMemberSchema, updateAgencyMemberSchema } from "./team-schemas";
+import type { z } from "zod";
+
+type InviteInput = z.infer<typeof inviteAgencyMemberSchema>;
+type UpdateMemberInput = z.infer<typeof updateAgencyMemberSchema>;
+
+export type TeamResult = { ok: true; message?: string; invitationUrl?: string } | { ok: false; error: string; field?: string };
+
+export async function createAgencyInvitation(ownerId: string, input: InviteInput): Promise<TeamResult> {
+  const agency = await prisma.agency.findFirst({ where: { ownerId, isActive: true }, select: { id: true, name: true } });
+  if (!agency) return { ok: false, error: "Your active agency workspace could not be found." };
+
+  const target = await prisma.user.findUnique({
+    where: { email: input.email },
+    select: { id: true, email: true, name: true, role: true, status: true, emailVerifiedAt: true, deletedAt: true },
+  });
+  if (!target || target.deletedAt || target.status !== "ACTIVE" || !target.emailVerifiedAt) {
+    return { ok: false, field: "email", error: "This email must belong to an existing, active, email-verified CLIMENTO team-member account." };
+  }
+  if (target.role !== "AGENCY_MEMBER") {
+    return { ok: false, field: "email", error: "This account is not registered as an agency team-member account. Customer and professional roles are never changed by an invitation." };
+  }
+  const existing = await prisma.agencyMember.findUnique({ where: { agencyId_userId: { agencyId: agency.id, userId: target.id } }, select: { status: true } });
+  if (existing?.status === "ACTIVE") return { ok: false, field: "email", error: "This person is already an active member of your agency." };
+
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.agencyInvitation.updateMany({
+        where: { agencyId: agency.id, email: input.email, status: "PENDING" },
+        data: { status: "REVOKED" },
+      });
+      await tx.agencyInvitation.create({
+        data: {
+          agencyId: agency.id, email: input.email, role: input.role,
+          permissions: [...DEFAULT_AGENCY_ROLE_PERMISSIONS[input.role]],
+          tokenHash: hashToken(token), invitedById: ownerId, expiresAt,
+        },
+      });
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return { ok: false, error: "An invitation is already being created. Please try again." };
+    }
+    throw error;
+  }
+  return {
+    ok: true,
+    message: `Invitation link created for ${target.email}. It expires in 7 days.`,
+    invitationUrl: `${appUrl()}/agency/invitations/${token}`,
+  };
+}
+
+export async function updateAgencyMember(ownerId: string, input: UpdateMemberInput): Promise<TeamResult> {
+  const agency = await prisma.agency.findFirst({ where: { ownerId, isActive: true }, select: { id: true } });
+  if (!agency) return { ok: false, error: "Your active agency workspace could not be found." };
+  const member = await prisma.agencyMember.findFirst({
+    where: { id: input.memberId, agencyId: agency.id },
+    select: { id: true, role: true, userId: true },
+  });
+  if (!member || member.role === "OWNER" || member.userId === ownerId) return { ok: false, error: "This team member cannot be changed." };
+
+  await prisma.agencyMember.update({
+    where: { id: member.id },
+    data: { role: input.role, permissions: input.permissions as AgencyPermission[], status: input.status },
+  });
+  return { ok: true };
+}
+
+export async function revokeAgencyInvitation(ownerId: string, invitationId: string): Promise<TeamResult> {
+  const agency = await prisma.agency.findFirst({ where: { ownerId, isActive: true }, select: { id: true } });
+  if (!agency) return { ok: false, error: "Your active agency workspace could not be found." };
+  const changed = await prisma.agencyInvitation.updateMany({
+    where: { id: invitationId, agencyId: agency.id, status: "PENDING" },
+    data: { status: "REVOKED" },
+  });
+  return changed.count ? { ok: true } : { ok: false, error: "This invitation is no longer pending." };
+}
+
+export async function acceptAgencyInvitation(userId: string, token: string): Promise<TeamResult> {
+  const invitation = await prisma.agencyInvitation.findUnique({
+    where: { tokenHash: hashToken(token) },
+    select: { id: true, agencyId: true, email: true, role: true, permissions: true, status: true, expiresAt: true },
+  });
+  if (!invitation || invitation.status !== "PENDING" || invitation.expiresAt.getTime() <= Date.now()) {
+    return { ok: false, error: "This invitation is invalid, expired or has already been used." };
+  }
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true, role: true, status: true, emailVerifiedAt: true, deletedAt: true },
+  });
+  if (!user || user.deletedAt || user.status !== "ACTIVE" || !user.emailVerifiedAt || user.email !== invitation.email || user.role !== "AGENCY_MEMBER") {
+    return { ok: false, error: "Sign in with the verified agency team-member account invited at this email address." };
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const claimed = await tx.agencyInvitation.updateMany({
+        where: { id: invitation.id, status: "PENDING", expiresAt: { gt: new Date() } },
+        data: { status: "ACCEPTED", acceptedAt: new Date() },
+      });
+      if (claimed.count !== 1) throw new Error("INVITATION_ALREADY_CLAIMED");
+      await tx.agencyMember.upsert({
+        where: { agencyId_userId: { agencyId: invitation.agencyId, userId } },
+        create: {
+          agencyId: invitation.agencyId, userId, role: invitation.role,
+          permissions: invitation.permissions, status: "ACTIVE", joinedAt: new Date(),
+        },
+        update: {
+          role: invitation.role, permissions: invitation.permissions, status: "ACTIVE", joinedAt: new Date(),
+        },
+      });
+    });
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof Error && error.message === "INVITATION_ALREADY_CLAIMED") {
+      return { ok: false, error: "This invitation has already been used." };
+    }
+    throw error;
+  }
+}
