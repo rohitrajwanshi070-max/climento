@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { canTransition } from "@/constants/booking";
 import { prisma } from "@/lib/prisma";
+import { createInAppNotification } from "@/features/notifications/service";
 import type { CustomerBookingCancellationInput } from "./customer-cancellation-schemas";
 
 type CancellationResult = { ok: true } | { ok: false; error: string };
@@ -28,6 +29,7 @@ export async function cancelCustomerBooking(
           startAt: true,
           endAt: true,
           amountPaid: true,
+          provider: { select: { userId: true } },
         },
       });
       if (!initial) {
@@ -135,6 +137,16 @@ export async function cancelCustomerBooking(
         await tx.availability.update({
           where: { id: availabilityId },
           data: { status: "AVAILABLE" },
+        });
+      }
+
+      if (initial.provider?.userId) {
+        await createInAppNotification(tx, {
+          userId: initial.provider.userId,
+          type: "BOOKING_CANCELLED",
+          title: "A customer cancelled a booking",
+          body: `The customer cancelled booking ${initial.id}. The time slot has been released when applicable.`,
+          link: "/provider/bookings",
         });
       }
 
