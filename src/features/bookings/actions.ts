@@ -25,5 +25,5 @@ export async function createBookingRequestAction(_previous: FormState, formData:
 
   revalidatePath("/customer");
   revalidatePath("/provider");
-  return { success: \`Request sent successfully. Your reference is \${result.reference}. No payment has been collected yet.\` };
+  return { success: `Request sent successfully. Your reference is ${result.reference}. No payment has been collected yet.` };
 }
