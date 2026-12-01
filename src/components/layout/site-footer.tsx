@@ -34,28 +34,31 @@ export function SiteFooter() {
   return (
     <footer className="relative overflow-hidden bg-midnight-deep text-ivory">
       <Container className="relative">
-        <div className="grid gap-12 pb-14 pt-24 sm:pb-16 sm:pt-32 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.45fr)] lg:gap-16 lg:pb-[4.5rem] lg:pt-36">
-          <div className="max-w-[25rem]">
-            <div className="relative z-10 mb-8 mt-2 inline-flex w-fit max-w-full items-center rounded-2xl bg-white px-4 py-3 shadow-sm sm:mt-3">
+        <div className="grid gap-10 pb-14 pt-24 sm:gap-12 sm:pb-16 sm:pt-32 lg:grid-cols-[minmax(13rem,0.7fr)_minmax(0,2fr)] lg:gap-14 lg:pb-[4.5rem] lg:pt-36 xl:gap-20">
+          <div className="flex items-start lg:pt-1">
+            <div className="relative z-10 mt-2 inline-flex w-fit max-w-full items-center rounded-2xl bg-white px-4 py-3 shadow-sm sm:mt-3">
               <Logo className="shrink-0" tone="default" />
             </div>
-            <p className="mt-0 max-w-[22rem] text-sm leading-7 text-mist">
-              Discover photographers, filmmakers, editors, studios and creative teams for the moments and ideas that matter.
-            </p>
-            <Link
-              href="/explore"
-              className="mt-10 inline-flex min-h-11 items-center gap-2.5 rounded-full bg-peach px-5 text-sm font-bold text-midnight transition-colors hover:bg-peach-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-peach"
-            >
-              Explore the marketplace
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <p className="mt-5 flex items-start gap-2 text-xs leading-5 text-mist/80">
-              <Camera className="mt-0.5 h-4 w-4 shrink-0 text-peach" aria-hidden="true" />
-              Made for creators, studios and storytellers across India
-            </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-6 gap-y-9 sm:grid-cols-3 sm:gap-x-8 lg:pt-2">
+          <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-[minmax(13rem,1.15fr)_repeat(3,minmax(0,1fr))] lg:gap-x-7 xl:gap-x-9">
+            <div className="max-w-[22rem]">
+              <p className="text-sm leading-7 text-mist">
+                Discover photographers, filmmakers, editors, studios and creative teams for the moments and ideas that matter.
+              </p>
+              <Link
+                href="/explore"
+                className="mt-7 inline-flex min-h-11 items-center gap-2.5 rounded-full bg-peach px-5 text-sm font-bold text-midnight transition-colors hover:bg-peach-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-peach"
+              >
+                Explore the marketplace
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <p className="mt-5 flex items-start gap-2 text-xs leading-5 text-mist/80">
+                <Camera className="mt-0.5 h-4 w-4 shrink-0 text-peach" aria-hidden="true" />
+                Made for creators, studios and storytellers across India
+              </p>
+            </div>
+
             {FOOTER_GROUPS.map((group) => (
               <nav key={group.title} aria-label={group.title} className="min-w-0">
                 <h2 className="font-display text-[11px] font-extrabold uppercase tracking-[0.15em] text-peach">
