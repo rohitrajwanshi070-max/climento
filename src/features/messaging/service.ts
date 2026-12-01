@@ -43,24 +43,19 @@ async function ensureConversation(
   bookingId: string,
   participantIds: string[],
 ) {
-  let conversation = await tx.conversation.findUnique({
+  const conversation = await tx.conversation.upsert({
     where: { bookingId },
+    create: {
+      bookingId,
+      participants: { create: participantIds.map((userId) => ({ userId })) },
+    },
+    update: {},
     select: { id: true },
   });
-  if (!conversation) {
-    conversation = await tx.conversation.create({
-      data: {
-        bookingId,
-        participants: { create: participantIds.map((userId) => ({ userId })) },
-      },
-      select: { id: true },
-    });
-  } else {
-    await tx.conversationParticipant.createMany({
-      data: participantIds.map((userId) => ({ conversationId: conversation!.id, userId })),
-      skipDuplicates: true,
-    });
-  }
+  await tx.conversationParticipant.createMany({
+    data: participantIds.map((userId) => ({ conversationId: conversation.id, userId })),
+    skipDuplicates: true,
+  });
   return conversation;
 }
 
