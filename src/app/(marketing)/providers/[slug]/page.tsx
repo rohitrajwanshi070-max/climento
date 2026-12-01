@@ -51,6 +51,7 @@ async function getPublicProvider(slug: string) {
           orderBy: { createdAt: "desc" },
           select: {
             id: true,
+            slug: true,
             title: true,
             summary: true,
             startingPrice: true,
@@ -143,7 +144,7 @@ export default async function ProviderProfilePage({ params }: Props) {
                 {provider.services.map((service) => (
                   <article key={service.id} className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm">
                     <p className="text-xs font-bold uppercase tracking-wider text-peach-deep">{service.category.name}</p>
-                    <h3 className="mt-2 font-display text-xl font-bold text-midnight">{service.title}</h3>
+                    <h3 className="mt-2 font-display text-xl font-bold text-midnight"><Link href={`/services/${service.slug}`} className="hover:underline">{service.title}</Link></h3>
                     {service.summary ? <p className="mt-2 text-sm leading-relaxed text-slate-600">{service.summary}</p> : null}
                     {service.packages.length ? (
                       <ul className="mt-5 space-y-3 border-t border-midnight/10 pt-4">
@@ -155,6 +156,7 @@ export default async function ProviderProfilePage({ params }: Props) {
                         ))}
                       </ul>
                     ) : null}
+                    <Link href={`/services/${service.slug}`} className="mt-4 inline-flex items-center text-sm font-semibold text-midnight underline underline-offset-4">View full service details</Link>
                     <ProviderBookingForm
                       serviceId={service.id}
                       serviceTitle={service.title}
