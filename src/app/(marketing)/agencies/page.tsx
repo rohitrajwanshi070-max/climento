@@ -5,6 +5,8 @@ import { ButtonLink, Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { getMarketplaceLocations } from "@/features/providers/marketplace-search";
 import { searchMarketplaceAgencies } from "@/features/providers/agency-marketplace-search";
+import { getCategoryGroups } from "@/features/services/category-queries";
+import { CityAutocomplete } from "@/components/search/city-autocomplete";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -27,9 +29,10 @@ function initials(name: string) {
 
 export default async function AgenciesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const [locations, results] = await Promise.all([
+  const [locations, results, groups] = await Promise.all([
     getMarketplaceLocations(params.state),
     searchMarketplaceAgencies(params),
+    getCategoryGroups(),
   ]);
 
   return (
@@ -52,9 +55,7 @@ export default async function AgenciesPage({ searchParams }: { searchParams: Pro
             <label htmlFor="agency-category" className="mb-1.5 block text-xs font-semibold text-slate-600">Category</label>
             <select id="agency-category" name="category" defaultValue={params.category ?? ""} className={fieldClass}>
               <option value="">All categories</option>
-              <option value="wedding-photography">Wedding photography</option>
-              <option value="wedding-videography">Wedding videography</option>
-              <option value="video-editing">Video editing</option>
+              {groups.map((group) => <optgroup key={group.group} label={group.label}>{group.categories.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}</optgroup>}
             </select>
           </div>
           <div>
@@ -73,7 +74,7 @@ export default async function AgenciesPage({ searchParams }: { searchParams: Pro
           </div>
           <div>
             <label htmlFor="agency-city" className="mb-1.5 block text-xs font-semibold text-slate-600">City / town</label>
-            <input id="agency-city" name="city" defaultValue={params.city} maxLength={60} placeholder="Enter city or town" className={fieldClass} />
+            <CityAutocomplete name="city" defaultValue={params.city ?? ""} className={fieldClass} />
           </div>
           <div>
             <label htmlFor="agency-sort" className="mb-1.5 block text-xs font-semibold text-slate-600">Sort by</label>
