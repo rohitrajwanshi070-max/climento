@@ -150,6 +150,13 @@ enum BookingStatus {
   REFUNDED
 }
 
+enum RescheduleRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
 enum PaymentGateway {
   RAZORPAY
   CASHFREE
@@ -959,6 +966,7 @@ model Booking {
   disputes       Dispute[]
   tickets        SupportTicket[]
   deliverables   MediaAsset[]   @relation("BookingDeliverables")
+  rescheduleRequests RescheduleRequest[]
 
   @@index([customerId, status])
   @@index([providerId, startAt])
@@ -966,6 +974,28 @@ model Booking {
   @@index([assignedMemberId, startAt])
   @@index([status, createdAt])
   @@index([serviceId])
+}
+
+model RescheduleRequest {
+  id                    String                  @id @default(cuid())
+  bookingId             String
+  requestedById         String
+  proposedAvailabilityId String
+  previousStartAt       DateTime                @db.Timestamptz(3)
+  previousEndAt         DateTime                @db.Timestamptz(3)
+  proposedStartAt       DateTime                @db.Timestamptz(3)
+  proposedEndAt         DateTime                @db.Timestamptz(3)
+  message               String?                 @db.VarChar(500)
+  status                RescheduleRequestStatus @default(PENDING)
+  reviewedById          String?
+  reviewedAt            DateTime?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, status, createdAt])
+  @@index([proposedAvailabilityId])
 }
 
 model BookingAddOn {
