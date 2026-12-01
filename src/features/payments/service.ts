@@ -1,5 +1,4 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { createInAppNotification } from "@/features/notifications/service";
 import { prisma } from "@/lib/prisma";
