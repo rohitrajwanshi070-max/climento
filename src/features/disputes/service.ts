@@ -29,9 +29,8 @@ export async function openBookingDispute(userId: string, input: OpenDisputeInput
       });
       if (existing) return { ok: false as const, error: "There is already an active dispute for this booking." };
 
-      const dispute = await tx.dispute.create({
+      await tx.dispute.create({
         data: { bookingId: booking.id, openedById: userId, reason: input.reason, description: input.description },
-        select: { id: true },
       });
       const professionalUserId = booking.provider?.userId ?? booking.agency?.ownerId;
       if (professionalUserId) {
