@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { MapPin } from "lucide-react";
 
 type Suggestion = { city: string; district: string; state: string; label: string };
@@ -11,6 +11,7 @@ export function CityAutocomplete({ id, name = "city", defaultValue = "", classNa
   defaultValue?: string;
   className?: string;
 }) {
+  const listboxId = useId();
   const [value, setValue] = useState(defaultValue);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -55,14 +56,17 @@ export function CityAutocomplete({ id, name = "city", defaultValue = "", classNa
           autoComplete="off"
           maxLength={60}
           placeholder="Start typing a city or town"
+          role="combobox"
           aria-label="City or town"
           aria-autocomplete="list"
+          aria-haspopup="listbox"
           aria-expanded={open && suggestions.length > 0}
+          aria-controls={listboxId}
           className={`${className} pl-9`}
         />
       </div>
       {open && suggestions.length > 0 ? (
-        <ul role="listbox" className="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-midnight/10 bg-white p-1 shadow-xl">
+        <ul id={listboxId} role="listbox" className="absolute z-30 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-midnight/10 bg-white p-1 shadow-xl">
           {suggestions.map((item) => (
             <li key={item.label} role="option" aria-selected={false}>
               <button
