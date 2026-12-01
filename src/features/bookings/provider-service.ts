@@ -92,6 +92,35 @@ export async function decideProviderBooking(
         return { ok: false as const, error: "This time is already reserved by another accepted booking." };
       }
 
+      const competingRequests = await tx.booking.findMany({
+        where: {
+          id: { not: booking.id },
+          providerId: booking.providerId,
+          status: "PENDING",
+          startAt: { lt: booking.endAt },
+          endAt: { gt: booking.startAt },
+        },
+        select: { id: true },
+      });
+
+      if (competingRequests.length) {
+        const rejectedAt = new Date();
+        const competingIds = competingRequests.map((request) => request.id);
+        await tx.booking.updateMany({
+          where: { id: { in: competingIds }, status: "PENDING" },
+          data: { status: "REJECTED", rejectedAt },
+        });
+        await tx.bookingHistory.createMany({
+          data: competingIds.map((bookingId) => ({
+            bookingId,
+            fromStatus: "PENDING" as const,
+            toStatus: "REJECTED" as const,
+            actorId: userId,
+            note: "Another customer request for this time was accepted",
+          })),
+        });
+      }
+
       const now = new Date();
       await tx.availability.update({
         where: { id: slot.id },
