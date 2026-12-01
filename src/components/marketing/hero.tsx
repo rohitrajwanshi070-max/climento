@@ -27,7 +27,7 @@ export function Hero({ groups }: { groups: CategoryGroupDTO[] }) {
             PHOTOGRAPHY <span className="px-2 text-peach">·</span> VIDEOGRAPHY <span className="px-2 text-peach">·</span> DRONE <span className="px-2 text-peach">·</span> EDITING <span className="px-2 text-peach">·</span> EQUIPMENT
           </p>
         </div>
-        <HeroFrames className="hidden lg:col-span-5 lg:grid" />
+        <HeroFrames className="grid lg:col-span-5" />
       </Container>
     </section>
   );
