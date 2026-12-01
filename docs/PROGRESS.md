@@ -97,3 +97,12 @@ Then start the app with `npm run dev` and manually test customer, professional a
 ## Deployment rule
 
 Keep deployment manual. Do not connect the GitHub repository to Netlify or enable automatic deployments. Pushing to GitHub must not publish the site.
+
+
+## Professional verification v1
+- Professional accounts and agency owners can submit business identity details and a public website/portfolio reference from their dashboard.
+- Admins review pending requests at `/admin/verification`, approve or reject with a reason, and decisions update the existing Provider/Agency verification status and verified timestamp.
+- Submission and moderation create in-app notifications and immutable audit-log entries; server actions derive account identity from the authenticated session and enforce role checks and rate limits.
+- Database constraints enforce exactly one target (provider or agency) and at most one pending request per target.
+- Government ID uploads are deliberately not enabled in this version. The current media upload setup is not confirmed to provide private authenticated document storage; do not send Aadhaar, PAN, bank information or sensitive identity documents through the form. A private document-storage and authorized-viewing workflow is required before adding document uploads.
+- Local Prisma validation, typecheck, lint, unit tests and production build must be run after pulling this commit.
