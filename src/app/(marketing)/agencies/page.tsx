@@ -24,7 +24,7 @@ function pageHref(params: SearchParams, page: number) {
 }
 
 function initials(name: string) {
-  return name.split(/\\s+/).filter(Boolean).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase();
 }
 
 export default async function AgenciesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -55,7 +55,7 @@ export default async function AgenciesPage({ searchParams }: { searchParams: Pro
             <label htmlFor="agency-category" className="mb-1.5 block text-xs font-semibold text-slate-600">Category</label>
             <select id="agency-category" name="category" defaultValue={params.category ?? ""} className={fieldClass}>
               <option value="">All categories</option>
-              {groups.map((group) => <optgroup key={group.group} label={group.label}>{group.categories.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}</optgroup>}
+              {groups.map((group) => <optgroup key={group.group} label={group.label}>{group.categories.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}</optgroup>)}
             </select>
           </div>
           <div>
