@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useTransition, useActionState, useRef } from "react";
 import { createPortfolioAction, updatePortfolioAction, deletePortfolioAction, togglePortfolioPublishedAction } from "@/features/providers/portfolio-actions";
 import { initialFormState } from "@/features/auth/form-state";
@@ -100,7 +101,7 @@ export function ProviderPortfolioManager({ projects }: { projects: Project[] }) 
         {projects.map((project) => <article key={project.id} className="overflow-hidden rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3"><div><h3 className="font-display text-lg font-bold text-midnight">{project.title}</h3><p className="mt-1 text-xs text-slate-500">{project.eventDate ? new Date(project.eventDate).toLocaleDateString("en-IN") : "Date not added"} · {project.assets.length} media files</p></div><span className={`rounded-full px-3 py-1 text-xs font-bold ${project.isPublished ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{project.isPublished ? "Published" : "Draft"}</span></div>
           {project.description ? <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">{project.description}</p> : null}
-          {project.assets.length ? <div className="mt-4 grid grid-cols-3 gap-2">{project.assets.slice(0,6).map((asset) => <div key={asset.id} className="aspect-square overflow-hidden rounded-lg bg-ivory">{asset.publicUrl && asset.type === "IMAGE" ? <img src={asset.publicUrl} alt={asset.altText || project.title} className="h-full w-full object-cover"/> : <div className="grid h-full place-items-center text-xs font-semibold text-slate-600">{asset.type}</div>}</div>)}</div> : <div className="mt-4 rounded-xl bg-ivory px-4 py-5 text-center text-xs text-slate-600">No photos or videos uploaded yet</div>}
+          {project.assets.length ? <div className="mt-4 grid grid-cols-3 gap-2">{project.assets.slice(0,6).map((asset) => <div key={asset.id} className="relative aspect-square overflow-hidden rounded-lg bg-ivory">{asset.publicUrl && asset.type === "IMAGE" ? <Image src={asset.publicUrl} alt={asset.altText || project.title} fill sizes="(max-width: 1024px) 33vw, 160px" className="object-cover" unoptimized/> : <div className="grid h-full place-items-center text-xs font-semibold text-slate-600">{asset.type}</div>}</div>)}</div> : <div className="mt-4 rounded-xl bg-ivory px-4 py-5 text-center text-xs text-slate-600">No photos or videos uploaded yet</div>}
           <div className="mt-4 flex flex-wrap gap-2">
             <input ref={(node) => { fileRefs.current[project.id] = node; }} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" multiple className="sr-only" onChange={(event) => void uploadFiles(project.id, event.target.files)}/>
             <button type="button" onClick={() => fileRefs.current[project.id]?.click()} disabled={uploadingId === project.id} className="rounded-full bg-midnight px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{uploadingId === project.id ? "Uploading..." : "Upload photos / videos"}</button>
