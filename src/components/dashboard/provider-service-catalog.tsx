@@ -21,7 +21,7 @@ type Service = {
   startingPrice: string | null; category: { name: string }; packages: Package[];
 };
 
-function rupees(value: string) {
+function FieldErrors({ errors }: { errors?: Record<string, string> }) {\n  if (!errors || Object.keys(errors).length === 0) return null;\n  return <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"><ul className="list-disc space-y-1 pl-5">{Object.entries(errors).map(([field, message]) => <li key={field}>{message}</li>)}</ul></div>;\n}\n\nfunction rupees(value: string) {
   const amount = Number(value);
   return Number.isFinite(amount) ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount) : value;
 }
@@ -43,7 +43,7 @@ function ServiceCreator({ categories }: { categories: Category[] }) {
         {state.fieldErrors?.categoryId ? <p className="mt-1 text-sm text-red-700">{state.fieldErrors.categoryId}</p> : null}
       </div>
       <TextField label="Service title" name="title" required maxLength={100} placeholder="Wedding Photography"/>
-      <div className="sm:col-span-2"><TextField label="Short summary" name="summary" required maxLength={240} placeholder="Cinematic wedding photography with a personal storytelling approach."/></div>
+      <div className="sm:col-span-2"><TextField label="Short summary" name="summary" required maxLength={240} placeholder="Cinematic wedding photography with a personal storytelling approach." error={state.fieldErrors?.summary}/></div>
       <div className="sm:col-span-2">
         <label htmlFor="service-description" className="text-sm font-medium text-midnight">Full description</label>
         <textarea id="service-description" name="description" rows={4} maxLength={4000} placeholder="Explain your approach, what customers can expect and how you work." className="mt-1.5 block w-full rounded-lg border border-midnight/20 bg-white px-4 py-3 text-sm text-midnight focus:outline-none focus:ring-2 focus:ring-peach"/>
