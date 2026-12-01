@@ -38,6 +38,13 @@ async function getPublicProvider(slug: string) {
           take: 30,
           select: { id: true, startsAt: true, endsAt: true },
         },
+        bookings: {
+          where: {
+            status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
+            endAt: { gt: new Date() },
+          },
+          select: { startAt: true, endAt: true },
+        },
         baseDistrict: { select: { name: true, state: { select: { name: true } } } },
         services: {
           where: { status: "PUBLISHED" },
@@ -90,6 +97,9 @@ export default async function ProviderProfilePage({ params }: Props) {
     ? `${provider.baseDistrict.name}, ${provider.baseDistrict.state.name}`
     : "India";
   const startingPrice = priceLabel(provider.startingPrice);
+  const availableSlots = provider.availability.filter((slot) =>
+    !provider.bookings.some((booking) => booking.startAt < slot.endsAt && booking.endAt > slot.startsAt),
+  );
 
   return (
     <div className="min-h-screen bg-ivory">
@@ -149,7 +159,7 @@ export default async function ProviderProfilePage({ params }: Props) {
                       serviceId={service.id}
                       serviceTitle={service.title}
                       packages={service.packages.map((item) => ({ id: item.id, name: item.name, price: item.price.toString() }))}
-                      slots={provider.availability.map((slot) => ({ id: slot.id, startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() }))}
+                      slots={availableSlots.map((slot) => ({ id: slot.id, startsAt: slot.startsAt.toISOString(), endsAt: slot.endsAt.toISOString() }))}
                     />
                   </article>
                 ))}
