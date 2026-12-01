@@ -12,12 +12,18 @@ export async function getAgencyDashboardData(userId: string) {
       websiteUrl: true, contactEmail: true, contactPhone: true, addressLine: true,
       verificationStatus: true, ratingAvg: true, ratingCount: true, startingPrice: true,
       _count: { select: { services: true, portfolios: true, bookings: true, members: true } },
+      invitations: {
+        where: { status: "PENDING", expiresAt: { gt: new Date() } },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { id: true, email: true, role: true, expiresAt: true },
+      },
       members: {
         where: { status: { in: ["ACTIVE", "INVITED"] } },
         orderBy: [{ role: "asc" }, { createdAt: "asc" }],
         take: 30,
         select: {
-          id: true, role: true, status: true, title: true,
+          id: true, role: true, status: true, title: true, permissions: true,
           user: { select: { name: true, email: true } },
         },
       },
@@ -36,11 +42,12 @@ export async function getAgencyDashboardData(userId: string) {
     publishedServices,
     pendingBookings,
     pendingInvitations,
+    invitations: agency.invitations,
     isOwner: agency.ownerId === userId,
     ratingAvg: agency.ratingAvg.toString(),
     startingPrice: agency.startingPrice?.toString() ?? null,
     members: agency.members.map((member) => ({
-      id: member.id, role: member.role, status: member.status, title: member.title,
+      id: member.id, role: member.role, status: member.status, title: member.title, permissions: member.permissions,
       name: member.user.name, email: member.user.email,
     })),
   };
