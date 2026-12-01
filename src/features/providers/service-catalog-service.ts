@@ -1,5 +1,4 @@
 import "server-only";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { slugifyOr } from "@/lib/slug";
 import { parseRupees, toDecimalString } from "@/lib/money";
@@ -108,7 +107,7 @@ async function refreshProviderStartingPrice(serviceId: string) {
   });
   await prisma.provider.update({
     where: { id: service.providerId },
-    data: { startingPrice: providerServices[0]?.startingPrice ?? cheapest?.price ?? null },
+    data: { startingPrice: providerServices[0]?.startingPrice ?? null },
   });
 }
 
@@ -157,6 +156,10 @@ export async function deactivateProviderPackage(userId: string, packageId: strin
   });
   if (!packageRecord) return { ok: false as const, error: "Package not found." };
   await prisma.package.update({ where: { id: packageRecord.id }, data: { isActive: false } });
+  const remainingPackages = await prisma.package.count({ where: { serviceId: packageRecord.serviceId, isActive: true } });
+  if (remainingPackages === 0) {
+    await prisma.service.update({ where: { id: packageRecord.serviceId }, data: { status: "DRAFT", publishedAt: null } });
+  }
   await refreshProviderStartingPrice(packageRecord.serviceId);
   return { ok: true as const };
 }
