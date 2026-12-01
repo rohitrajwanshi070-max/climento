@@ -1,0 +1,118 @@
+import "server-only";
+
+import type { DisputeStatus, Role } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { createInAppNotification } from "@/features/notifications/service";
+import type { OpenDisputeInput, UpdateDisputeInput } from "./schemas";
+
+type Result = { ok: true } | { ok: false; error: string };
+const ACTIVE_DISPUTE_STATUSES: DisputeStatus[] = ["OPEN", "UNDER_REVIEW"];
+
+export async function openBookingDispute(userId: string, input: OpenDisputeInput): Promise<Result> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const booking = await tx.booking.findFirst({
+        where: { id: input.bookingId, customer: { userId } },
+        select: {
+          id: true, reference: true, status: true, provider: { select: { userId: true } },
+          agency: { select: { ownerId: true } },
+        },
+      });
+      if (!booking) return { ok: false as const, error: "Booking not found in your account." };
+      if (!["ACCEPTED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REFUNDED", "REFUND_PENDING"].includes(booking.status)) {
+        return { ok: false as const, error: "A dispute can be opened after the professional accepts the booking." };
+      }
+      const existing = await tx.dispute.findFirst({
+        where: { bookingId: booking.id, status: { in: ACTIVE_DISPUTE_STATUSES } },
+        select: { id: true },
+      });
+      if (existing) return { ok: false as const, error: "There is already an active dispute for this booking." };
+
+      const dispute = await tx.dispute.create({
+        data: { bookingId: booking.id, openedById: userId, reason: input.reason, description: input.description },
+        select: { id: true },
+      });
+      const professionalUserId = booking.provider?.userId ?? booking.agency?.ownerId;
+      if (professionalUserId) {
+        await createInAppNotification(tx, {
+          userId: professionalUserId,
+          type: "DISPUTE_UPDATE",
+          title: "A booking dispute was opened",
+          body: `A customer raised a dispute for booking ${booking.reference}.`,
+          link: "/provider/bookings",
+        });
+      }
+      return { ok: true as const };
+    });
+  } catch (error) {
+    console.error("[disputes] opening dispute failed", error);
+    return { ok: false, error: "We couldn't open the dispute. Please try again." };
+  }
+}
+
+export async function getBookingDisputesForCustomer(userId: string, bookingId: string) {
+  return prisma.dispute.findMany({
+    where: { bookingId, booking: { customer: { userId } } },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, updatedAt: true },
+  });
+}
+
+export async function getAdminDisputes() {
+  return prisma.dispute.findMany({
+    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+    take: 100,
+    select: {
+      id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, updatedAt: true,
+      openedBy: { select: { name: true, email: true } },
+      booking: {
+        select: {
+          id: true, reference: true, status: true, totalAmount: true, amountPaid: true,
+          service: { select: { title: true } },
+          provider: { select: { displayName: true } },
+          agency: { select: { name: true } },
+          customer: { select: { user: { select: { name: true, email: true } } } },
+        },
+      },
+    },
+  });
+}
+
+export async function updateDisputeByAdmin(adminId: string, input: UpdateDisputeInput): Promise<Result> {
+  try {
+    if ((input.status === "RESOLVED_FOR_CUSTOMER" || input.status === "RESOLVED_FOR_PROVIDER") && input.resolution.trim().length < 10) {
+      return { ok: false, error: "Add a resolution note of at least 10 characters before resolving." };
+    }
+    return await prisma.$transaction(async (tx) => {
+      const dispute = await tx.dispute.findUnique({
+        where: { id: input.disputeId },
+        select: { id: true, status: true, openedById: true, booking: { select: { reference: true } } },
+      });
+      if (!dispute) return { ok: false as const, error: "Dispute not found." };
+      if (!ACTIVE_DISPUTE_STATUSES.includes(dispute.status) && dispute.status !== "CLOSED") {
+        return { ok: false as const, error: "This dispute has already been resolved." };
+      }
+      await tx.dispute.update({
+        where: { id: dispute.id },
+        data: {
+          status: input.status,
+          resolution: input.resolution.trim() || null,
+          resolvedById: input.status === "UNDER_REVIEW" ? null : adminId,
+          resolvedAt: input.status === "UNDER_REVIEW" ? null : new Date(),
+        },
+      });
+      await createInAppNotification(tx, {
+        userId: dispute.openedById,
+        type: "DISPUTE_UPDATE",
+        title: "Your booking dispute was updated",
+        body: `Dispute for booking ${dispute.booking.reference} is now ${input.status.replaceAll("_", " ").toLowerCase()}.`,
+        link: "/customer",
+      });
+      return { ok: true as const };
+    });
+  } catch (error) {
+    console.error("[disputes] admin update failed", error);
+    return { ok: false, error: "We couldn't update this dispute. Please try again." };
+  }
+}
