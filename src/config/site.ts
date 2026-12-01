@@ -1,11 +1,11 @@
 export const SITE = {
   name: "CLIMENTO",
-  tagline: "Creative Professionals. One Marketplace.",
+  tagline: "Click Memory Forever",
   description:
-    "Book photographers, videographers, editors and equipment rental across India. Launching in Bihar and Jharkhand.",
+    "Discover and book trusted photographers, videographers, editors, studios, drone services and creative professionals across India.",
   url: (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, ""),
   locale: "en_IN",
-  launchRegion: "Bihar and Jharkhand",
+  launchRegion: "India",
 } as const;
 
 export interface NavLink {
