@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowRight, BadgeCheck, BriefcaseBusiness, CalendarDays, Clock3, ImageIcon, IndianRupee, ShieldCheck, Sparkles } from "lucide-react";
+import { BadgeCheck, BriefcaseBusiness, CalendarDays, Clock3, ImageIcon, IndianRupee, ShieldCheck, Sparkles } from "lucide-react";
 import { formatINR, parseRupees } from "@/lib/money";
 import type { ProviderDashboardData } from "@/features/providers/queries";
 
