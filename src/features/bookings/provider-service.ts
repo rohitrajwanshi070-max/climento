@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { createInAppNotification } from "@/features/notifications/service";
 import type { ProviderBookingDecisionInput } from "./provider-schemas";
 
 type DecisionResult = { ok: true } | { ok: false; error: string };
@@ -26,6 +27,7 @@ export async function decideProviderBooking(
           startAt: true,
           endAt: true,
           provider: { select: { isActive: true } },
+          customer: { select: { userId: true } },
         },
       });
       if (!initialBooking) {
@@ -60,6 +62,13 @@ export async function decideProviderBooking(
               },
             },
           },
+        });
+        await createInAppNotification(tx, {
+          userId: initialBooking.customer.userId,
+          type: "BOOKING_REJECTED",
+          title: "Booking request declined",
+          body: "The professional could not accept your requested time. You can explore other available professionals.",
+          link: `/customer/bookings/${initialBooking.id}`,
         });
         return { ok: true as const };
       }
@@ -119,7 +128,7 @@ export async function decideProviderBooking(
           startAt: { lt: booking.endAt },
           endAt: { gt: booking.startAt },
         },
-        select: { id: true },
+        select: { id: true, customer: { select: { userId: true } } },
       });
 
       if (competingRequests.length) {
@@ -138,6 +147,13 @@ export async function decideProviderBooking(
             note: "Another customer request for this time was accepted",
           })),
         });
+        await Promise.all(competingRequests.map((request) => createInAppNotification(tx, {
+          userId: request.customer.userId,
+          type: "BOOKING_REJECTED",
+          title: "Time slot no longer available",
+          body: "Another request for this time was accepted by the professional. Please choose another available time.",
+          link: `/customer/bookings/${request.id}`,
+        })));
       }
 
       const now = new Date();
@@ -159,6 +175,14 @@ export async function decideProviderBooking(
             },
           },
         },
+      });
+
+      await createInAppNotification(tx, {
+        userId: initialBooking.customer.userId,
+        type: "BOOKING_ACCEPTED",
+        title: "Your booking request was accepted",
+        body: "The professional accepted your request. Check your booking details for the next steps.",
+        link: `/customer/bookings/${booking.id}`,
       });
 
       return { ok: true as const };
