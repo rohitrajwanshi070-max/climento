@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Customer booking request v1.
+Last updated: Professional booking inbox and decisions v1.
 
 ## Phases
 
@@ -10,7 +10,7 @@ Last updated: Customer booking request v1.
 | 2 | Authentication and roles: customer/professional/agency registration, login/logout, hashed passwords, database sessions, email verification and password reset, role guards, protected dashboard entry points | **Core flows and dashboard entry points built; production email and full verification remain.** |
 | 3 | Public marketplace: provider/agency search, filters, sorting, pagination, location autocomplete, public profiles, service detail pages, legal and support pages | Not started (the current Explore page is a category catalogue only). |
 | 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Provider profile editor, portfolio manager, Cloudinary photo/video upload, service listings, package tiers and package add-ons implemented; availability calendar v1 implemented |
-| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer dashboard v1 and customer booking request creation implemented; provider response actions and full lifecycle remain |
+| 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer booking request creation, professional booking inbox and provider accept/reject decisions implemented; customer cancellation and remaining lifecycle actions remain |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Not started |
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Not started |
 | 8 | Reviews, disputes, support tickets and verification workflows | Not started |
@@ -46,6 +46,7 @@ Last updated: Customer booking request v1.
 - `/provider/services` now supports provider-owned service listings, category selection, tags, summaries, descriptions, Basic/Standard/Premium/Custom packages, INR pricing, coverage/delivery details, inclusions and paid add-ons. Services remain drafts until at least one active package exists; removing the last active package automatically returns a published service to draft. Archiving preserves historical package and booking references.
 - `/provider/availability` lets a professional add future IST time ranges as Available or Blocked, review the next 60 days, and remove their own future non-booked entries. The server rejects past times, overlapping calendar entries and overlapping active bookings.
 - Verified public professional profiles now show available booking slots and allow a customer to select a published service package, event details and an available time to submit a booking request. Requests are created as `PENDING`, save a price/package snapshot and initial booking-history record, and validate customer email status, provider verification, service/package publication and overlapping requests. The selected availability row is locked during the overlap check. No payment is collected in this first booking-request slice; provider accept/reject controls and payment checkout remain for later phases.
+- `/provider/bookings` provides a professional-only inbox for customer requests and recent decisions. Professionals can accept or reject only their own `PENDING` bookings. Acceptance locks the booking and its matching availability row, rechecks slot conflicts, marks the availability `BOOKED`, and moves the booking to `ACCEPTED` with a history entry; the slot is then held while deposit verification is pending. Rejection moves the request to `REJECTED` with history and leaves the availability open. Customer and professional dashboards are revalidated after a decision. No payment is collected or marked paid.
 - Agency and admin dashboards remain protected starter pages only. They do not yet provide agency team tools or admin controls.
 
 ## Verification status
@@ -70,9 +71,9 @@ Then start the app with `npm run dev` and manually test customer, professional a
 1. **Verify the foundation and auth flows locally**: install dependencies, validate Prisma, typecheck, lint, run unit tests and production build; fix any failures.
 2. **Finish authentication release readiness**: configure a real production email transport, test verification/reset links, review session expiry and rate limiting, and add account settings screens.
 3. **Build the public marketplace**: real provider/agency listings, category and location filters, sorting, pagination, profile and service pages.
-4. **Continue professional workspace**: provider booking inbox and accept/reject controls. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
+4. **Continue professional workspace**: customer cancellation, rescheduling and booking timeline. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
 5. **Build agency workspace**: agency profile, team invites, role permissions, staff assignment and workspace isolation tests.
-6. **Complete customer workspace and booking lifecycle**: booking request creation is implemented; add request details, cancellation, rescheduling, booking timeline and slot protection.
+6. **Complete customer workspace and booking lifecycle**: booking request creation and professional accept/reject decisions are implemented; add customer cancellation, rescheduling, booking timeline and notifications.
 7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
 8. **Add communications and trust features**: messaging, notifications, reviews, verification, disputes and support tickets.
 9. **Build real admin controls**: verification queue, user/catalogue moderation, bookings, payments/refunds, CMS, reports and audit logs.
