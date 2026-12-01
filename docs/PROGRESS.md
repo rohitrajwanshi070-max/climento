@@ -40,7 +40,8 @@ Last updated: Phase 2 foundation and protected dashboard entry points.
 ### Protected dashboard entry points added
 - `/customer`, `/provider`, `/agency` and `/admin` now have role-protected landing pages.
 - Customer dashboard now reads the signed-in customer's booking counts, upcoming bookings, recent bookings and saved-creative count from PostgreSQL. It remains a first dashboard slice: booking actions, saved-list management and profile settings are not implemented.
-- Provider, agency and admin dashboards remain protected starter pages only. They do not yet provide profile editing, portfolio uploads, agency team tools or admin controls.
+- Provider dashboard now reads the signed-in professional's service counts, portfolio count, upcoming booking count, future available slots, verification state, experience and starting price from PostgreSQL. It remains an overview only: profile editing, portfolio uploads, service/package management and calendar controls are not implemented.
+- Agency and admin dashboards remain protected starter pages only. They do not yet provide agency team tools or admin controls.
 
 ## Verification status
 
