@@ -18,7 +18,12 @@ async function getAgency(slug: string) {
       websiteUrl: true, contactEmail: true, contactPhone: true, addressLine: true,
       ratingAvg: true, ratingCount: true, startingPrice: true,
       baseDistrict: { select: { name: true, state: { select: { name: true } } } },
-      baseCity: { select: { name: true, district: { select: { name: true, state: { select: { name: true } } } } },
+      baseCity: {
+        select: {
+          name: true,
+          district: { select: { name: true, state: { select: { name: true } } } },
+        },
+      },
       members: { where: { status: "ACTIVE" }, select: { id: true } },
       services: {
         where: { status: "PUBLISHED" }, orderBy: { publishedAt: "desc" },
