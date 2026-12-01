@@ -96,7 +96,7 @@ export function ProviderDashboardContent({ data }: { data: ProviderDashboardData
           <p className="mt-2 max-w-xl text-sm leading-6 text-white/70">
             A complete profile, strong portfolio and clear service packages will help customers understand your work.
           </p>
-          <p className="mt-5 text-xs font-semibold text-white/60">Profile editing, portfolio uploads and service publishing are the next modules under development.</p>
+          <p className="mt-5 text-xs font-semibold text-white/60">Your professional profile can now be updated directly from this dashboard.</p>
         </div>
 
         <div className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 sm:p-8">
