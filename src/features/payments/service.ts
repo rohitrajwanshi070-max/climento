@@ -1,0 +1,220 @@
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { createInAppNotification } from "@/features/notifications/service";
+import { prisma } from "@/lib/prisma";
+import { parseRupees, toDecimalString } from "@/lib/money";
+import {
+  createRazorpayOrder,
+  createRazorpayRefund,
+  fetchRazorpayPayment,
+  razorpayKeyId,
+  verifyRazorpayCheckoutSignature,
+} from "@/lib/payments/razorpay";
+
+type Result<T> = { ok: true; data: T } | { ok: false; error: string };
+
+function paymentMethod(value: string | undefined) {
+  if (value === "upi") return "UPI" as const;
+  if (value === "card") return "CARD" as const;
+  if (value === "netbanking") return "NET_BANKING" as const;
+  if (value === "wallet") return "WALLET" as const;
+  return "OTHER" as const;
+}
+
+export async function createBookingPaymentOrder(userId: string, bookingId: string): Promise<Result<{
+  paymentId: string; orderId: string; amount: number; currency: string; keyId: string; bookingReference: string; customerName: string; customerEmail: string;
+}>> {
+  try {
+    const booking = await prisma.booking.findFirst({
+      where: { id: bookingId, customer: { userId } },
+      select: {
+        id: true, reference: true, status: true, depositAmount: true, amountPaid: true,
+        customer: { select: { user: { select: { name: true, email: true } } } },
+        payments: { where: { gateway: "RAZORPAY", status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, gatewayOrderId: true, amount: true, status: true } },
+      },
+    });
+    if (!booking) return { ok: false, error: "Booking not found." };
+    if (booking.status !== "ACCEPTED" && booking.status !== "CONFIRMED") return { ok: false, error: "Online deposit is available only after the professional accepts your booking." };
+    const due = parseRupees(booking.depositAmount.toString()) - parseRupees(booking.amountPaid.toString());
+    if (due <= 0n) return { ok: false, error: "Your booking deposit has already been paid." };
+    const amount = Number(due);
+    if (!Number.isSafeInteger(amount) || amount < 100) return { ok: false, error: "The payment amount is outside the supported range." };
+
+    const existing = booking.payments[0];
+    if (existing && parseRupees(existing.amount.toString()) === due) {
+      return { ok: true, data: { paymentId: existing.id, orderId: existing.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
+    }
+
+    const order = await createRazorpayOrder({ amount, receipt: booking.reference, bookingId: booking.id });
+    const payment = await prisma.payment.create({
+      data: {
+        bookingId: booking.id,
+        gateway: "RAZORPAY",
+        gatewayOrderId: order.id,
+        idempotencyKey: `razorpay-order:${booking.id}:${randomUUID()}`,
+        kind: "DEPOSIT",
+        status: "CREATED",
+        amount: toDecimalString(due),
+        currency: "INR",
+      },
+      select: { id: true },
+    });
+    return { ok: true, data: { paymentId: payment.id, orderId: order.id, amount, currency: "INR", keyId: razorpayKeyId(), bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
+  } catch (error) {
+    console.error("[payments] order creation failed", error);
+    return { ok: false, error: "We couldn't start checkout. Please check payment settings or try again later." };
+  }
+}
+
+async function recordCapturedPayment(input: { orderId: string; paymentId: string; method?: string }) {
+  return prisma.$transaction(async (tx) => {
+    const payment = await tx.payment.findFirst({
+      where: { gateway: "RAZORPAY", gatewayOrderId: input.orderId },
+      select: { id: true, bookingId: true, status: true, amount: true },
+    });
+    if (!payment) throw new Error("Payment order is not registered in Climento.");
+    const changed = await tx.payment.updateMany({
+      where: { id: payment.id, status: { not: "CAPTURED" } },
+      data: { gatewayPaymentId: input.paymentId, status: "CAPTURED", method: paymentMethod(input.method), capturedAt: new Date(), failureReason: null },
+    });
+    if (changed.count === 0) return { alreadyCaptured: true };
+
+    const booking = await tx.booking.findUnique({
+      where: { id: payment.bookingId },
+      select: { id: true, status: true, amountPaid: true, depositAmount: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } },
+    });
+    if (!booking) throw new Error("Booking not found for payment.");
+    const newPaid = booking.amountPaid.add(payment.amount);
+    const depositReached = newPaid.greaterThanOrEqualTo(booking.depositAmount);
+    await tx.booking.update({
+      where: { id: booking.id },
+      data: {
+        amountPaid: { increment: payment.amount },
+        ...(depositReached && booking.status === "ACCEPTED" ? { status: "CONFIRMED", confirmedAt: new Date(), history: { create: { fromStatus: "ACCEPTED", toStatus: "CONFIRMED", note: "Deposit payment captured by Razorpay" } } } : {}),
+      },
+    });
+    await createInAppNotification(tx, {
+      userId: booking.customer.userId,
+      type: "PAYMENT_RECEIVED",
+      title: "Payment received",
+      body: "Your Climento booking deposit has been received and recorded.",
+      link: `/customer/bookings/${booking.id}`,
+    });
+    const professionalUserId = booking.provider?.userId ?? booking.agency?.ownerId;
+    if (professionalUserId) await createInAppNotification(tx, {
+      userId: professionalUserId,
+      type: "PAYMENT_RECEIVED",
+      title: "Booking deposit received",
+      body: "The customer deposit for a booking has been captured.",
+      link: booking.provider ? "/provider/bookings" : "/agency/bookings",
+    });
+    return { alreadyCaptured: false };
+  });
+}
+
+export async function verifyCustomerCheckout(userId: string, input: { orderId: string; paymentId: string; signature: string }): Promise<Result<{ status: string }>> {
+  try {
+    if (!verifyRazorpayCheckoutSignature(input.orderId, input.paymentId, input.signature)) return { ok: false, error: "Payment signature could not be verified." };
+    const payment = await prisma.payment.findFirst({
+      where: { gateway: "RAZORPAY", gatewayOrderId: input.orderId, booking: { customer: { userId } } },
+      select: { id: true, status: true, amount: true },
+    });
+    if (!payment) return { ok: false, error: "This payment does not belong to your account." };
+    const gatewayPayment = await fetchRazorpayPayment(input.paymentId);
+    if (gatewayPayment.order_id !== input.orderId || gatewayPayment.amount !== Number(parseRupees(payment.amount.toString()))) {
+      return { ok: false, error: "The payment details do not match this booking." };
+    }
+    if (gatewayPayment.status === "captured") {
+      await recordCapturedPayment({ orderId: input.orderId, paymentId: input.paymentId, method: gatewayPayment.method });
+      return { ok: true, data: { status: "CAPTURED" } };
+    }
+    if (gatewayPayment.status === "authorized") {
+      await prisma.payment.updateMany({ where: { id: payment.id, status: { not: "CAPTURED" } }, data: { gatewayPaymentId: input.paymentId, status: "AUTHORIZED", method: paymentMethod(gatewayPayment.method) } });
+      return { ok: true, data: { status: "AUTHORIZED" } };
+    }
+    return { ok: false, error: "Razorpay has not confirmed this payment yet. Refresh the booking page in a moment." };
+  } catch (error) {
+    console.error("[payments] checkout verification failed", error);
+    return { ok: false, error: "We couldn't verify this payment yet. If money was debited, do not pay again; contact support." };
+  }
+}
+
+export async function processRazorpayWebhookEvent(eventId: string, eventType: string, payload: Prisma.InputJsonValue) {
+  const existing = await prisma.paymentWebhookEvent.findUnique({ where: { gateway_eventId: { gateway: "RAZORPAY", eventId } }, select: { id: true, processedAt: true } });
+  if (existing?.processedAt) return;
+  let event;
+  try {
+    event = existing ?? await prisma.paymentWebhookEvent.create({ data: { gateway: "RAZORPAY", eventId, eventType, payload, signatureOk: true } });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return;
+    throw error;
+  }
+  try {
+    const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string } } } };
+    if (eventType === "payment.captured" || eventType === "payment.failed") {
+      const entity = root.payload?.payment?.entity;
+      if (entity?.order_id && entity.id) {
+        if (eventType === "payment.captured") await recordCapturedPayment({ orderId: entity.order_id, paymentId: entity.id, method: entity.method });
+        else await prisma.payment.updateMany({ where: { gateway: "RAZORPAY", gatewayOrderId: entity.order_id, status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } }, data: { status: "FAILED", failureReason: "Payment failed at Razorpay." } });
+      }
+    }
+    if (eventType === "refund.processed" || eventType === "refund.failed") {
+      const entity = root.payload?.refund?.entity;
+      if (entity?.id) {
+        await prisma.$transaction(async (tx) => {
+          const refund = await tx.refund.findUnique({ where: { gatewayRefundId: entity.id }, select: { id: true, paymentId: true, amount: true, status: true } });
+          if (!refund || refund.status === "PROCESSED" || refund.status === "FAILED") return;
+          const processed = eventType === "refund.processed";
+          await tx.refund.update({ where: { id: refund.id }, data: { status: processed ? "PROCESSED" : "FAILED", processedAt: processed ? new Date() : null } });
+          if (processed) await tx.payment.update({ where: { id: refund.paymentId }, data: { amountRefunded: { increment: refund.amount }, status: "PARTIALLY_REFUNDED" } });
+        });
+      }
+    }
+    await prisma.paymentWebhookEvent.update({ where: { id: event.id }, data: { processedAt: new Date(), error: null } });
+  } catch (error) {
+    await prisma.paymentWebhookEvent.update({ where: { id: event.id }, data: { error: error instanceof Error ? error.message.slice(0, 500) : "Webhook processing failed." } });
+    throw error;
+  }
+}
+
+export async function getAdminPaymentOverview() {
+  return prisma.payment.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    select: {
+      id: true, gatewayOrderId: true, gatewayPaymentId: true, status: true, kind: true, amount: true, amountRefunded: true, currency: true, createdAt: true, capturedAt: true,
+      booking: { select: { id: true, reference: true, status: true, customer: { select: { user: { select: { name: true, email: true } } } }, provider: { select: { displayName: true } }, agency: { select: { name: true } } } },
+      refunds: { orderBy: { createdAt: "desc" }, select: { id: true, amount: true, status: true, reason: true, createdAt: true } },
+    },
+  }).then((rows) => rows.map((row) => ({
+    ...row,
+    amount: row.amount.toString(),
+    amountRefunded: row.amountRefunded.toString(),
+    refunds: row.refunds.map((refund) => ({ ...refund, amount: refund.amount.toString() })),
+  })));
+}
+
+export async function issueAdminRefund(adminId: string, paymentId: string, reason: string): Promise<Result<{ refundId: string }>> {
+  let reservation: { id: string; gatewayPaymentId: string; amount: Prisma.Decimal } | null = null;
+  try {
+    reservation = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Payment" WHERE "id" = ${paymentId} FOR UPDATE`);
+      const payment = await tx.payment.findUnique({ where: { id: paymentId }, select: { id: true, gateway: true, gatewayPaymentId: true, amount: true, amountRefunded: true, status: true, refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { amount: true } } } });
+      if (!payment || payment.gateway !== "RAZORPAY" || !payment.gatewayPaymentId || !["CAPTURED", "PARTIALLY_REFUNDED"].includes(payment.status)) throw new Error("Only captured Razorpay payments can be refunded.");
+      const reserved = payment.refunds.reduce((total, refund) => total.add(refund.amount), new Prisma.Decimal(0));
+      const refundable = payment.amount.sub(payment.amountRefunded).sub(reserved);
+      if (!refundable.greaterThan(0)) throw new Error("No refundable balance remains for this payment.");
+      const refund = await tx.refund.create({ data: { paymentId: payment.id, bookingId: (await tx.payment.findUniqueOrThrow({ where: { id: payment.id }, select: { bookingId: true } })).bookingId, amount: refundable, status: "PENDING", reason, requestedById: adminId } });
+      return { id: refund.id, gatewayPaymentId: payment.gatewayPaymentId, amount: refundable };
+    });
+    const response = await createRazorpayRefund(reservation.gatewayPaymentId, Number(parseRupees(reservation.amount.toString())), reason);
+    await prisma.refund.update({ where: { id: reservation.id }, data: { gatewayRefundId: response.id, status: "PROCESSING" } });
+    await prisma.auditLog.create({ data: { actorId: adminId, action: "payment.refund.request", entityType: "Payment", entityId: paymentId, metadata: { refundId: reservation.id, amount: reservation.amount.toString(), gatewayRefundId: response.id } } });
+    return { ok: true, data: { refundId: reservation.id } };
+  } catch (error) {
+    if (reservation) await prisma.refund.updateMany({ where: { id: reservation.id, status: "PENDING" }, data: { status: "FAILED" } }).catch(() => undefined);
+    console.error("[payments] refund request failed", error);
+    return { ok: false, error: error instanceof Error ? error.message : "We couldn't start the refund." };
+  }
+}
