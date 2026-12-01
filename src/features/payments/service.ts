@@ -67,15 +67,16 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
   }
 }
 
-async function recordCapturedPayment(input: { orderId: string; paymentId: string; method?: string }) {
+async function recordCapturedPayment(input: { orderId: string; paymentId: string; amount: number; currency: string; method?: string }) {
   return prisma.$transaction(async (tx) => {
     const payment = await tx.payment.findFirst({
       where: { gateway: "RAZORPAY", gatewayOrderId: input.orderId },
-      select: { id: true, bookingId: true, status: true, amount: true },
+      select: { id: true, bookingId: true, status: true, amount: true, currency: true },
     });
     if (!payment) throw new Error("Payment order is not registered in Climento.");
+    if (payment.currency !== input.currency || input.currency !== "INR" || Number(parseRupees(payment.amount.toString())) !== input.amount) throw new Error("Captured amount or currency does not match the registered payment order.");
     const changed = await tx.payment.updateMany({
-      where: { id: payment.id, status: { not: "CAPTURED" } },
+      where: { id: payment.id, status: { notIn: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } },
       data: { gatewayPaymentId: input.paymentId, status: "CAPTURED", method: paymentMethod(input.method), capturedAt: new Date(), failureReason: null },
     });
     if (changed.count === 0) return { alreadyCaptured: true };
@@ -126,7 +127,7 @@ export async function verifyCustomerCheckout(userId: string, input: { orderId: s
       return { ok: false, error: "The payment details do not match this booking." };
     }
     if (gatewayPayment.status === "captured") {
-      await recordCapturedPayment({ orderId: input.orderId, paymentId: input.paymentId, method: gatewayPayment.method });
+      await recordCapturedPayment({ orderId: input.orderId, paymentId: input.paymentId, amount: gatewayPayment.amount, currency: gatewayPayment.currency, method: gatewayPayment.method });
       return { ok: true, data: { status: "CAPTURED" } };
     }
     if (gatewayPayment.status === "authorized") {
@@ -151,11 +152,11 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
     throw error;
   }
   try {
-    const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string } } } };
+    const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string } } } };
     if (eventType === "payment.captured" || eventType === "payment.failed") {
       const entity = root.payload?.payment?.entity;
       if (entity?.order_id && entity.id) {
-        if (eventType === "payment.captured") await recordCapturedPayment({ orderId: entity.order_id, paymentId: entity.id, method: entity.method });
+        if (eventType === "payment.captured") { if (typeof entity.amount !== "number" || typeof entity.currency !== "string") throw new Error("Razorpay capture event is missing amount or currency."); await recordCapturedPayment({ orderId: entity.order_id, paymentId: entity.id, amount: entity.amount, currency: entity.currency, method: entity.method }); }
         else await prisma.payment.updateMany({ where: { gateway: "RAZORPAY", gatewayOrderId: entity.order_id, status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } }, data: { status: "FAILED", failureReason: "Payment failed at Razorpay." } });
       }
     }
