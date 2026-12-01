@@ -1,0 +1,54 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { requireRole } from "@/lib/auth/guards";
+import { enforceRateLimit } from "@/lib/auth/limits";
+import { RateLimitedError } from "@/lib/errors";
+import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
+import { createSupportTicketSchema, supportMessageSchema, supportStatusSchema } from "./schemas";
+import { createSupportTicket, replyToSupportTicket, updateSupportTicketStatus } from "./service";
+
+const ACCOUNT_ROLES = ["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER", "ADMIN", "SUPER_ADMIN"] as const;
+
+function rateLimit(userId: string): FormState | null {
+  try { enforceRateLimit("account", userId); return null; }
+  catch (error) { if (error instanceof RateLimitedError) return { error: "Too many support updates. Please wait and try again." }; throw error; }
+}
+
+export async function createSupportTicketAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(ACCOUNT_ROLES);
+  const blocked = rateLimit(user.id); if (blocked) return blocked;
+  const parsed = createSupportTicketSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
+  const result = await createSupportTicket(user.id, user.role, parsed.data);
+  if (!result.ok || !result.ticketId) return { error: result.error };
+  revalidatePath("/support");
+  redirect(`/support/${result.ticketId}`);
+}
+
+export async function replyToSupportTicketAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(ACCOUNT_ROLES);
+  const blocked = rateLimit(user.id); if (blocked) return blocked;
+  const parsed = supportMessageSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
+  const result = await replyToSupportTicket(user.id, user.role, parsed.data);
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/support");
+  revalidatePath(`/support/${parsed.data.ticketId}`);
+  revalidatePath("/admin/support");
+  return { success: "Your reply has been sent." };
+}
+
+export async function updateSupportTicketStatusAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  const blocked = rateLimit(user.id); if (blocked) return blocked;
+  const parsed = supportStatusSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return { error: "Choose a valid support status." };
+  const result = await updateSupportTicketStatus(user.id, parsed.data.ticketId, parsed.data.status);
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/admin/support");
+  revalidatePath("/support");
+  revalidatePath(`/support/${parsed.data.ticketId}`);
+  return { success: "Support request status updated." };
+}
