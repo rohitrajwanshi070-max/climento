@@ -31,6 +31,7 @@ async function getPublicProvider(slug: string) {
         coverImageUrl: true,
         ratingAvg: true,
         ratingCount: true,
+        reviews: { where: { status: "PUBLISHED" }, orderBy: { publishedAt: "desc" }, take: 12, select: { id: true, rating: true, title: true, body: true, publishedAt: true, customer: { select: { user: { select: { name: true } } } } } },
         startingPrice: true,
         availability: {
           where: { status: "AVAILABLE", startsAt: { gte: new Date(), lt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000) } },
