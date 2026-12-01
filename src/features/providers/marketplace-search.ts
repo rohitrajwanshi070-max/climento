@@ -1,5 +1,5 @@
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { formatINR, parseRupees } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import type { ProviderCardData } from "./types";
@@ -45,7 +45,7 @@ export async function searchMarketplaceProviders(filters: MarketplaceFilters): P
   const q = filters.q?.trim().slice(0, 80);
   const minPrice = safePrice(filters.minPrice);
   const maxPrice = safePrice(filters.maxPrice);
-  const type = providerTypes.includes(filters.type as (typeof providerTypes)[number]) ? filters.type : undefined;
+  const type = providerTypes.find((candidate) => candidate === filters.type);
 
   const conditions: Prisma.ProviderWhereInput[] = [];
   if (filters.state) conditions.push({
@@ -104,7 +104,7 @@ export async function searchMarketplaceProviders(filters: MarketplaceFilters): P
         id: true, slug: true, displayName: true, headline: true, type: true,
         verificationStatus: true, ratingAvg: true, ratingCount: true, startingPrice: true, coverImageUrl: true,
         baseDistrict: { select: { name: true, state: { select: { name: true } } } },
-        baseCity: { select: { name: true, district: { select: { name: true, state: { select: { name: true } } } } },
+        baseCity: {\n          select: {\n            name: true,\n            district: { select: { name: true, state: { select: { name: true } } } },\n          },\n        },
       },
     }),
     prisma.provider.count({ where }),
