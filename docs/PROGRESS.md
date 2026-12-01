@@ -55,7 +55,7 @@ Last updated: Agency directory, location autocomplete and service detail pages v
 
 The repository includes unit tests and Playwright configuration, but the latest branch changes have **not been verified by a full local install/build/test run in this environment**.
 
-Run these on the Windows project folder after pulling the branch. The latest agency dashboard/profile changes and marketplace updates still need local verification:
+Run these on the Windows project folder after pulling the branch. The latest agency booking, availability and marketplace updates still need local verification:
 
 ```powershell
 npm install
