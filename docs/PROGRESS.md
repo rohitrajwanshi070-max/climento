@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Customer-requested booking rescheduling v1.
+Last updated: Public professional marketplace search v1.
 
 ## Phases
 
@@ -8,7 +8,7 @@ Last updated: Customer-requested booking rescheduling v1.
 | --- | --- | --- |
 | 1 | Foundation: project scaffold, Prisma schema and migrations, seed, location import tool, design system, homepage, core libraries and tests | **Built; local verification still required.** |
 | 2 | Authentication and roles: customer/professional/agency registration, login/logout, hashed passwords, database sessions, email verification and password reset, role guards, protected dashboard entry points | **Core flows and dashboard entry points built; production email and full verification remain.** |
-| 3 | Public marketplace: provider/agency search, filters, sorting, pagination, location autocomplete, public profiles, service detail pages, legal and support pages | Not started (the current Explore page is a category catalogue only). |
+| 3 | Public marketplace: provider search, filters, sorting, pagination, location discovery, public profiles, service detail pages, legal and support pages | Verified professional search v1 built: keyword/category/type/state/district/city/budget filters, sorting, 12-result pagination and provider cards at `/explore`. Agency directory, live autocomplete, service detail pages and legal/support pages remain. Local verification required. |
 | 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Provider profile editor, portfolio manager, Cloudinary photo/video upload, service listings, package tiers and package add-ons implemented; availability calendar v1 implemented |
 | 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer booking request creation, professional booking inbox and provider accept/reject decisions implemented; customer booking details, status timeline, safe cancellation for eligible unpaid PENDING/ACCEPTED bookings, and customer-requested rescheduling with professional approval implemented; payment/refund lifecycle actions remain |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Not started |
@@ -55,7 +55,7 @@ Last updated: Customer-requested booking rescheduling v1.
 
 The repository includes unit tests and Playwright configuration, but the latest branch changes have **not been verified by a full local install/build/test run in this environment**.
 
-Run these on the Windows project folder after pulling the branch:
+Run these on the Windows project folder after pulling the branch. The latest marketplace search changes still need local verification:
 
 ```powershell
 npm install
@@ -72,7 +72,7 @@ Then start the app with `npm run dev` and manually test customer, professional a
 
 1. **Verify the foundation and auth flows locally**: install dependencies, validate Prisma, typecheck, lint, run unit tests and production build; fix any failures.
 2. **Finish authentication release readiness**: configure a real production email transport, test verification/reset links, review session expiry and rate limiting, and add account settings screens.
-3. **Build the public marketplace**: real provider/agency listings, category and location filters, sorting, pagination, profile and service pages.
+3. **Expand the public marketplace**: agency listings, location autocomplete, dedicated service detail pages, filter UX improvements and marketplace SEO. Verified professional search v1 with category/location/type/price filters, sorting and pagination is implemented at `/explore`.
 4. **Continue professional workspace**: refine provider booking management and expand notification preferences and delivery. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
 5. **Build agency workspace**: agency profile, team invites, role permissions, staff assignment and workspace isolation tests.
 6. **Complete customer workspace and booking lifecycle**: booking requests, professional accept/reject decisions, customer booking details, status timeline and safe cancellation for eligible unpaid bookings are implemented; payment-aware cancellation/refund workflows; customer-requested rescheduling with professional approval and basic in-app booking notifications are now implemented.
