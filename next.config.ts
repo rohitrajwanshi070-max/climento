@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 /**
  * Baseline security headers. A Content-Security-Policy needs per-request nonces
- * to work with Next.js inline scripts, so it is added in the security-hardening
- * phase together with middleware (see docs/PROGRESS.md).
+ * to work with Next.js inline scripts, so it is added per request by src/middleware.ts
+ * on authentication and signed-in application routes (see docs/PROGRESS.md).
  */
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
