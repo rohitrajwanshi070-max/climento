@@ -37,7 +37,7 @@ export function SiteFooter() {
         <div className="grid grid-cols-1 gap-y-12 pb-14 pt-20 sm:gap-y-14 sm:pb-16 sm:pt-24 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-x-12 lg:gap-y-0 lg:pt-28 xl:gap-x-16">
           <div className="grid grid-cols-1 gap-7 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-start sm:gap-x-8 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-x-7">
             <div className="flex items-start">
-              <div className="inline-flex w-fit max-w-full items-center rounded-2xl bg-white px-4 py-3 shadow-sm">
+              <div className="mt-5 inline-flex w-fit max-w-full items-center rounded-2xl bg-white px-4 py-3 shadow-sm sm:mt-6 lg:mt-5">
                 <Logo className="shrink-0" tone="default" />
               </div>
             </div>
