@@ -1,16 +1,31 @@
 import { Montserrat } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { BRAND_MARK } from "@/config/brand";
 import { cn } from "@/utils/cn";
 
 // The logo's own typeface. It is loaded here only, not site-wide.
 const wordmarkFont = Montserrat({ subsets: ["latin"], weight: ["700", "800"], display: "swap" });
 
-const CLIP = "bg-clip-text text-transparent";
-const ORANGE = "bg-[linear-gradient(180deg,#F5A535_0%,#F47E36_55%,#EF6540_100%)]";
-const BLUE = "bg-[linear-gradient(180deg,#25C4D8_0%,#2597BE_55%,#2672AA_100%)]";
-const NAVY = "bg-[linear-gradient(165deg,#1D6088_0%,#0B3354_50%,#02152C_100%)]";
+/**
+ * Brand colours are set inline on purpose. The logo must look identical wherever it is placed (the footer,
+ * for example, sets its own ivory text colour) and must never depend on generated utility classes.
+ */
+function gradientText(gradient: string): CSSProperties {
+  return {
+    backgroundImage: gradient,
+    WebkitBackgroundClip: "text",
+    backgroundClip: "text",
+    WebkitTextFillColor: "transparent",
+    color: "transparent",
+  };
+}
+
+const ORANGE = gradientText("linear-gradient(180deg, #F5A535 0%, #F47E36 55%, #EF6540 100%)");
+const BLUE = gradientText("linear-gradient(180deg, #25C4D8 0%, #2597BE 55%, #2672AA 100%)");
+const NAVY = gradientText("linear-gradient(165deg, #1D6088 0%, #0B3354 50%, #02152C 100%)");
+const TAGLINE: CSSProperties = { color: "#071527" };
 
 interface LogoProps {
   className?: string;
@@ -43,11 +58,14 @@ export function Logo({ className, priority = false }: LogoProps) {
       />
       <span aria-hidden="true" className={cn(wordmarkFont.className, "flex flex-col text-[1.75rem] sm:text-[2rem]")}>
         <span className="block whitespace-nowrap font-extrabold leading-none">
-          <span className={cn(CLIP, ORANGE)}>Cli</span>
-          <span className={cn(CLIP, BLUE)}>M</span>
-          <span className={cn(CLIP, NAVY)}>ento</span>
+          <span style={ORANGE}>Cli</span>
+          <span style={BLUE}>M</span>
+          <span style={NAVY}>ento</span>
         </span>
-        <span className="mt-[0.3em] block whitespace-nowrap text-[0.34em] font-bold uppercase leading-none text-[#071527] [text-align-last:justify]">
+        <span
+          className="mt-[0.3em] block whitespace-nowrap text-[0.34em] font-bold uppercase leading-none [text-align-last:justify]"
+          style={TAGLINE}
+        >
           Click Moment Forever
         </span>
       </span>
