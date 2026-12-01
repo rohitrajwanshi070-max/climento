@@ -101,7 +101,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
         where: { key: { in: ["commission.default_bps", "booking.default_deposit_bps"] } },
         select: { key: true, value: true },
       });
-      const settingMap = new Map(settings.map((item) => [item.key, item.value]));
+      const settingMap = new Map<string, Prisma.JsonValue>(settings.map((item) => [item.key, item.value] as const));
       const defaultCommissionBps = settingBps(settingMap.get("commission.default_bps"), 1000);
       const depositBps = settingBps(settingMap.get("booking.default_deposit_bps"), 3000);
       const providerOverride = packageRecord.service.provider.commissionRateOverride;
