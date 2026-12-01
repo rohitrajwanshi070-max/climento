@@ -1,9 +1,8 @@
 # CLIMENTO
 
-**Creative Professionals. One Marketplace.**
+**Click Memory Forever**
 
-A multi-vendor marketplace for photographers, videographers, cinematographers, editors, studios, agencies and
-equipment rental. Launching in Bihar and Jharkhand, designed for every state and district of India.
+An India-wide multi-vendor marketplace for photographers, videographers, cinematographers, editors, studios, agencies, camera operators, drone services and equipment rental. Built to help customers discover creative professionals across states, districts and cities.
 
 > **Status: Phase 1 of 10 (foundation).** See [docs/PROGRESS.md](docs/PROGRESS.md) for exactly what is built,
 > what has been verified, and what is still to come. Features not listed as done there do not exist yet.
@@ -105,6 +104,10 @@ docs/              PROGRESS.md (status and verification log), ARCHITECTURE.md
 - **Booking status changes go through one state machine** (`src/constants/booking.ts`).
 - **Server-side authorization** and **agency tenant isolation** rules live in `src/lib/permissions.ts` (wired to routes in Phase 2).
 - **Payments are trusted only from signed gateway webhooks** (Phase 6).
+
+## Deployment (manual; no Netlify auto-deployment)
+
+Pushing code to GitHub does not itself deploy this project. Do not connect this repository to Netlify or enable automatic deployments. Deployment will be configured deliberately in a later phase after the application, database migrations, environment variables and production checks are ready.
 
 ## Deployment (outline; finalised in Phase 10)
 
