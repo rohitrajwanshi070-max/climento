@@ -33,7 +33,8 @@ export async function POST(request: Request) {
     });
     if (!verified.ok) return NextResponse.json({ error: "Cloud storage could not verify this upload." }, { status: 400 });
     const resource = await verified.json() as { public_id: string; secure_url: string; bytes: number; format: string; width?: number; height?: number; duration?: number; resource_type: string };
-    if (resource.public_id !== body.publicId || resource.bytes <= 0 || resource.bytes > (body.resourceType === "image" ? 15 : 100) * 1024 * 1024) {
+    const allowedFormats = body.resourceType === "image" ? ["jpg", "jpeg", "png", "webp"] : ["mp4", "mov", "webm"];
+    if (resource.public_id !== body.publicId || resource.bytes <= 0 || !allowedFormats.includes(resource.format.toLowerCase()) || resource.bytes > (body.resourceType === "image" ? 15 : 100) * 1024 * 1024) {
       return NextResponse.json({ error: "Uploaded media failed security checks." }, { status: 400 });
     }
 
