@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     await prisma.mediaAsset.upsert({
       where: { storage_storageKey: { storage: "CLOUDINARY", storageKey: body.publicId } },
       create: {
-        ownerId: session.user.id, portfolioId: portfolio.id, type, visibility: "PUBLIC", storage: "CLOUDINARY",
+        ownerId: session.user.id, portfolioId: portfolio.id, type, visibility: "PRIVATE", storage: "CLOUDINARY",
         storageKey: body.publicId, publicUrl: resource.secure_url, mimeType: `${body.resourceType}/${resource.format}`,
         sizeBytes: resource.bytes, width: resource.width ?? null, height: resource.height ?? null,
         durationSeconds: resource.duration ? Math.round(resource.duration) : null, status: "READY",
