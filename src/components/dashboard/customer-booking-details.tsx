@@ -1,0 +1,177 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState } from "react";
+import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, MapPin, Phone, ReceiptText } from "lucide-react";
+import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
+import { initialFormState } from "@/features/auth/form-state";
+import { cancelCustomerBookingAction } from "@/features/bookings/customer-cancellation-actions";
+
+type BookingDetails = {
+  id: string;
+  reference: string;
+  status: string;
+  eventName: string | null;
+  eventNotes: string | null;
+  guestCount: number | null;
+  startAt: Date;
+  endAt: Date;
+  venueName: string | null;
+  venueAddress: string | null;
+  totalAmount: string;
+  depositAmount: string;
+  amountPaid: string;
+  currency: string;
+  cancellationReason: string | null;
+  cancelledAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  service: { title: string };
+  servicePackage: { name: string };
+  payments: { id: string; status: string; amount: string; kind: string; createdAt: Date }[];
+  history: { id: string; fromStatus: string | null; toStatus: string; note: string | null; createdAt: Date }[];
+  canCancel: boolean;
+  professionalName: string;
+  professionalSlug: string | null;
+  professionalPhone: string | null;
+};
+
+function dateTime(value: Date) {
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  }).format(value);
+}
+
+function dateOnly(value: Date) {
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Asia/Kolkata",
+  }).format(value);
+}
+
+function money(value: string) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(value));
+}
+
+function statusLabel(status: string) {
+  return status.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function statusTone(status: string) {
+  if (status === "COMPLETED" || status === "CONFIRMED") return "bg-emerald-50 text-emerald-700";
+  if (status === "CANCELLED" || status === "REJECTED" || status === "REFUNDED") return "bg-rose-50 text-rose-700";
+  if (status === "DISPUTED" || status === "REFUND_PENDING") return "bg-amber-50 text-amber-800";
+  return "bg-sky-50 text-sky-700";
+}
+
+function CancellationForm({ booking }: { booking: BookingDetails }) {
+  const [state, action] = useActionState(cancelCustomerBookingAction, initialFormState);
+
+  return (
+    <section className="rounded-2xl border border-rose-200 bg-white p-5 sm:p-6">
+      <h2 className="font-display text-lg font-extrabold text-midnight">Cancel this booking</h2>
+      <p className="mt-2 text-sm leading-6 text-slate-600">
+        Cancelling an accepted booking releases the professional&apos;s reserved time. This action cannot be undone from your account.
+      </p>
+      {state.error ? <div className="mt-4"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
+      {state.success ? <div className="mt-4"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
+      <form action={action} className="mt-4 space-y-3">
+        <input type="hidden" name="bookingId" value={booking.id} />
+        <label htmlFor="cancellation-reason" className="block text-sm font-semibold text-midnight">Reason for cancellation</label>
+        <textarea
+          id="cancellation-reason"
+          name="reason"
+          required
+          minLength={10}
+          maxLength={500}
+          rows={3}
+          placeholder="Please tell us why you need to cancel (at least 10 characters)."
+          className="w-full rounded-xl border border-midnight/15 bg-white px-4 py-3 text-sm text-midnight outline-none transition focus:border-peach-deep focus:ring-2 focus:ring-peach/40"
+        />
+        <SubmitButton pendingLabel="Cancelling booking...">Confirm cancellation</SubmitButton>
+      </form>
+    </section>
+  );
+}
+
+export function CustomerBookingDetails({ booking }: { booking: BookingDetails }) {
+  return (
+    <div className="mt-8 space-y-6">
+      <Link href="/customer" className="inline-flex items-center gap-2 text-sm font-bold text-midnight hover:text-peach-deep">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to dashboard
+      </Link>
+
+      <section className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 shadow-[0_12px_36px_rgba(16,28,44,0.04)] sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Booking reference · {booking.reference}</p>
+            <h2 className="mt-2 font-display text-2xl font-extrabold text-midnight sm:text-3xl">{booking.eventName || "Creative project"}</h2>
+            <p className="mt-2 text-sm text-slate-600">{booking.service.title} · {booking.servicePackage.name}</p>
+          </div>
+          <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${statusTone(booking.status)}`}>{statusLabel(booking.status)}</span>
+        </div>
+
+        <div className="mt-7 grid gap-5 border-t border-midnight/10 pt-6 sm:grid-cols-2">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Professional</p>
+            <p className="mt-1 font-semibold text-midnight">{booking.professionalName}</p>
+            {booking.professionalSlug ? <Link href={`/providers/${booking.professionalSlug}`} className="mt-1 inline-block text-sm font-semibold text-peach-deep hover:underline">View profile</Link> : null}
+            {booking.professionalPhone ? <a href={`tel:${booking.professionalPhone}`} className="mt-2 flex items-center gap-2 text-sm font-semibold text-midnight"><Phone className="h-4 w-4" aria-hidden="true" /> {booking.professionalPhone}</a> : null}
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Event schedule · IST</p>
+            <p className="mt-1 font-semibold text-midnight">{dateTime(booking.startAt)}</p>
+            <p className="mt-1 text-sm text-slate-500">Ends {dateTime(booking.endAt)}</p>
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Venue</p>
+            <p className="mt-1 font-semibold text-midnight">{booking.venueName || "Not provided"}</p>
+            {booking.venueAddress ? <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600">{booking.venueAddress}</p> : null}
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Guest count</p>
+            <p className="mt-1 font-semibold text-midnight">{booking.guestCount ? booking.guestCount.toLocaleString("en-IN") : "Not provided"}</p>
+          </div>
+          {booking.eventNotes ? <div className="sm:col-span-2"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Your requirements</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{booking.eventNotes}</p></div> : null}
+        </div>
+
+        <div className="mt-7 grid gap-3 rounded-2xl bg-ivory p-5 sm:grid-cols-3">
+          <div><p className="text-xs font-semibold text-slate-500">Package total</p><p className="mt-1 font-display text-xl font-extrabold text-midnight">{money(booking.totalAmount)}</p></div>
+          <div><p className="text-xs font-semibold text-slate-500">Deposit requested</p><p className="mt-1 text-lg font-bold text-midnight">{money(booking.depositAmount)}</p></div>
+          <div><p className="text-xs font-semibold text-slate-500">Amount recorded as paid</p><p className="mt-1 text-lg font-bold text-midnight">{money(booking.amountPaid)}</p></div>
+        </div>
+        <p className="mt-3 flex items-center gap-2 text-xs leading-5 text-slate-500"><ReceiptText className="h-4 w-4 shrink-0" aria-hidden="true" /> Payment checkout is not enabled yet. Do not send money outside Climento based on this booking page.</p>
+        {booking.cancellationReason ? <div className="mt-5 rounded-xl border border-rose-100 bg-rose-50 p-4"><p className="text-xs font-bold uppercase tracking-wide text-rose-700">Cancellation reason</p><p className="mt-1 text-sm leading-6 text-rose-900">{booking.cancellationReason}</p></div> : null}
+      </section>
+
+      <section className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 sm:p-7">
+        <div className="flex items-center gap-2"><Clock3 className="h-5 w-5 text-peach-deep" aria-hidden="true" /><h2 className="font-display text-xl font-extrabold text-midnight">Booking timeline</h2></div>
+        <ol className="mt-6 space-y-5">
+          {booking.history.map((entry, index) => (
+            <li key={entry.id} className="relative flex gap-4">
+              <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ivory text-peach-deep"><CheckCircle2 className="h-4 w-4" aria-hidden="true" /></span>
+              <div className="min-w-0 flex-1 border-b border-midnight/10 pb-5 last:border-0 last:pb-0">
+                <p className="font-semibold text-midnight">{statusLabel(entry.toStatus)}</p>
+                <p className="mt-1 text-xs text-slate-500">{dateOnly(entry.createdAt)}</p>
+                {entry.note ? <p className="mt-2 text-sm leading-6 text-slate-600">{entry.note}</p> : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-5 flex items-center gap-2 text-xs text-slate-500"><CalendarDays className="h-4 w-4" aria-hidden="true" /> Request created {dateOnly(booking.createdAt)}</div>
+      </section>
+
+      {booking.canCancel ? <CancellationForm booking={booking} /> : null}
+    </div>
+  );
+}
