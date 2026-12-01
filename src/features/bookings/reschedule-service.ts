@@ -77,7 +77,7 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${request.booking.id} FOR UPDATE`);
 
       const booking = await tx.booking.findFirst({ where: { id: request.booking.id, provider: { userId }, status: "ACCEPTED" }, select: { id: true, amountPaid: true } });
-      const newSlot = await tx.availability.findFirst({ where: { id: request.proposedAvailabilityId, providerId: request.booking.providerId, status: "AVAILABLE", startsAt: request.proposedStartAt, endsAt: request.proposedEndAt, startsAt: { gt: new Date() } }, select: { id: true } });
+      const newSlot = await tx.availability.findFirst({ where: { id: request.proposedAvailabilityId, providerId: request.booking.providerId, status: "AVAILABLE", startsAt: { equals: request.proposedStartAt, gt: new Date() }, endsAt: request.proposedEndAt }, select: { id: true } });
       const oldLockedSlot = await tx.availability.findFirst({ where: { id: oldSlot.id, status: "BOOKED" }, select: { id: true } });
       if (!booking || !newSlot || !oldLockedSlot || Number(booking.amountPaid.toString()) > 0) return { ok: false as const, error: "The booking or requested time changed. Refresh the inbox and contact support if needed." };
       const payment = await tx.payment.findFirst({ where: { bookingId: booking.id, status: { in: [...PAYMENT_REVIEW_STATES] } }, select: { id: true } });
