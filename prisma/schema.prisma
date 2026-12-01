@@ -61,6 +61,12 @@ enum VerificationStatus {
   REJECTED
 }
 
+enum VerificationRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum AgencyMemberRole {
   OWNER
   MANAGER
@@ -332,6 +338,7 @@ model User {
   authTokens               AuthToken[]
   customer                 Customer?
   provider                 Provider?
+  verificationRequests     VerificationRequest[]
   ownedAgencies            Agency[]                  @relation("AgencyOwner")
   agencyMemberships        AgencyMember[]
   addresses                Address[]
@@ -446,6 +453,7 @@ model Provider {
   updatedAt              DateTime           @updatedAt
 
   user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verificationRequests VerificationRequest[]
   baseDistrict  District?       @relation(fields: [baseDistrictId], references: [id], onDelete: SetNull)
   baseCity      City?           @relation(fields: [baseCityId], references: [id], onDelete: SetNull)
   services      Service[]
@@ -496,6 +504,7 @@ model Agency {
   updatedAt              DateTime           @updatedAt
 
   owner          User             @relation("AgencyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  verificationRequests VerificationRequest[]
   baseDistrict   District?        @relation(fields: [baseDistrictId], references: [id], onDelete: SetNull)
   baseCity       City?            @relation(fields: [baseCityId], references: [id], onDelete: SetNull)
   members        AgencyMember[]
@@ -835,6 +844,31 @@ model Portfolio {
 }
 
 /// File metadata only. Binary data lives in Cloudinary or S3-compatible storage.
+/// Professional and agency verification submissions. No government-ID files or public document URLs are stored here.
+model VerificationRequest {
+  id                    String                    @id @default(cuid())
+  submittedById         String
+  providerId            String?
+  agencyId              String?
+  legalName             String                    @db.VarChar(120)
+  businessType          String                    @db.VarChar(80)
+  registrationReference String?                   @db.VarChar(120)
+  websiteUrl            String?                   @db.VarChar(300)
+  explanation           String                    @db.VarChar(2000)
+  status                VerificationRequestStatus @default(PENDING)
+  adminNote             String?                   @db.VarChar(1000)
+  reviewedById          String?
+  reviewedAt            DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  submittedBy User      @relation(fields: [submittedById], references: [id], onDelete: Cascade)
+  provider    Provider? @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  agency      Agency?   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  @@index([status, createdAt])
+  @@index([submittedById, createdAt])
+  @@index([providerId, status])
+  @@index([agencyId, status])
+}
 model MediaAsset {
   id              String          @id @default(cuid())
   ownerId         String
