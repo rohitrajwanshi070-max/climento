@@ -44,7 +44,9 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
     PAYMENT_STATES_NEEDING_REVIEW.includes(payment.status as (typeof PAYMENT_STATES_NEEDING_REVIEW)[number]),
   );
   const pendingReschedule = booking.rescheduleRequests[0]?.status === "PENDING";
-  const canReschedule = booking.status === "ACCEPTED" && booking.startAt > new Date() && !hasPaymentNeedingReview && Number(booking.amountPaid.toString()) === 0 && !pendingReschedule && (booking.provider?.availability.length ?? 0) > 0;
+  const bookingDuration = booking.endAt.getTime() - booking.startAt.getTime();
+  const availableRescheduleSlots = (booking.provider?.availability ?? []).filter((slot) => slot.startsAt.getTime() !== booking.startAt.getTime() && slot.endsAt.getTime() - slot.startsAt.getTime() === bookingDuration);
+  const canReschedule = booking.status === "ACCEPTED" && booking.startAt > new Date() && !hasPaymentNeedingReview && Number(booking.amountPaid.toString()) === 0 && !pendingReschedule && availableRescheduleSlots.length > 0;
   const canCancel =
     (booking.status === "PENDING" || booking.status === "ACCEPTED") &&
     booking.startAt > new Date() &&
@@ -62,7 +64,7 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
     })),
     canCancel,
     canReschedule,
-    availableRescheduleSlots: booking.provider?.availability ?? [],
+    availableRescheduleSlots,
     latestRescheduleRequest: booking.rescheduleRequests[0] ?? null,
     professionalName: booking.provider?.displayName ?? booking.agency?.name ?? "Creative professional",
     professionalSlug: booking.provider?.slug ?? booking.agency?.slug ?? null,
