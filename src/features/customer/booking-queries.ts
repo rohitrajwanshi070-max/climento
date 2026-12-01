@@ -65,6 +65,7 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
     })),
     canCancel,
     canReschedule,
+    canReview: booking.status === "COMPLETED" && !booking.review,
     availableRescheduleSlots,
     latestRescheduleRequest: booking.rescheduleRequests[0] ?? null,
     professionalName: booking.provider?.displayName ?? booking.agency?.name ?? "Creative professional",
