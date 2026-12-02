@@ -29,7 +29,7 @@ export function getBookingPaymentPlan(input: {
 }
 
 export function canCaptureBookingPayment(input: {
-  kind: BookingPaymentKind;
+  kind: string;
   status: string;
   totalAmount: Paise;
   depositAmount: Paise;
@@ -50,5 +50,6 @@ export function canCaptureBookingPayment(input: {
     return (status === "ACCEPTED" || status === "CONFIRMED") && amountPaid + paymentAmount <= depositAmount;
   }
 
-  return status === "CONFIRMED" && amountPaid >= depositAmount;
+  if (kind === "BALANCE") return status === "CONFIRMED" && amountPaid >= depositAmount;
+  return false;
 }
