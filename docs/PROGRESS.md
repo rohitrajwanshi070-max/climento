@@ -264,3 +264,11 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added validation for positive safe-integer limits/windows/capacity and rejected empty limiter keys.
 - Added deterministic unit coverage for capacity eviction, expired-bucket sweeping and invalid configuration.
 - Important deployment boundary: this remains a per-process limiter. The cap protects process memory; it does not provide shared counters or cross-instance abuse protection. A shared atomic store is still required before multi-instance production.
+
+
+
+## Conflicting payment capture replay protection — 2 December 2026
+- Checkout/webhook capture processing now distinguishes an idempotent replay of the same Razorpay payment ID from a different payment ID delivered for an order already marked captured/refunded.
+- Same-payment webhook retries remain safe no-ops. A second/different payment ID (including legacy captured rows without a stored gateway payment ID) is rejected and left as an unprocessed webhook exception for admin review instead of being silently acknowledged as an ordinary duplicate.
+- Added unit tests for same-ID replays, conflicting IDs, legacy records and uncaptured payments.
+- This flags a possible duplicate customer charge; it does not automatically issue a refund. Support/admin must verify the second gateway payment and resolve it through the approved refund process.
