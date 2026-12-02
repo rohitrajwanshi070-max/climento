@@ -316,3 +316,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 ### Required identifiers for supported webhook events (Dec 2, 2026)
 - Supported payment and refund webhook types no longer get marked processed when their nested gateway entity or required order/payment/refund identifiers are missing.
 - Missing identifiers raise a processing exception and preserve the event for retry/admin investigation instead of silently converting a malformed event into a successful no-op.
+
+### Payment-attempt failure isolation (Dec 2, 2026)
+- A Razorpay `payment.failed` webhook now records the signed event without changing the Climento payment-order state.
+- A failed gateway attempt is not proof that the Razorpay order is terminal: another attempt may be authorized or the customer may retry the same order. Previously the event could overwrite AUTHORIZED with FAILED and cause a valid checkout verification to report a stale/incompatible state.
+- Capture remains the authoritative event that binds the canonical payment ID and moves the local payment order to CAPTURED. The failed-attempt event remains available in the webhook event log for support investigation.
