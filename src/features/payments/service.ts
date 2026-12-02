@@ -557,6 +557,27 @@ export async function getAdminPaymentWebhookOverview() {
  * threshold. An old reservation without a gateway refund ID is especially
  * important: the gateway request may have succeeded even if our DB update failed.
  */
+
+/**
+ * Recent successfully processed gateway events for an admin audit trail.
+ * Event payloads and signatures are deliberately never returned to the UI.
+ */
+export async function getAdminPaymentWebhookHistory() {
+  const events = await prisma.paymentWebhookEvent.findMany({
+    where: { processedAt: { not: null } },
+    orderBy: { receivedAt: "desc" },
+    take: 50,
+    select: {
+      id: true,
+      eventId: true,
+      eventType: true,
+      receivedAt: true,
+      processedAt: true,
+    },
+  });
+  return events;
+}
+
 export async function getAdminRefundExceptionOverview() {
   const staleBefore = new Date(Date.now() - 15 * 60 * 1000);
   const refunds = await prisma.refund.findMany({
