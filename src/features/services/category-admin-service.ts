@@ -62,7 +62,7 @@ export async function updateAdminCategoryFlag(actorId: string, input: FlagInput)
     if (input.field === "isFeatured" && next && !category.isActive) {
       return { ok: false as const, error: "Activate this category before featuring it." };
     }
-    await tx.category.update({ where: { id: category.id }, data: { [input.field]: next } });
+    await tx.category.update({ where: { id: category.id }, data: input.field === "isActive" ? { isActive: next } : { isFeatured: next } });
     await tx.auditLog.create({
       data: {
         actorId, action: input.field === "isActive" ? "catalogue.category.visibility" : "catalogue.category.featured",
