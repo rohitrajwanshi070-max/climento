@@ -19,6 +19,8 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
         select: { id: true, reference: true, providerId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } } },
       });
       if (!booking || !booking.providerId || !booking.provider) return { ok: false as const, error: "This booking cannot be rescheduled online." };
+      const originalStartAt = booking.startAt;
+      const originalEndAt = booking.endAt;
       if (booking.status !== "ACCEPTED" || booking.startAt <= new Date()) return { ok: false as const, error: "Only future accepted bookings can be rescheduled online." };
       if (Number(booking.amountPaid.toString()) > 0) return { ok: false as const, error: "A payment is recorded for this booking. Please contact support for a safe reschedule." };
       const payment = await tx.payment.findFirst({ where: { bookingId: booking.id, status: { in: [...PAYMENT_REVIEW_STATES] } }, select: { id: true } });
@@ -44,7 +46,7 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
         where: { id: input.bookingId, customer: { userId } },
         select: { id: true, reference: true, providerId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } } },
       });
-      if (!booking || !booking.providerId || !booking.provider || booking.status !== "ACCEPTED" || booking.startAt <= new Date() || Number(booking.amountPaid.toString()) > 0) {
+      if (!booking || !booking.providerId || !booking.provider || booking.status !== "ACCEPTED" || booking.startAt <= new Date() || booking.startAt.getTime() !== originalStartAt.getTime() || booking.endAt.getTime() !== originalEndAt.getTime() || Number(booking.amountPaid.toString()) > 0) {
         return { ok: false as const, error: "This booking changed while you were choosing a new time. Refresh and try again." };
       }
       const paymentAfterLock = await tx.payment.findFirst({ where: { bookingId: booking.id, status: { in: [...PAYMENT_REVIEW_STATES] } }, select: { id: true } });
