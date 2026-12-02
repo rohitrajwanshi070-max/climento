@@ -29,11 +29,15 @@ export function middleware(request: NextRequest) {
     url.search = `?next=${encodeURIComponent(request.nextUrl.pathname + request.nextUrl.search)}`;
     const response = NextResponse.redirect(url);
     response.headers.set("Content-Security-Policy", csp);
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
     return response;
   }
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
+  // Authenticated dashboards and auth flows can contain personal or financial
+  // data. Never let browsers or intermediary caches store these responses.
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
   return response;
 }
 
