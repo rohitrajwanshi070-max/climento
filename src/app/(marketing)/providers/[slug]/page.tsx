@@ -8,6 +8,7 @@ import { ProviderBookingForm } from "@/components/marketplace/provider-booking-f
 import { Container } from "@/components/ui/container";
 import { PROVIDER_TYPE_LABELS } from "@/constants/providers";
 import { prisma } from "@/lib/prisma";
+import { SITE } from "@/config/site";
 
 export const dynamic = "force-dynamic";
 
@@ -102,9 +103,27 @@ function priceLabel(value: unknown): string | null {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const provider = await getPublicProvider(slug);
+  const title = provider ? provider.displayName : "Professional profile";
+  const description = provider?.headline ?? "Explore a verified creative professional on Climento.";
+  const url = `${SITE.url}/providers/${slug}`;
   return {
-    title: provider ? provider.displayName : "Professional profile",
-    description: provider?.headline ?? "Explore a verified creative professional on Climento.",
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "profile",
+      siteName: SITE.name,
+      title,
+      description,
+      url,
+      ...(provider?.coverImageUrl ? { images: [{ url: provider.coverImageUrl }] } : {}),
+    },
+    twitter: {
+      card: provider?.coverImageUrl ? "summary_large_image" : "summary",
+      title,
+      description,
+      ...(provider?.coverImageUrl ? { images: [provider.coverImageUrl] } : {}),
+    },
   };
 }
 
