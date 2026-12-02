@@ -458,6 +458,41 @@ export async function getAdminPaymentWebhookOverview() {
 
 
 /**
+ * Read-only queue of refunds that have remained pending beyond the operational
+ * threshold. An old reservation without a gateway refund ID is especially
+ * important: the gateway request may have succeeded even if our DB update failed.
+ */
+export async function getAdminRefundExceptionOverview() {
+  const staleBefore = new Date(Date.now() - 15 * 60 * 1000);
+  const refunds = await prisma.refund.findMany({
+    where: {
+      status: { in: ["PENDING", "PROCESSING"] },
+      updatedAt: { lt: staleBefore },
+    },
+    orderBy: { updatedAt: "asc" },
+    take: 100,
+    select: {
+      id: true,
+      paymentId: true,
+      bookingId: true,
+      amount: true,
+      status: true,
+      gatewayRefundId: true,
+      reason: true,
+      createdAt: true,
+      updatedAt: true,
+      booking: { select: { reference: true } },
+    },
+  });
+  return refunds.map((refund) => ({
+    ...refund,
+    amount: refund.amount.toString(),
+    state: refund.gatewayRefundId ? "STALE" as const : "NEEDS_REVIEW" as const,
+  }));
+}
+
+
+/**
  * Read-only reconciliation of recent captured payments/refunds against immutable ledger postings.
  * This is an internal consistency check, not a live gateway settlement reconciliation.
  */
