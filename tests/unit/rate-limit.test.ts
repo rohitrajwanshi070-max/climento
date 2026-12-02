@@ -28,4 +28,34 @@ describe("memory rate limiter", () => {
     now = 1000;
     expect(limiter.consume("a").allowed).toBe(true);
   });
+
+  it("evicts the oldest active key when the bucket cap is reached", () => {
+    const limiter = createMemoryRateLimiter({ limit: 1, windowMs: 60_000, maxBuckets: 2, now: () => 100 });
+    expect(limiter.consume("first").allowed).toBe(true);
+    expect(limiter.consume("second").allowed).toBe(true);
+    expect(limiter.consume("third").allowed).toBe(true);
+
+    // The oldest key was evicted to make room; a new attempt gets a fresh bucket.
+    expect(limiter.consume("first").allowed).toBe(true);
+  });
+
+  it("sweeps expired buckets before evicting active keys", () => {
+    let now = 0;
+    const limiter = createMemoryRateLimiter({ limit: 1, windowMs: 10, maxBuckets: 2, now: () => now });
+    limiter.consume("first");
+    limiter.consume("second");
+    now = 10;
+
+    expect(limiter.consume("third").allowed).toBe(true);
+    expect(limiter.consume("first").allowed).toBe(true);
+  });
+
+  it("rejects invalid limits, windows, bucket caps and empty keys", () => {
+    expect(() => createMemoryRateLimiter({ limit: 0, windowMs: 100 })).toThrow(RangeError);
+    expect(() => createMemoryRateLimiter({ limit: 1, windowMs: 0 })).toThrow(RangeError);
+    expect(() => createMemoryRateLimiter({ limit: 1, windowMs: 100, maxBuckets: 0 })).toThrow(RangeError);
+
+    const limiter = createMemoryRateLimiter({ limit: 1, windowMs: 100 });
+    expect(() => limiter.consume("")).toThrow(TypeError);
+  });
 });
