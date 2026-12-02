@@ -53,47 +53,53 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
   paymentId: string; orderId: string; amount: number; currency: string; keyId: string; kind: "DEPOSIT" | "BALANCE"; bookingReference: string; customerName: string; customerEmail: string;
 }>> {
   try {
-    const booking = await prisma.booking.findFirst({
-      where: { id: bookingId, customer: { userId } },
-      select: {
-        id: true, reference: true, status: true, totalAmount: true, depositAmount: true, amountPaid: true,
-        customer: { select: { user: { select: { name: true, email: true } } } },
-      },
-    });
-    if (!booking) return { ok: false, error: "Booking not found." };
+    return await prisma.$transaction(async (tx) => {
+      // Share the booking lock with customer cancellation and payment capture.
+      // The reservation is persisted before this transaction releases the lock,
+      // so cancellation cannot slip between the payable check and order creation.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${bookingId} FOR UPDATE`);
+      const booking = await tx.booking.findFirst({
+        where: { id: bookingId, customer: { userId } },
+        select: {
+          id: true, reference: true, status: true, totalAmount: true, depositAmount: true, amountPaid: true,
+          customer: { select: { user: { select: { name: true, email: true } } } },
+        },
+      });
+      if (!booking) return { ok: false as const, error: "Booking not found." };
 
-    const plan = getBookingPaymentPlan({
-      status: booking.status,
-      totalAmount: parseRupees(booking.totalAmount.toString()),
-      depositAmount: parseRupees(booking.depositAmount.toString()),
-      amountPaid: parseRupees(booking.amountPaid.toString()),
-    });
-    if (!plan) {
-      if (booking.status === "ACCEPTED") return { ok: false, error: "Your booking deposit has already been paid." };
-      if ((booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") && parseRupees(booking.amountPaid.toString()) < parseRupees(booking.depositAmount.toString())) {
-        return { ok: false, error: "The deposit must be confirmed before the remaining balance can be paid." };
+      const plan = getBookingPaymentPlan({
+        status: booking.status,
+        totalAmount: parseRupees(booking.totalAmount.toString()),
+        depositAmount: parseRupees(booking.depositAmount.toString()),
+        amountPaid: parseRupees(booking.amountPaid.toString()),
+      });
+      if (!plan) {
+        if (booking.status === "ACCEPTED") return { ok: false as const, error: "Your booking deposit has already been paid." };
+        if ((booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") && parseRupees(booking.amountPaid.toString()) < parseRupees(booking.depositAmount.toString())) {
+          return { ok: false as const, error: "The deposit must be confirmed before the remaining balance can be paid." };
+        }
+        if (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") return { ok: false as const, error: "Your booking has no remaining balance." };
+        return { ok: false as const, error: "Online payment is not available for this booking status." };
       }
-      if (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") return { ok: false, error: "Your booking has no remaining balance." };
-      return { ok: false, error: "Online payment is not available for this booking status." };
-    }
 
-    const amount = Number(plan.amount);
-    if (!Number.isSafeInteger(amount) || amount < 100) return { ok: false, error: "The payment amount is outside the supported range." };
+      const amount = Number(plan.amount);
+      if (!Number.isSafeInteger(amount) || amount < 100) return { ok: false as const, error: "The payment amount is outside the supported range." };
 
-    const activeStatuses = ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] as const;
-    const existing = await prisma.payment.findFirst({
-      where: { bookingId: booking.id, gateway: "RAZORPAY", kind: plan.kind, amount: toDecimalString(plan.amount), status: { in: [...activeStatuses] } },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, gatewayOrderId: true },
-    });
-    if (existing) {
-      return { ok: true, data: { paymentId: existing.id, orderId: existing.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), kind: plan.kind, bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
-    }
+      const activeStatuses = ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] as const;
+      const existing = await tx.payment.findFirst({
+        where: { bookingId: booking.id, gateway: "RAZORPAY", kind: plan.kind, amount: toDecimalString(plan.amount), status: { in: [...activeStatuses] } },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, gatewayOrderId: true },
+      });
+      if (existing) {
+        return { ok: true as const, data: { paymentId: existing.id, orderId: existing.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), kind: plan.kind, bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
+      }
 
-    const order = await createRazorpayOrder({ amount, receipt: booking.reference, bookingId: booking.id });
-    let payment: { id: string; gatewayOrderId: string };
-    try {
-      payment = await prisma.payment.create({
+      // This external request is deliberately inside the short-lived booking
+      // lock transaction. It prevents a cancellation from completing while an
+      // unregistered gateway order is being created for the same booking.
+      const order = await createRazorpayOrder({ amount, receipt: booking.reference, bookingId: booking.id });
+      const payment = await tx.payment.create({
         data: {
           bookingId: booking.id,
           gateway: "RAZORPAY",
@@ -106,17 +112,8 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
         },
         select: { id: true, gatewayOrderId: true },
       });
-    } catch (error) {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
-      const concurrent = await prisma.payment.findFirst({
-        where: { bookingId: booking.id, gateway: "RAZORPAY", kind: plan.kind, amount: toDecimalString(plan.amount), status: { in: [...activeStatuses] } },
-        orderBy: { createdAt: "desc" },
-        select: { id: true, gatewayOrderId: true },
-      });
-      if (!concurrent) throw error;
-      payment = concurrent;
-    }
-    return { ok: true, data: { paymentId: payment.id, orderId: payment.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), kind: plan.kind, bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
+      return { ok: true as const, data: { paymentId: payment.id, orderId: payment.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), kind: plan.kind, bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, maxWait: 10_000, timeout: 30_000 });
   } catch (error) {
     console.error("[payments] order creation failed", error);
     return { ok: false, error: "We couldn't start checkout. Please check payment settings or try again later." };
