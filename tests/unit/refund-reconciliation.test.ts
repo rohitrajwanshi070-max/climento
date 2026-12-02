@@ -32,4 +32,11 @@ describe("isBookingFullyRefunded", () => {
   it("does not treat an empty captured-payment set as a completed refund", () => {
     expect(isBookingFullyRefunded({ capturedPayments: [], pendingRefundCount: 0 })).toBe(false);
   });
+
+  it("does not treat an over-refund as a fully refunded booking", () => {
+    expect(isBookingFullyRefunded({
+      capturedPayments: [{ amount: 10000n, amountRefunded: 10001n }],
+      pendingRefundCount: 0,
+    })).toBe(false);
+  });
 });
