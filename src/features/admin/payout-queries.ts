@@ -1,0 +1,145 @@
+import "server-only";
+
+import { evaluatePayoutEligibility } from "@/lib/payout-eligibility";
+import { parseRupees, toDecimalString } from "@/lib/money";
+import { prisma } from "@/lib/prisma";
+
+/**
+ * Read-only payout operations view. This does not create payout records or
+ * change commission/payout status; transfers require a separate approved rail.
+ */
+export async function getAdminPayoutOverview() {
+  const [commissions, payouts] = await Promise.all([
+    prisma.commission.findMany({
+      where: {
+        status: "ACCRUED",
+        booking: {
+          status: "COMPLETED",
+          payoutItem: null,
+          disputes: { none: { status: { in: ["OPEN", "UNDER_REVIEW"] } } },
+          refunds: { none: { status: { in: ["PENDING", "PROCESSING"] } } },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+      take: 200,
+      select: {
+        id: true,
+        rate: true,
+        baseAmount: true,
+        amount: true,
+        createdAt: true,
+        provider: {
+          select: {
+            id: true,
+            displayName: true,
+            user: { select: { name: true, email: true } },
+            payoutAccounts: {
+              where: { verifiedAt: { not: null } },
+              orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+              take: 3,
+              select: { label: true, maskedDestination: true, verifiedAt: true, isDefault: true },
+            },
+          },
+        },
+        agency: {
+          select: {
+            id: true,
+            name: true,
+            owner: { select: { name: true, email: true } },
+            payoutAccounts: {
+              where: { verifiedAt: { not: null } },
+              orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+              take: 3,
+              select: { label: true, maskedDestination: true, verifiedAt: true, isDefault: true },
+            },
+          },
+        },
+        booking: {
+          select: {
+            id: true,
+            reference: true,
+            totalAmount: true,
+            payments: {
+              where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED"] } },
+              select: { amount: true, amountRefunded: true },
+            },
+          },
+        },
+      },
+    }),
+    prisma.payout.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        amount: true,
+        currency: true,
+        status: true,
+        gatewayPayoutId: true,
+        scheduledFor: true,
+        processedAt: true,
+        failureReason: true,
+        createdAt: true,
+        provider: { select: { displayName: true } },
+        agency: { select: { name: true } },
+        payoutAccount: { select: { label: true, maskedDestination: true } },
+        _count: { select: { items: true } },
+      },
+    }),
+  ]);
+
+  const eligible = commissions.map((commission) => {
+    const capturedNet = commission.booking.payments.reduce(
+      (total, payment) => total + parseRupees(payment.amount.toString()) - parseRupees(payment.amountRefunded.toString()),
+      0n,
+    );
+    const accounts = commission.provider?.payoutAccounts ?? commission.agency?.payoutAccounts ?? [];
+    const eligibility = evaluatePayoutEligibility({
+      grossAmount: commission.baseAmount.toString(),
+      commissionAmount: commission.amount.toString(),
+      capturedNetAmount: toDecimalString(capturedNet),
+      hasVerifiedDestination: accounts.length > 0,
+    });
+    return {
+      id: commission.id,
+      bookingId: commission.booking.id,
+      reference: commission.booking.reference,
+      partnerId: commission.provider?.id ?? commission.agency?.id ?? "",
+      partnerName: commission.provider?.displayName ?? commission.agency?.name ?? "Professional",
+      partnerContact: commission.provider?.user ?? commission.agency?.owner ?? null,
+      partnerType: commission.provider ? "PROVIDER" : "AGENCY",
+      rate: commission.rate.toString(),
+      grossAmount: commission.baseAmount.toString(),
+      commissionAmount: commission.amount.toString(),
+      capturedNetAmount: toDecimalString(capturedNet),
+      netAmount: eligibility.netAmount,
+      eligible: eligibility.eligible,
+      reason: eligibility.reason,
+      payoutDestinations: accounts.map((account) => ({
+        label: account.label,
+        maskedDestination: account.maskedDestination,
+        isDefault: account.isDefault,
+        verifiedAt: account.verifiedAt,
+      })),
+      createdAt: commission.createdAt,
+    };
+  });
+
+  return {
+    summary: {
+      accruedCount: eligible.length,
+      readyCount: eligible.filter((item) => item.eligible).length,
+      needsReviewCount: eligible.filter((item) => !item.eligible).length,
+      readyAmount: toDecimalString(eligible.filter((item) => item.eligible).reduce((sum, item) => sum + parseRupees(item.netAmount), 0n)),
+      accruedAmount: toDecimalString(eligible.reduce((sum, item) => sum + parseRupees(item.netAmount), 0n)),
+    },
+    eligible,
+    payouts: payouts.map((payout) => ({
+      ...payout,
+      amount: payout.amount.toString(),
+      partnerName: payout.provider?.displayName ?? payout.agency?.name ?? "Unknown partner",
+      destination: payout.payoutAccount?.maskedDestination ?? payout.payoutAccount?.label ?? "Not assigned",
+      itemCount: payout._count.items,
+    })),
+  };
+}
