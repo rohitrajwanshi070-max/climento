@@ -346,8 +346,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
     if (eventType === "refund.processed" || eventType === "refund.failed") {
       const entity = root.payload?.refund?.entity;
       if (!entity?.id) throw new Error("Razorpay refund event is missing its refund ID.");
-      {
-        await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx) => {
           const refund = await tx.refund.findUnique({ where: { gatewayRefundId: entity.id }, select: { id: true, paymentId: true, bookingId: true, amount: true, status: true } });
           if (!refund) throw new Error("Razorpay refund is not linked yet; retry this webhook after the refund record is linked.");
 
