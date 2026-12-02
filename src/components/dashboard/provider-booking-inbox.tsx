@@ -6,6 +6,7 @@ import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
 import { decideProviderBookingAction, updateProviderBookingProgressAction } from "@/features/bookings/provider-actions";
 import { decideRescheduleRequestAction } from "@/features/bookings/reschedule-actions";
+import { DisputeConversation } from "@/components/dashboard/dispute-conversation";
 
 type BookingItem = {
   id: string;
@@ -23,6 +24,7 @@ type BookingItem = {
   service: { title: string };
   servicePackage: { name: string };
   customerName: string;
+  disputes: { id: string; reason: string; description: string | null; status: string; resolution: string | null; createdAt: Date; messages: { id: string; body: string; evidenceNotes: string | null; createdAt: Date; author: { name: string; role: string } }[] }[];
 };
 
 function dateTime(date: Date) {
@@ -112,6 +114,7 @@ function BookingCard({ booking }: { booking: BookingItem }) {
 
       {booking.eventNotes ? <div className="mt-4 rounded-xl bg-ivory p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Customer requirements</p><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{booking.eventNotes}</p></div> : null}
       {booking.status !== "REJECTED" ? <Link href={`/messages/${booking.id}`} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight transition hover:border-peach-deep hover:bg-ivory">Message customer</Link> : null}
+      <div className="mt-4"><DisputeConversation disputes={booking.disputes} /></div>
 
       {state.error ? <div className="mt-4"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
       {state.success ? <div className="mt-4"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
