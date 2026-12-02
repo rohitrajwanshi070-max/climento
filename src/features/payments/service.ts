@@ -303,14 +303,14 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
             const pendingRefunds = await tx.refund.count({
               where: { bookingId: lockedRefund.bookingId, status: { in: ["PENDING", "PROCESSING"] } },
             });
-            const fullyRefunded = isBookingFullyRefunded({
+            const bookingFullyRefunded = isBookingFullyRefunded({
               capturedPayments: capturedPayments.map((item) => ({
                 amount: parseRupees(item.amount.toString()),
                 amountRefunded: parseRupees(item.amountRefunded.toString()),
               })),
               pendingRefundCount: pendingRefunds,
             });
-            if (fullyRefunded) {
+            if (bookingFullyRefunded) {
               const booking = await tx.booking.findUnique({ where: { id: lockedRefund.bookingId }, select: { id: true, status: true, customer: { select: { userId: true } } } });
               if (booking && booking.status !== "REFUNDED") {
                 await tx.booking.update({ where: { id: booking.id }, data: { status: "REFUNDED", history: { create: { fromStatus: booking.status, toStatus: "REFUNDED", note: "All captured booking payments were refunded through Razorpay." } } } });
