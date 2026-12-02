@@ -11,7 +11,7 @@ describe("CSV serialization", () => {
 
   it("quotes commas, quotes and line breaks using CSV escaping", () => {
     expect(escapeCsvCell('Studio, "North"')).toBe('"Studio, ""North"""');
-    expect(escapeCsvCell("line 1\nline 2")).toBe('"\'line 1\nline 2"');
+    expect(escapeCsvCell("line 1\nline 2")).toBe('"line 1\nline 2"');
   });
 
   it("preserves ordinary values and serializes rows with CRLF", () => {
