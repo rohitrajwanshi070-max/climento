@@ -46,6 +46,10 @@ async function getPublicProvider(slug: string) {
             },
           },
         },
+        serviceAreas: {
+          orderBy: [{ state: { name: "asc" } }, { district: { name: "asc" } }, { city: { name: "asc" } }],
+          select: { state: { select: { name: true } }, district: { select: { name: true } }, city: { select: { name: true } }, travelFee: true },
+        },
         startingPrice: true,
         availability: {
           where: { status: "AVAILABLE", startsAt: { gte: new Date(), lt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000) } },
@@ -150,6 +154,18 @@ export default async function ProviderProfilePage({ params }: Props) {
             <h2 className="font-display text-2xl font-extrabold text-midnight">About this professional</h2>
             <p className="mt-4 whitespace-pre-line leading-8 text-slate-700">{provider.bio || "This professional profile is being completed. Please check back for more details."}</p>
             {provider.languages.length ? <p className="mt-4 text-sm text-slate-600"><strong className="text-midnight">Languages:</strong> {provider.languages.join(", ")}</p> : null}
+            {provider.serviceAreas.length ? (
+              <div className="mt-6">
+                <h3 className="text-sm font-bold text-midnight">Areas served</h3>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {provider.serviceAreas.map((area, index) => {
+                    const values = [area.city?.name, area.district?.name, area.state.name].filter(Boolean) as string[];
+                    const label = values.filter((value, position) => values.indexOf(value) === position).join(", ");
+                    return <span key={label + "-" + index} className="rounded-full border border-midnight/10 bg-white px-3 py-2 text-xs font-medium text-slate-700">{label}{area.travelFee ? " · Travel fee from " + priceLabel(area.travelFee) : ""}</span>;
+                  })}
+                </div>
+              </div>
+            ) : null}
           </section>
 
           <section className="mt-12" aria-labelledby="portfolio-heading">
