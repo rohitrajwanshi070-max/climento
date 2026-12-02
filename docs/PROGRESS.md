@@ -302,3 +302,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - A previously stored Razorpay event ID is now bound to its original event type and canonical JSON payload. Redeliveries with reordered JSON object keys remain equivalent; a reused event ID with changed event type or payment/refund content is rejected for manual review.
 - The identity check runs before the already-processed fast path and after a concurrent-insert race, so a conflicting replay cannot be silently acknowledged merely because the original event was completed.
 - Added unit tests for exact redelivery, key-order normalization, changed event type and changed payload. This does not replace Razorpay signature verification; the route still verifies the raw-body signature before calling the event processor.
+
+### Webhook in-flight duplicate retry safety (Dec 2, 2026)
+- A duplicate delivery that cannot acquire an active processing lease is no longer acknowledged with HTTP 200 while the original event remains unfinished.
+- The processor re-reads the event: it acknowledges only if the other worker has already persisted `processedAt`; otherwise it raises a retryable error so the webhook route returns HTTP 500 and Razorpay can retry after the lease owner finishes or its lease expires.
+- Added unit coverage for claimed, already-completed and still-in-flight outcomes. This avoids losing the only retry after a worker crash during an active lease.
