@@ -226,3 +226,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - /sitemap.xml now discovers active, verified professional and agency profiles plus published services whose category and owner remain active. It excludes private dashboards and unverified/inactive marketplace accounts. If PostgreSQL is temporarily unavailable, it safely falls back to the homepage URL.
 - GitHub Actions validates the Prisma schema, applies migrations to a clean PostgreSQL database, runs TypeScript, ESLint, unit tests and a production build. Latest successful run before this sitemap update: https://github.com/rohitrajwanshi070-max/climento/actions/runs/46835133151
 - Actual marketplace payouts, external KYC, production email/media credentials, legal review, live payment/refund reconciliation and production monitoring remain gated; no live fund transfer or escrow is claimed.
+
+## Private-response caching and browser isolation hardening — 2 December 2026
+- Middleware now marks every matched authenticated dashboard and authentication-flow response, including login redirects, as `Cache-Control: private, no-store, max-age=0` so personal, booking and financial data is not retained by browser or intermediary caches.
+- Added Cross-Origin-Opener-Policy, Origin-Agent-Cluster and legacy download hardening headers to the global baseline response headers.
+- Existing nonce-based CSP remains on auth and signed-in routes; public SEO pages remain statically cacheable and are not forced through nonce middleware.
+- This is defense-in-depth, not a substitute for server-side authorization, secure cookies, TLS or deployment-level cache configuration.
