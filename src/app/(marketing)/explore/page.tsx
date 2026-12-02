@@ -164,7 +164,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
           {results.providers.length ? (
             <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {results.providers.map((provider) => <li key={provider.id}><ProviderCard provider={provider} canSave={session?.user.role === "CUSTOMER"} isSaved={savedProviderIds.includes(provider.id)} /></li>)}
+              {results.providers.map((provider) => <li key={provider.id}><ProviderCard provider={provider} canSave={session?.user.role === "CUSTOMER"} isSaved={savedProviderIds.includes(provider.id)} showLoginPrompt={!session} /></li>)}
             </ul>
           ) : (
             <div className="mt-6 rounded-2xl border border-midnight/10 bg-white px-6 py-12 text-center">
