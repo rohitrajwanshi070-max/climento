@@ -256,6 +256,13 @@ export async function moderateCatalogueService(
         });
         await tx.provider.update({ where: { id: service.providerId }, data: { startingPrice: cheapest[0]?.startingPrice ?? null } });
       }
+      if (service.agencyId) {
+        const cheapest = await tx.service.findMany({
+          where: { agencyId: service.agencyId, status: "PUBLISHED", startingPrice: { not: null } },
+          orderBy: { startingPrice: "asc" }, take: 1, select: { startingPrice: true },
+        });
+        await tx.agency.update({ where: { id: service.agencyId }, data: { startingPrice: cheapest[0]?.startingPrice ?? null } });
+      }
       return { ok: true as const };
     });
   } catch (error) {
