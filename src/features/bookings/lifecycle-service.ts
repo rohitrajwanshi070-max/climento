@@ -14,6 +14,41 @@ type Actor = { kind: "PROVIDER"; userId: string } | { kind: "AGENCY"; userId: st
 async function transitionBooking(actor: Actor, bookingId: string, action: "START" | "COMPLETE"): Promise<Result> {
   try {
     return await prisma.$transaction(async (tx) => {
+      // Discover the tenant without taking a row lock, then use the shared
+      // Agency -> AgencyMember -> Booking order used by team permission updates
+      // and booking assignment. This prevents a revoked member from completing
+      // work with a stale permission snapshot.
+      const initial = await tx.booking.findUnique({
+        where: { id: bookingId },
+        select: { id: true, agencyId: true },
+      });
+      if (!initial) return { ok: false as const, error: "Booking not found." };
+
+      if (actor.kind === "AGENCY") {
+        if (!initial.agencyId) return { ok: false as const, error: "This is not an agency booking." };
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${initial.agencyId} AND "isActive" = TRUE FOR UPDATE`);
+        const agencyAccess = await tx.agency.findFirst({
+          where: { id: initial.agencyId, isActive: true },
+          select: { id: true, ownerId: true },
+        });
+        if (!agencyAccess) return { ok: false as const, error: "This agency is no longer active." };
+        if (agencyAccess.ownerId !== actor.userId) {
+          const membership = await tx.agencyMember.findFirst({
+            where: { agencyId: initial.agencyId, userId: actor.userId, status: "ACTIVE" },
+            select: { id: true },
+          });
+          if (!membership) return { ok: false as const, error: "You do not have permission to manage this agency booking." };
+          await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "AgencyMember" WHERE "id" = ${membership.id} FOR UPDATE`);
+          const currentMembership = await tx.agencyMember.findFirst({
+            where: { id: membership.id, agencyId: initial.agencyId, userId: actor.userId, status: "ACTIVE" },
+            select: { id: true, agencyId: true, role: true, status: true, permissions: true },
+          });
+          if (!currentMembership || !agencyMemberCan(currentMembership, initial.agencyId, "agency.bookings.assign")) {
+            return { ok: false as const, error: "Your agency booking permission has changed. Refresh and try again." };
+          }
+        }
+      }
+
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${bookingId} FOR UPDATE`);
 
       const booking = await tx.booking.findUnique({
