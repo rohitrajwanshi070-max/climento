@@ -5,7 +5,7 @@ import { getPlatformSettings } from "@/features/admin/platform-settings";
 import { requireRole } from "@/lib/auth/guards";
 
 export default async function AdminSettingsPage() {
-  const { user } = await requireRole(["SUPER_ADMIN"]);
+  await requireRole(["SUPER_ADMIN"]);
   const settings = await getPlatformSettings();
 
   return (
