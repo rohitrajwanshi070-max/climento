@@ -31,10 +31,51 @@ function RefundForm({ payment }: { payment: PaymentRow }) {
   );
 }
 
-export function AdminPaymentOverview({ payments }: { payments: PaymentRow[] }) {
-  if (!payments.length) return <div className="mt-8 rounded-2xl border border-midnight/10 bg-white p-8 text-sm text-slate-600">No payment records yet. Accepted bookings will appear here after a customer starts checkout.</div>;
+type WebhookEventRow = {
+  id: string;
+  eventId: string;
+  eventType: string;
+  receivedAt: Date;
+  processingAt: Date | null;
+  error: string | null;
+  state: "FAILED" | "STALE" | "PROCESSING" | "RECEIVED";
+};
+
+function WebhookEventOverview({ events }: { events: WebhookEventRow[] }) {
   return (
-    <div className="mt-8 space-y-4">
+    <section className="mb-8 rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-display text-lg font-extrabold text-midnight">Webhook delivery monitor</h2>
+          <p className="mt-1 text-sm text-slate-600">Unprocessed signed Razorpay events only. Gateway payloads and secrets are never displayed here.</p>
+        </div>
+        <span className="rounded-full bg-ivory px-3 py-1 text-xs font-bold text-midnight">{events.length} pending</span>
+      </div>
+      {!events.length ? <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">No pending webhook events. Recent deliveries are processed.</p> : (
+        <div className="mt-4 space-y-3">
+          {events.map((event) => (
+            <article key={event.id} className="rounded-xl border border-midnight/10 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-midnight">{event.eventType}</p>
+                <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${event.state === "FAILED" || event.state === "STALE" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>{event.state}</span>
+              </div>
+              <p className="mt-1 break-all font-mono text-[11px] text-slate-500">Event: {event.eventId}</p>
+              <p className="mt-1 text-xs text-slate-500">Received {new Date(event.receivedAt).toLocaleString("en-IN")}{event.processingAt ? ` · Last claimed ${new Date(event.processingAt).toLocaleString("en-IN")}` : ""}</p>
+              {event.error ? <p className="mt-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">{event.error}</p> : null}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function AdminPaymentOverview({ payments, webhookEvents }: { payments: PaymentRow[]; webhookEvents: WebhookEventRow[] }) {
+  return (
+    <div className="mt-8">
+      <WebhookEventOverview events={webhookEvents} />
+      {!payments.length ? <div className="rounded-2xl border border-midnight/10 bg-white p-8 text-sm text-slate-600">No payment records yet. Accepted bookings will appear here after a customer starts checkout.</div> : (
+      <div className="space-y-4">
       {payments.map((payment) => (
         <article key={payment.id} className="rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -50,6 +91,8 @@ export function AdminPaymentOverview({ payments }: { payments: PaymentRow[] }) {
           {["CAPTURED", "PARTIALLY_REFUNDED"].includes(payment.status) && Number(payment.amountRefunded) < Number(payment.amount) ? <RefundForm payment={payment} /> : null}
         </article>
       ))}
+      </div>
+      )}
     </div>
   );
 }
