@@ -232,3 +232,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added Cross-Origin-Opener-Policy, Origin-Agent-Cluster and legacy download hardening headers to the global baseline response headers.
 - Existing nonce-based CSP remains on auth and signed-in routes; public SEO pages remain statically cacheable and are not forced through nonce middleware.
 - This is defense-in-depth, not a substitute for server-side authorization, secure cookies, TLS or deployment-level cache configuration.
+
+
+## Health endpoint separation — 2 December 2026
+- Added `GET /api/health/live` as a lightweight process liveness probe that does not depend on PostgreSQL and exposes no runtime diagnostics.
+- Kept `GET /api/health` as the database readiness probe; it returns 503 when PostgreSQL is unavailable and no longer writes raw database-driver errors to application logs.
+- Both health responses are explicitly non-cacheable and include a content-type hardening header. Deployments can use liveness and readiness separately to avoid restarting a healthy app merely because its database is temporarily unavailable.
