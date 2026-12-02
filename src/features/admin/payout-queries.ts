@@ -60,7 +60,7 @@ export async function getAdminPayoutOverview() {
             reference: true,
             totalAmount: true,
             payments: {
-              where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED"] } },
+              where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } },
               select: { amount: true, amountRefunded: true },
             },
           },
