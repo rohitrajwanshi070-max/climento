@@ -8,6 +8,7 @@ import { isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
 import { decideCaptureReplay } from "@/lib/payment-capture";
+import { isValidRazorpayOrderResponse, isValidRazorpayRefundResponse } from "@/lib/razorpay-contracts";
 import { decideWebhookClaim, isSameWebhookEvent, matchesRefundWebhook } from "@/lib/payment-webhook";
 import {
   createRazorpayOrder,
@@ -102,6 +103,9 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
       // lock transaction. It prevents a cancellation from completing while an
       // unregistered gateway order is being created for the same booking.
       const order = await createRazorpayOrder({ amount, receipt: booking.reference, bookingId: booking.id });
+      if (!isValidRazorpayOrderResponse(order, amount)) {
+        throw new Error("Razorpay returned an order with an unexpected ID, amount, currency or state.");
+      }
       const payment = await tx.payment.create({
         data: {
           bookingId: booking.id,
@@ -529,7 +533,11 @@ export async function issueAdminRefund(adminId: string, paymentId: string, reaso
       });
       return { id: refund.id, gatewayPaymentId: payment.gatewayPaymentId, amount: refundable };
     });
-    const response = await createRazorpayRefund(reservation.gatewayPaymentId, Number(parseRupees(reservation.amount.toString())), reason);
+    const refundAmountPaise = Number(parseRupees(reservation.amount.toString()));
+    const response = await createRazorpayRefund(reservation.gatewayPaymentId, refundAmountPaise, reason);
+    if (!isValidRazorpayRefundResponse(response, { paymentId: reservation.gatewayPaymentId, amountPaise: refundAmountPaise })) {
+      throw new Error("Razorpay returned a refund with an unexpected ID, payment, amount or state. Manual gateway review is required.");
+    }
     await prisma.refund.update({ where: { id: reservation.id }, data: { gatewayRefundId: response.id, status: "PROCESSING" } });
     await prisma.auditLog.create({ data: { actorId: adminId, action: "payment.refund.request", entityType: "Payment", entityId: paymentId, metadata: { refundId: reservation.id, amount: reservation.amount.toString(), gatewayRefundId: response.id } } });
     return { ok: true, data: { refundId: reservation.id } };
