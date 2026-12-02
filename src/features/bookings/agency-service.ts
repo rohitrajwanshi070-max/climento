@@ -87,9 +87,24 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
         const competing = await tx.booking.findMany({ where: { id: { not: initial.id }, agencyId: access.id, status: "PENDING", startAt: { lt: initial.endAt }, endAt: { gt: initial.startAt } }, select: { id: true, customer: { select: { userId: true } } } });
         if (competing.length) {
           const ids = competing.map((item) => item.id);
-          await tx.booking.updateMany({ where: { id: { in: ids }, status: "PENDING" }, data: { status: "REJECTED", rejectedAt: new Date() } });
-          await tx.bookingHistory.createMany({ data: ids.map((bookingId) => ({ bookingId, fromStatus: "PENDING" as const, toStatus: "REJECTED" as const, actorId: userId, note: "Another agency booking request for this time was accepted" })) });
-          for (const item of competing) await createInAppNotification(tx, { userId: item.customer.userId, type: "BOOKING_REJECTED", title: "Agency time slot no longer available", body: "The agency accepted another request for this time. Please choose a different available slot.", link: "/customer" });
+          const rejectedAt = new Date();
+          // Use the rows actually changed by PostgreSQL, not the earlier
+          // candidate list, for history and notifications.
+          const rejectedRows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+            UPDATE "Booking"
+            SET "status" = 'REJECTED', "rejectedAt" = ${rejectedAt}, "updatedAt" = ${rejectedAt}
+            WHERE "id" IN (${Prisma.join(ids)}) AND "status" = 'PENDING'
+            RETURNING "id"
+          `);
+          const rejectedIds = rejectedRows.map((row) => row.id);
+          if (rejectedIds.length) {
+            await tx.bookingHistory.createMany({ data: rejectedIds.map((bookingId) => ({ bookingId, fromStatus: "PENDING" as const, toStatus: "REJECTED" as const, actorId: userId, note: "Another agency booking request for this time was accepted" })) });
+            const rejectedBookings = await tx.booking.findMany({
+              where: { id: { in: rejectedIds } },
+              select: { id: true, customer: { select: { userId: true } } },
+            });
+            for (const item of rejectedBookings) await createInAppNotification(tx, { userId: item.customer.userId, type: "BOOKING_REJECTED", title: "Agency time slot no longer available", body: "The agency accepted another request for this time. Please choose a different available slot.", link: `/customer/bookings/${item.id}` });
+          }
         }
         await tx.availability.update({ where: { id: lockedSlot.id }, data: { status: "BOOKED" } });
       }
