@@ -119,11 +119,13 @@ export async function getAdminPayoutOverview() {
     );
     const accounts = commission.provider?.payoutAccounts ?? commission.agency?.payoutAccounts ?? [];
     const completionRows = ledgerByBooking.get(commission.booking.id) ?? [];
-    const hasValidCompletionAllocation = completionRows.length === 1 && matchesBookingCompletionAllocation({
-      totalAmount: commission.booking.totalAmount.toString(),
-      commissionAmount: commission.amount.toString(),
-      entries: completionRows[0] ?? [],
-    });
+    const hasValidCompletionAllocation = completionRows.length === 1
+      && parseRupees(commission.baseAmount.toString()) === parseRupees(commission.booking.totalAmount.toString())
+      && matchesBookingCompletionAllocation({
+        totalAmount: commission.booking.totalAmount.toString(),
+        commissionAmount: commission.amount.toString(),
+        entries: completionRows[0] ?? [],
+      });
     const eligibility = evaluatePayoutEligibility({
       grossAmount: commission.baseAmount.toString(),
       commissionAmount: commission.amount.toString(),
