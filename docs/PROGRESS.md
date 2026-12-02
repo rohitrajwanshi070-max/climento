@@ -331,3 +331,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added a read-only admin history of the latest 50 successfully processed Razorpay webhook events alongside the existing unprocessed-delivery monitor.
 - The history makes attempt-level events such as `payment.failed` visible after successful acknowledgement, without exposing raw payloads, signatures, customer payment credentials or gateway secrets.
 - This is an event-delivery audit trail, not proof of settlement or bank transfer; capture/refund financial state remains grounded in the payment records and ledger reconciliation.
+
+
+### Financial operations queue database indexes (Dec 2, 2026)
+- Added composite indexes for payment status/reconciliation ordering, webhook processed-vs-pending queues ordered by receipt time, and stale refund queues ordered by last update.
+- These indexes support the protected admin operations screens as event/payment/refund history grows; they do not change financial state or gateway behavior.
