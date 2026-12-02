@@ -48,6 +48,7 @@ export async function addDisputeMessageAction(_state: FormState, formData: FormD
   if (!result.ok) return { error: result.error };
   revalidatePath("/admin/disputes");
   revalidatePath("/customer");
+  revalidatePath("/customer/bookings/[id]", "page");
   revalidatePath("/provider/bookings");
   revalidatePath("/agency/bookings");
   return { success: "Your response and evidence notes have been added to the dispute." };
