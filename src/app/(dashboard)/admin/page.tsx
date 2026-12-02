@@ -3,6 +3,20 @@ import { ArrowRight } from "lucide-react";
 import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { requireRole } from "@/lib/auth/guards";
 
+const adminLinks: Array<[string, string]> = [
+  ["/admin/reports", "Operations reports"],
+  ["/admin/categories", "Manage service categories"],
+  ["/admin/catalogue", "Moderate service catalogue"],
+  ["/admin/reviews", "Moderate customer reviews"],
+  ["/admin/verification", "Review professional verification"],
+  ["/admin/support", "Open support inbox"],
+  ["/admin/disputes", "Manage booking disputes"],
+  ["/admin/payments", "Review payments and refunds"],
+  ["/admin/ledger", "Open financial ledger"],
+  ["/admin/payouts", "Review partner payouts"],
+  ["/admin/audit", "View audit log"],
+];
+
 export default async function AdminDashboardPage() {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
   return (
@@ -11,19 +25,7 @@ export default async function AdminDashboardPage() {
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Support operations</p>
         <h2 className="mt-3 font-display text-xl font-extrabold text-midnight sm:text-2xl">Manage customer and professional requests</h2>
         <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">Open support tickets, reply to the requester and update the request status from one inbox.</p>
-        {[
-          ["/admin/reports", "Operations reports"],
-          ["/admin/categories", "Manage service categories"],
-          ["/admin/catalogue", "Moderate service catalogue"],
-          ["/admin/reviews", "Moderate customer reviews"],
-          ["/admin/verification", "Review professional verification"],
-          ["/admin/support", "Open support inbox"],
-          ["/admin/disputes", "Manage booking disputes"],
-          ["/admin/payments", "Review payments and refunds"],
-          ["/admin/ledger", "Open financial ledger"],
-          ["/admin/payouts", "Review partner payouts"],
-          ["/admin/audit", "View audit log"],
-        ].map(([href, label], index) => (
+        {adminLinks.map(([href, label], index) => (
           <Link key={href} href={href} className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-full ${index === 0 ? "bg-midnight text-white hover:bg-midnight-raised" : "border border-midnight/15 text-midnight hover:border-peach-deep hover:bg-ivory"} px-5 text-sm font-bold transition`}>
             {label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
