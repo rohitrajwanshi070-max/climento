@@ -73,6 +73,23 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
   if (!access) return { ok: false, error: "You do not have permission to manage this agency's bookings." };
   try {
     return await prisma.$transaction(async (tx) => {
+      // Revalidate the actor after taking the tenant lock. Permission changes
+      // use the same Agency -> AgencyMember order, so a revoked member cannot
+      // decide a booking using an earlier access snapshot.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${access.id} AND "isActive" = TRUE FOR UPDATE`);
+      const activeAgency = await tx.agency.findFirst({ where: { id: access.id, isActive: true }, select: { id: true, ownerId: true } });
+      if (!activeAgency) return { ok: false as const, error: "This agency is no longer active." };
+      if (activeAgency.ownerId !== userId) {
+        if (!access.memberId) return { ok: false as const, error: "Your agency booking permission has changed. Refresh and try again." };
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "AgencyMember" WHERE "id" = ${access.memberId} FOR UPDATE`);
+        const actor = await tx.agencyMember.findFirst({
+          where: { id: access.memberId, agencyId: access.id, userId, status: "ACTIVE" },
+          select: { id: true, agencyId: true, role: true, status: true, permissions: true },
+        });
+        if (!actor || !agencyMemberCan(actor, access.id, "agency.bookings.assign")) {
+          return { ok: false as const, error: "Your agency booking permission has changed. Refresh and try again." };
+        }
+      }
       const initial = await tx.booking.findFirst({ where: { id: input.bookingId, agencyId: access.id }, select: { id: true, status: true, startAt: true, endAt: true, customer: { select: { userId: true } } } });
       if (!initial || initial.status !== "PENDING") return { ok: false as const, error: "This booking is not awaiting an agency decision." };
       const slot = await tx.availability.findFirst({ where: { agencyId: access.id, startsAt: initial.startAt, endsAt: initial.endAt, status: "AVAILABLE" }, select: { id: true } });
