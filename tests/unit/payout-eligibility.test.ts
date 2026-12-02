@@ -71,6 +71,25 @@ describe("booking completion ledger allocation", () => {
     expect(matchesBookingCompletionAllocation({ ...allocation, entries: allocation.entries.map((entry) => entry.accountCode === "SERVICE_PARTNER_PAYABLE" ? { ...entry, amount: "22499.99" } : entry) })).toBe(false);
   });
 
+  it("accepts valid allocations when a zero-value side is omitted", () => {
+    expect(matchesBookingCompletionAllocation({
+      totalAmount: "100.00",
+      commissionAmount: "0.00",
+      entries: [
+        { accountCode: "BOOKING_FUNDS_PAYABLE", direction: "DEBIT", amount: "100.00" },
+        { accountCode: "SERVICE_PARTNER_PAYABLE", direction: "CREDIT", amount: "100.00" },
+      ],
+    })).toBe(true);
+    expect(matchesBookingCompletionAllocation({
+      totalAmount: "100.00",
+      commissionAmount: "100.00",
+      entries: [
+        { accountCode: "BOOKING_FUNDS_PAYABLE", direction: "DEBIT", amount: "100.00" },
+        { accountCode: "PLATFORM_COMMISSION_REVENUE", direction: "CREDIT", amount: "100.00" },
+      ],
+    })).toBe(true);
+  });
+
   it("blocks payout readiness when the allocation ledger is missing", () => {
     expect(evaluatePayoutEligibility({ ...valid, hasValidCompletionAllocation: false })).toMatchObject({
       eligible: false,
