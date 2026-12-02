@@ -312,3 +312,7 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Refund webhook processing now requires the gateway refund entity to include the exact linked Razorpay payment ID, INR currency and integer-paise amount reserved in Climento.
 - The processor compares those values against the locked refund and its linked payment before changing refund/payment/booking state or posting the refund ledger movement. Missing or mismatched fields remain an unprocessed admin exception rather than being accepted as a successful refund.
 - Added unit tests for exact matches, wrong payment IDs, missing currency/amount, non-INR currency and amount mismatches.
+
+### Required identifiers for supported webhook events (Dec 2, 2026)
+- Supported payment and refund webhook types no longer get marked processed when their nested gateway entity or required order/payment/refund identifiers are missing.
+- Missing identifiers raise a processing exception and preserve the event for retry/admin investigation instead of silently converting a malformed event into a successful no-op.
