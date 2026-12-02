@@ -1,11 +1,9 @@
-import { Montserrat } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { BRAND_MARK } from "@/config/brand";
 import { cn } from "@/utils/cn";
 
-const wordmarkFont = Montserrat({ subsets: ["latin"], weight: ["700", "800"], display: "swap" });
 
 function gradientText(gradient: string): CSSProperties {
   return {
@@ -48,7 +46,7 @@ export function Logo({ className, priority = false, tone = "default" }: LogoProp
         priority={priority}
         className="h-10 w-auto sm:h-12"
       />
-      <span aria-hidden="true" className={cn(wordmarkFont.className, "flex flex-col text-[1.75rem] sm:text-[2rem]")}>
+      <span aria-hidden="true" className="flex flex-col font-sans text-[1.75rem] font-extrabold tracking-[-0.045em] sm:text-[2rem]">
         <span className="block whitespace-nowrap font-extrabold leading-none">
           <span style={ORANGE}>Cli</span>
           <span style={BLUE}>M</span>
