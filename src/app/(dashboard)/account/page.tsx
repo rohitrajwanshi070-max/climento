@@ -2,7 +2,6 @@ import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { AccountSettings } from "@/components/auth/account-settings";
 import { requireUser } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
-import { ROLE_LABELS } from "@/constants/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +12,8 @@ export default async function AccountPage() {
     select: { name: true, email: true, phone: true, emailVerifiedAt: true },
   });
   if (!record) return null;
+
+  const roleLabel = ({ CUSTOMER: "Customer", PROVIDER: "Professional", AGENCY_OWNER: "Agency owner", AGENCY_MEMBER: "Agency team member", ADMIN: "Administrator", SUPER_ADMIN: "Super administrator" } as const)[user.role];
 
   return (
     <DashboardHome
@@ -28,7 +29,7 @@ export default async function AccountPage() {
           email={record.email}
           phone={record.phone}
           emailVerified={record.emailVerifiedAt !== null}
-          roleLabel={ROLE_LABELS[user.role]}
+          roleLabel={roleLabel}
         />
       </div>
     </DashboardHome>
