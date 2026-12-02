@@ -321,3 +321,7 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - A Razorpay `payment.failed` webhook now records the signed event without changing the Climento payment-order state.
 - A failed gateway attempt is not proof that the Razorpay order is terminal: another attempt may be authorized or the customer may retry the same order. Previously the event could overwrite AUTHORIZED with FAILED and cause a valid checkout verification to report a stale/incompatible state.
 - Capture remains the authoritative event that binds the canonical payment ID and moves the local payment order to CAPTURED. The failed-attempt event remains available in the webhook event log for support investigation.
+
+### Failed-order cancellation safety (Dec 2, 2026)
+- Customer cancellation's initial and post-lock payment checks now also treat legacy `FAILED` payment-order rows as active exceptions. A failed attempt does not necessarily close its Razorpay order, and older records may still be retryable; cancellation therefore fails closed until support verifies the gateway state.
+- Checkout authorization verification can restore a legacy FAILED order to AUTHORIZED when Razorpay confirms a currently authorized attempt. Capture continues to accept the legacy FAILED state and moves it to CAPTURED only after gateway confirmation.
