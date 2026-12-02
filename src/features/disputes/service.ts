@@ -115,7 +115,7 @@ export async function addDisputeMessage(userId: string, role: string, input: Dis
               { customer: { userId } },
               { provider: { userId } },
               { agency: { ownerId: userId } },
-              { agency: { members: { some: { userId, status: "ACTIVE" } } } },
+              { agency: { members: { some: { userId, status: "ACTIVE", permissions: { has: "agency.bookings.view" } } } } },
             ],
           },
         },
@@ -146,7 +146,7 @@ export async function addDisputeMessage(userId: string, role: string, input: Dis
           type: "DISPUTE_UPDATE",
           title: "New response on a booking dispute",
           body: `A participant added information to dispute for booking ${dispute.booking.reference}.`,
-          link: recipientId === dispute.booking.customer.userId ? "/customer" : "/provider/bookings",
+          link: recipientId === dispute.booking.customer.userId ? "/customer" : dispute.booking.agency?.ownerId === recipientId ? "/agency/bookings" : "/provider/bookings",
         });
       }
       return { ok: true as const };
