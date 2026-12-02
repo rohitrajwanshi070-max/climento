@@ -37,7 +37,24 @@ export async function createAgencyAvailability(userId: string, input: Input) {
     }
     // Shared with agency booking-request creation to prevent a new slot from
     // overlapping a request inserted at the same time.
-    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${agency.id} FOR UPDATE`);
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${agency.id} AND "isActive" = TRUE FOR UPDATE`);
+    const currentAgency = await tx.agency.findFirst({ where: { id: agency.id, isActive: true }, select: { id: true, ownerId: true } });
+    if (!currentAgency) return { ok: false as const, error: "This agency is no longer active." };
+    if (currentAgency.ownerId !== userId) {
+      const member = await tx.agencyMember.findFirst({
+        where: { agencyId: agency.id, userId, status: "ACTIVE" },
+        select: { id: true },
+      });
+      if (!member) return { ok: false as const, error: "Your agency availability permission has changed. Refresh and try again." };
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "AgencyMember" WHERE "id" = ${member.id} FOR UPDATE`);
+      const currentMember = await tx.agencyMember.findFirst({
+        where: { id: member.id, agencyId: agency.id, userId, status: "ACTIVE" },
+        select: { id: true, agencyId: true, role: true, status: true, permissions: true },
+      });
+      if (!currentMember || !agencyMemberCan(currentMember, agency.id, "agency.bookings.assign")) {
+        return { ok: false as const, error: "Your agency availability permission has changed. Refresh and try again." };
+      }
+    }
     const [overlap, booking] = await Promise.all([
       tx.availability.findFirst({ where: { agencyId: agency.id, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } }, select: { id: true } }),
       tx.booking.findFirst({ where: { agencyId: agency.id, status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: endsAt }, endAt: { gt: startsAt } }, select: { id: true } }),
