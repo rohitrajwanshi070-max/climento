@@ -271,6 +271,34 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
   }
 }
 
+export async function getAdminLedgerOverview() {
+  const [transactions, accountTotals] = await Promise.all([
+    prisma.ledgerTransaction.findMany({
+      orderBy: { postedAt: "desc" },
+      take: 100,
+      include: { entries: { orderBy: { createdAt: "asc" } } },
+    }),
+    prisma.ledgerEntry.groupBy({
+      by: ["accountCode", "direction"],
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
+  ]);
+
+  return {
+    transactions: transactions.map((transaction) => ({
+      ...transaction,
+      entries: transaction.entries.map((entry) => ({ ...entry, amount: entry.amount.toString() })),
+    })),
+    accountTotals: accountTotals.map((row) => ({
+      accountCode: row.accountCode,
+      direction: row.direction,
+      amount: row._sum.amount?.toString() ?? "0.00",
+      count: row._count._all,
+    })),
+  };
+}
+
 export async function getAdminPaymentOverview() {
   return prisma.payment.findMany({
     orderBy: { createdAt: "desc" },
