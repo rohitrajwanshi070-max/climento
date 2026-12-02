@@ -23,6 +23,12 @@ export async function submitVerificationRequest(userId: string, role: Role, inpu
  if (role !== "PROVIDER" && role !== "AGENCY_OWNER") return {ok:false,error:"Only a professional account or agency owner can submit verification."};
  try {
   return await prisma.$transaction(async tx => {
+   // Serialize submissions for the same account so two concurrent requests cannot both pass the pending check.
+   if (role === "PROVIDER") {
+    await tx.$queryRaw`SELECT "id" FROM "Provider" WHERE "userId" = ${userId} FOR UPDATE`;
+   } else {
+    await tx.$queryRaw`SELECT "id" FROM "Agency" WHERE "ownerId" = ${userId} FOR UPDATE`;
+   }
    const provider = role === "PROVIDER" ? await tx.provider.findUnique({where:{userId},select:{id:true,verificationStatus:true}}) : null;
    const agency = role === "AGENCY_OWNER" ? await tx.agency.findFirst({where:{ownerId:userId},select:{id:true,verificationStatus:true}}) : null;
    if ((!provider && role === "PROVIDER") || (!agency && role === "AGENCY_OWNER")) return {ok:false as const,error:"Your professional or agency profile could not be found."};
@@ -47,6 +53,8 @@ export async function getPendingVerificationRequests() {
 export async function reviewVerificationRequest(adminId: string,input:ReviewVerificationInput):Promise<Result>{
  try {
   return await prisma.$transaction(async tx=>{
+   // A row lock makes the decision single-writer when two administrators review the same request.
+   await tx.$queryRaw`SELECT "id" FROM "VerificationRequest" WHERE "id" = ${input.requestId} FOR UPDATE`;
    const req=await tx.verificationRequest.findUnique({where:{id:input.requestId},select:{id:true,status:true,submittedById:true,providerId:true,agencyId:true,legalName:true}});
    if(!req||req.status!=="PENDING") return {ok:false as const,error:"This request is no longer waiting for review."};
    const approved=input.decision==="APPROVE";
