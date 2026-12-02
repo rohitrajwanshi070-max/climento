@@ -9,7 +9,7 @@ import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
 import { decideCaptureReplay } from "@/lib/payment-capture";
 import { isValidRazorpayOrderResponse, isValidRazorpayRefundResponse } from "@/lib/razorpay-contracts";
-import { decideWebhookClaim, isSameWebhookEvent, matchesRefundWebhook } from "@/lib/payment-webhook";
+import { decideWebhookClaim, isSameWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
 import {
   createRazorpayOrder,
   createRazorpayRefund,
@@ -238,7 +238,10 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
 
 export async function verifyCustomerCheckout(userId: string, input: { orderId: string; paymentId: string; signature: string }): Promise<Result<{ status: string }>> {
   try {
-    if (!verifyRazorpayCheckoutSignature(input.orderId, input.paymentId, input.signature)) return { ok: false, error: "Payment signature could not be verified." };
+    if (input.orderId.length > 100 || input.paymentId.length > 100 || !/^[a-f0-9]{64}$/i.test(input.signature)
+      || !verifyRazorpayCheckoutSignature(input.orderId, input.paymentId, input.signature)) {
+      return { ok: false, error: "Payment signature could not be verified." };
+    }
     const payment = await prisma.payment.findFirst({
       where: { gateway: "RAZORPAY", gatewayOrderId: input.orderId, booking: { customer: { userId } } },
       select: { id: true, status: true, amount: true },
@@ -335,6 +338,9 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
       if (!entity?.order_id || !entity.id) {
         throw new Error("Razorpay payment event is missing its order or payment ID.");
       }
+      if (!matchesPaymentWebhookStatus(eventType, entity.status)) {
+        throw new Error("Razorpay payment event type does not match the payment entity status.");
+      }
       if (eventType === "payment.captured") {
         if (typeof entity.amount !== "number" || typeof entity.currency !== "string") {
           throw new Error("Razorpay capture event is missing amount or currency.");
@@ -352,6 +358,9 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
     if (eventType === "refund.processed" || eventType === "refund.failed") {
       const entity = root.payload?.refund?.entity;
       if (!entity?.id) throw new Error("Razorpay refund event is missing its refund ID.");
+      if (!matchesPaymentWebhookStatus(eventType, entity.status)) {
+        throw new Error("Razorpay refund event type does not match the refund entity status.");
+      }
       await prisma.$transaction(async (tx) => {
           const refund = await tx.refund.findUnique({ where: { gatewayRefundId: entity.id }, select: { id: true, paymentId: true, bookingId: true, amount: true, status: true } });
           if (!refund) throw new Error("Razorpay refund is not linked yet; retry this webhook after the refund record is linked.");
@@ -414,7 +423,10 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
             });
             const payment = await tx.payment.findUniqueOrThrow({ where: { id: lockedRefund.paymentId }, select: { amount: true, amountRefunded: true } });
             const nextRefunded = payment.amountRefunded.add(lockedRefund.amount);
-            const fullyRefunded = nextRefunded.greaterThanOrEqualTo(payment.amount);
+            if (nextRefunded.greaterThan(payment.amount)) {
+              throw new Error("Processed refunds exceed the captured payment amount. Manual financial review is required.");
+            }
+            const fullyRefunded = nextRefunded.equals(payment.amount);
             await tx.payment.update({ where: { id: lockedRefund.paymentId }, data: { amountRefunded: { increment: lockedRefund.amount }, status: fullyRefunded ? "REFUNDED" : "PARTIALLY_REFUNDED" } });
 
             // A booking may have separate deposit and balance payments. Mark it
