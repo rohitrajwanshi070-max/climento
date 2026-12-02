@@ -1095,15 +1095,16 @@ model Payment {
 
 /// Every webhook delivery is stored once so processing is idempotent and auditable.
 model PaymentWebhookEvent {
-  id          String         @id @default(cuid())
-  gateway     PaymentGateway
-  eventId     String
-  eventType   String
-  payload     Json
-  signatureOk Boolean
-  processedAt DateTime?
-  error       String?
-  receivedAt  DateTime       @default(now())
+  id           String         @id @default(cuid())
+  gateway      PaymentGateway
+  eventId      String
+  eventType    String
+  payload      Json
+  signatureOk  Boolean
+  processedAt  DateTime?
+  processingAt DateTime?
+  error        String?
+  receivedAt   DateTime       @default(now())
 
   @@unique([gateway, eventId])
   @@index([receivedAt])
