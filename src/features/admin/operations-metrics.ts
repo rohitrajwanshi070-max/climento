@@ -27,7 +27,7 @@ export async function getAdminOperationsMetrics() {
     prisma.provider.count(),
     prisma.agency.count(),
     prisma.booking.count(),
-    prisma.booking.count({ where: { status: "REQUESTED" } }),
+    prisma.booking.count({ where: { status: "PENDING" } }),
     prisma.booking.count({ where: { status: "COMPLETED" } }),
     prisma.payment.count(),
     prisma.payment.count({ where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED"] } } }),
