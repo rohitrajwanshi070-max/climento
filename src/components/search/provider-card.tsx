@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BadgeCheck, Star } from "lucide-react";
+import { BadgeCheck, Heart, Star } from "lucide-react";
+import { saveProviderAction, removeProviderAction } from "@/features/customer/favourite-actions";
 import { PROVIDER_TYPE_LABELS } from "@/constants/providers";
 import type { ProviderCardData } from "@/features/providers/types";
 
@@ -14,7 +15,7 @@ function initialsOf(name: string): string {
     .toUpperCase();
 }
 
-export function ProviderCard({ provider }: { provider: ProviderCardData }) {
+export function ProviderCard({ provider, canSave = false, isSaved = false }: { provider: ProviderCardData; canSave?: boolean; isSaved?: boolean }) {
   const typeLabel = PROVIDER_TYPE_LABELS[provider.type];
 
   return (
@@ -68,6 +69,21 @@ export function ProviderCard({ provider }: { provider: ProviderCardData }) {
           </div>
         </div>
       </Link>
+      {canSave ? (
+        <form action={isSaved ? removeProviderAction : saveProviderAction} className="border-t border-midnight/10 px-5 py-3">
+          <input type="hidden" name="providerId" value={provider.id} />
+          <button type="submit" className="inline-flex min-h-9 items-center gap-2 rounded-full border border-midnight/15 px-4 text-xs font-bold text-midnight transition-colors hover:border-peach-deep hover:bg-ivory">
+            <Heart className={`h-4 w-4 ${isSaved ? "fill-peach-deep text-peach-deep" : ""}`} aria-hidden="true" />
+            {isSaved ? "Remove from saved" : "Save professional"}
+          </button>
+        </form>
+      ) : (
+        <div className="border-t border-midnight/10 px-5 py-3">
+          <Link href="/login?next=%2Fexplore" className="inline-flex min-h-9 items-center gap-2 text-xs font-bold text-midnight hover:text-peach-deep">
+            <Heart className="h-4 w-4" aria-hidden="true" /> Sign in to save
+          </Link>
+        </div>
+      )}
     </article>
   );
 }
