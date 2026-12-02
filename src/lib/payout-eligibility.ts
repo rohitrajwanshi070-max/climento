@@ -1,10 +1,36 @@
 import { parseRupees, toDecimalString } from "@/lib/money";
 
+export type CompletionLedgerEntry = { accountCode: string; direction: "DEBIT" | "CREDIT"; amount: string };
+
+/** Verify the exact booking-completion allocation before a partner amount enters payout review. */
+export function matchesBookingCompletionAllocation(input: {
+  totalAmount: string;
+  commissionAmount: string;
+  entries: CompletionLedgerEntry[];
+}): boolean {
+  const total = parseRupees(input.totalAmount);
+  const commission = parseRupees(input.commissionAmount);
+  if (total <= 0n || commission < 0n || commission > total) return false;
+  const partnerNet = total - commission;
+  const expected: CompletionLedgerEntry[] = [
+    { accountCode: "BOOKING_FUNDS_PAYABLE", direction: "DEBIT", amount: toDecimalString(total) },
+  ];
+  if (commission > 0n) expected.push({ accountCode: "PLATFORM_COMMISSION_REVENUE", direction: "CREDIT", amount: toDecimalString(commission) });
+  if (partnerNet > 0n) expected.push({ accountCode: "SERVICE_PARTNER_PAYABLE", direction: "CREDIT", amount: toDecimalString(partnerNet) });
+  if (input.entries.length !== expected.length) return false;
+  return expected.every((line) => input.entries.filter((entry) =>
+    entry.accountCode === line.accountCode
+    && entry.direction === line.direction
+    && parseRupees(entry.amount) === parseRupees(line.amount),
+  ).length === 1);
+}
+
 export function evaluatePayoutEligibility(input: {
   grossAmount: string;
   commissionAmount: string;
   capturedNetAmount: string;
   hasVerifiedDestination: boolean;
+  hasValidCompletionAllocation: boolean;
 }) {
   const gross = parseRupees(input.grossAmount);
   const commission = parseRupees(input.commissionAmount);
@@ -13,6 +39,9 @@ export function evaluatePayoutEligibility(input: {
 
   if (gross <= 0n || commission < 0n || commission > gross) {
     return { eligible: false, reason: "Booking financial allocation needs review.", netAmount: "0.00" };
+  }
+  if (!input.hasValidCompletionAllocation) {
+    return { eligible: false, reason: "Booking completion ledger allocation is missing or inconsistent.", netAmount: toDecimalString(net) };
   }
   if (captured !== gross) {
     return { eligible: false, reason: "Full booking payment is not currently captured after refunds.", netAmount: toDecimalString(net) };
