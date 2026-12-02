@@ -374,3 +374,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Payout net-capture calculations include fully refunded payment rows as well as captured and partially refunded rows, so a fully refunded payment cannot disappear from the calculation.
 - Added unit tests for gateway response contracts, webhook event/entity consistency, and over-refund protection. Existing capture/refund ledger, payout allocation, replay, webhook retry, and reconciliation tests remain part of the suite.
 - This is still a Razorpay merchant checkout plus internal ledger/review workflow. It is not escrow, split settlement or a live partner bank-transfer integration; actual payout execution remains gated on an approved marketplace payout rail and operational/legal onboarding.
+
+### Marketplace end-to-end release gate (2 Dec 2026)
+- Added browser-level coverage for the public homepage, professional/agency discovery pages, legal policy pages, labelled search filters, login controls, anonymous dashboard redirects, robots exclusions and sitemap privacy boundaries.
+- The same browser scenarios run in desktop Chromium and Pixel 7 mobile emulation, checking the responsive application surface without requiring seeded customer/provider accounts or live payment credentials.
+- CI now installs Playwright Chromium and runs the end-to-end suite after the production build, in addition to Prisma migration, TypeScript, ESLint and unit-test checks. CI timeout is raised to accommodate browser dependencies and the full release gate.
+- These are smoke/integration checks for public and anonymous access paths. Authenticated booking/payment lifecycle tests with isolated test accounts and gateway simulation remain a separate next-stage test suite; no live money movement is used in CI.

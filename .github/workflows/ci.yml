@@ -21,7 +21,7 @@ jobs:
   validate:
     name: Typecheck, lint, tests and production build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -79,3 +79,9 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end browser tests (desktop and mobile)
+        run: npm run e2e:ci

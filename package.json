@@ -23,7 +23,8 @@
     "db:studio": "prisma studio",
     "locations:import": "tsx scripts/import-locations.ts",
     "postinstall": "prisma generate",
-    "logo:process": "node scripts/process-logo.mjs"
+    "logo:process": "node scripts/process-logo.mjs",
+    "e2e:ci": "playwright test --project=desktop --project=mobile"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
