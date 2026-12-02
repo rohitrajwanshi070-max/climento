@@ -7,6 +7,8 @@ import { formDataToObject, zodFieldErrors, type FormState } from "@/features/aut
 import { bookingRequestSchema } from "./schemas";
 import { agencyBookingAssignmentSchema, agencyBookingDecisionSchema } from "./agency-schemas";
 import { assignAgencyBooking, createAgencyBookingRequest, decideAgencyBooking } from "./agency-service";
+import { agencyBookingProgressSchema } from "./agency-schemas";
+import { updateAgencyBookingProgress } from "./lifecycle-service";
 
 function limit(userId: string): FormState | null {
   try { enforceRateLimit("account", userId); return null; }
@@ -41,4 +43,17 @@ export async function assignAgencyBookingAction(_state: FormState, formData: For
   if (!result.ok) return { error: result.error };
   revalidatePath("/agency"); revalidatePath("/agency/bookings"); revalidatePath("/notifications");
   return { success: "Booking assigned to the selected team member." };
+}
+
+export async function updateAgencyBookingProgressAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["AGENCY_OWNER", "AGENCY_MEMBER"]);
+  const blocked = limit(user.id); if (blocked) return blocked;
+  const parsed = agencyBookingProgressSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return { error: "Invalid booking progress action." };
+  const result = await updateAgencyBookingProgress(user.id, parsed.data.bookingId, parsed.data.action);
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/agency"); revalidatePath("/agency/bookings"); revalidatePath("/customer");
+  revalidatePath(`/customer/bookings/${parsed.data.bookingId}`);
+  revalidatePath("/admin/ledger"); revalidatePath("/admin/payments");
+  return { success: parsed.data.action === "START" ? "Agency work marked as in progress." : "Booking completed. Commission and agency payable are recorded; no payout has been sent." };
 }

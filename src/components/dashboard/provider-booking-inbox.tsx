@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
-import { decideProviderBookingAction } from "@/features/bookings/provider-actions";
+import { decideProviderBookingAction, updateProviderBookingProgressAction } from "@/features/bookings/provider-actions";
 import { decideRescheduleRequestAction } from "@/features/bookings/reschedule-actions";
 
 type BookingItem = {
@@ -71,6 +71,7 @@ function RescheduleCard({ request }: { request: RescheduleRequestItem }) {
 
 function BookingCard({ booking }: { booking: BookingItem }) {
   const [state, action] = useActionState(decideProviderBookingAction, initialFormState);
+  const [progressState, progressAction] = useActionState(updateProviderBookingProgressAction, initialFormState);
   const pending = booking.status === "PENDING";
 
   return (
@@ -114,6 +115,20 @@ function BookingCard({ booking }: { booking: BookingItem }) {
 
       {state.error ? <div className="mt-4"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
       {state.success ? <div className="mt-4"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
+
+      {progressState.error ? <div className="mt-4"><FormAlert tone="error">{progressState.error}</FormAlert></div> : null}
+      {progressState.success ? <div className="mt-4"><FormAlert tone="success">{progressState.success}</FormAlert></div> : null}
+      {booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS" ? (
+        <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+          <p className="text-sm font-semibold text-midnight">{booking.status === "CONFIRMED" ? "Ready to start this project?" : "Has the work been delivered?"}</p>
+          <p className="mt-1 text-xs leading-5 text-slate-600">{booking.status === "CONFIRMED" ? "Start the project when you begin the booked work." : "Completion requires full payment and no active dispute or pending refund."}</p>
+          <form action={progressAction} className="mt-3">
+            <input type="hidden" name="bookingId" value={booking.id} />
+            <input type="hidden" name="action" value={booking.status === "CONFIRMED" ? "START" : "COMPLETE"} />
+            <SubmitButton pendingLabel="Updating booking...">{booking.status === "CONFIRMED" ? "Start work" : "Mark work completed"}</SubmitButton>
+          </form>
+        </div>
+      ) : null}
 
       {pending ? (
         <div className="mt-5 grid gap-3 sm:grid-cols-2">

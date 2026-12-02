@@ -135,3 +135,12 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Deposit and balance orders use separate payment kinds and idempotency keys. Captures continue to be independently verified and posted to the immutable double-entry ledger.
 - Balance collection is disabled until the deposit is fully paid, and payment is unavailable for cancelled, disputed, rejected or completed bookings.
 - Provider settlement, commission recognition and automatic payouts remain separate future work; this change does not imply escrow or split settlement.
+
+
+## Booking lifecycle and commission allocation v1
+- Professionals and authorized agency managers can move a confirmed booking to IN_PROGRESS, then mark the work COMPLETED from their booking inbox.
+- Completion is guarded by a booking row lock and requires the net captured Razorpay amount to equal the saved booking total exactly, no active dispute, no pending/processing refund and no existing commission record. Browser-supplied amounts are never accepted.
+- Completion atomically creates the booking's Commission record and a balanced ledger allocation: debit BOOKING_FUNDS_PAYABLE; credit PLATFORM_COMMISSION_REVENUE and PROVIDER_PAYABLE (or the agency payable account is represented by the same provider-payable control account in this v1). The saved booking commission snapshot is used; settings or package edits cannot change an existing booking's rate.
+- Completion is idempotent for an already-completed booking with its commission record. A unique ledger source and unique commission booking relation prevent duplicate financial recognition.
+- This recognizes provider/agency payable only. It does not transfer money, create a payout batch, onboard a Razorpay Route account or provide escrow. Payouts remain a separate, manually controlled future workflow.
+- Customer disputes and refunds block completion while active/pending. Admin dispute resolution and refund accounting need a separate policy for reversing already-accrued commission before any payout feature is enabled.
