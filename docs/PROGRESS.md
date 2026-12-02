@@ -210,3 +210,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Admins can create categories with a readable slug and optional description. New categories start inactive and must be explicitly activated before appearing in public discovery or provider service setup.
 - Existing categories can be activated/deactivated and featured/unfeatured. Every change is audited; hiding a category preserves its services, bookings and historical references.
 - Category administration uses server-side role checks, schema validation, rate limits and transactional audit writes. Category removal and destructive renaming are intentionally not offered.
+
+
+## Admin operations reporting v1
+- Added a protected read-only `/admin/reports` dashboard with database-backed counts for customers, professionals, agencies, bookings, captured payment records, disputes, support tickets, pending verification, payouts and ledger transactions.
+- Added a direct entry from the admin workspace. The report intentionally shows record counts rather than implying that a payout record proves a bank transfer or that captured payment counts equal reconciled revenue.
+- This is an operational snapshot, not a full accounting statement. Financial totals, CSV exports, date-range filtering and reconciliation exception reports remain separate work.
+- Verification is pending the repository CI run; the GitHub connector can commit source but cannot execute the project's local PostgreSQL-backed test/build commands in this session.
