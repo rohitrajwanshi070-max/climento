@@ -1,3 +1,4 @@
+import { getDisputeAttention } from "@/lib/dispute-attention";
 import "server-only";
 
 import { Prisma, type DisputeStatus } from "@prisma/client";
@@ -90,6 +91,7 @@ export async function getAdminDisputes() {
   });
   return disputes.map((dispute) => ({
     ...dispute,
+    ...getDisputeAttention({ status: dispute.status, createdAt: dispute.createdAt }),
     booking: {
       ...dispute.booking,
       totalAmount: dispute.booking.totalAmount.toString(),
