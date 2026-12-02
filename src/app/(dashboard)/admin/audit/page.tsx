@@ -1,0 +1,50 @@
+import Link from "next/link";
+import { DashboardHome } from "@/components/dashboard/dashboard-home";
+import { getRecentAuditEvents } from "@/features/admin/audit-queries";
+import { requireRole } from "@/lib/auth/guards";
+
+function readable(value: string) {
+  return value.replaceAll(".", " · ").replaceAll("_", " ");
+}
+
+export default async function AdminAuditPage() {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  const events = await getRecentAuditEvents();
+
+  return (
+    <DashboardHome
+      roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"}
+      heading="Audit log"
+      description="A read-only timeline of important account, booking and financial actions recorded by Climento."
+      nextStepTitle="Operational accountability"
+      nextStepDescription="The latest 100 events are shown newest first. Platform commission and deposit changes include their before-and-after values."
+    >
+      <div className="mt-6">
+        <Link href="/admin" className="inline-flex min-h-10 items-center rounded-full border border-midnight/15 px-4 text-sm font-bold text-midnight hover:bg-ivory">Back to administration</Link>
+      </div>
+
+      <section className="mt-8 space-y-3">
+        {events.length ? events.map((event) => (
+          <article key={event.id} className="rounded-2xl border border-midnight/10 bg-white p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-wide text-peach-deep">{readable(event.action)}</p>
+                <h2 className="mt-1 font-bold text-midnight">{readable(event.entityType)}{event.entityId ? <span className="ml-2 break-all font-mono text-xs font-medium text-slate-500">{event.entityId}</span> : null}</h2>
+                <p className="mt-2 text-sm text-slate-600">{event.actor?.name ?? "System"} · {event.actor?.role?.replaceAll("_", " ") ?? "SYSTEM"}</p>
+              </div>
+              <time className="text-xs text-slate-500">{event.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</time>
+            </div>
+            {event.action === "platform.settings.update" && event.metadata ? (
+              <details className="mt-4 rounded-xl bg-ivory/70 p-3">
+                <summary className="cursor-pointer text-xs font-bold text-midnight">View setting change details</summary>
+                <pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-words text-xs leading-5 text-slate-700">{JSON.stringify(event.metadata, null, 2)}</pre>
+              </details>
+            ) : null}
+          </article>
+        )) : (
+          <div className="rounded-2xl border border-dashed border-midnight/20 bg-white p-8 text-sm text-slate-600">No audit events have been recorded yet.</div>
+        )}
+      </section>
+    </DashboardHome>
+  );
+}
