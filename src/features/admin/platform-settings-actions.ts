@@ -5,7 +5,8 @@ import { requireRole } from "@/lib/auth/guards";
 import { enforceRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import type { FormState } from "@/features/auth/form-state";
-import { parsePercentInput, updatePlatformSettings } from "./platform-settings";
+import { updatePlatformSettings } from "./platform-settings";
+import { parsePercentInput } from "@/lib/platform-settings-values";
 
 export async function updatePlatformSettingsAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["SUPER_ADMIN"]);
