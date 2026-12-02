@@ -58,3 +58,12 @@ export function matchesRefundWebhook(input: {
     && Number.isSafeInteger(input.expectedAmountPaise)
     && input.expectedAmountPaise > 0;
 }
+
+/** Prevent a signed event name from contradicting the gateway entity's own state. */
+export function matchesPaymentWebhookStatus(eventType: string, entityStatus: string | undefined): boolean {
+  if (eventType === "payment.captured") return entityStatus === "captured";
+  if (eventType === "payment.failed") return entityStatus === "failed";
+  if (eventType === "refund.processed") return entityStatus === "processed";
+  if (eventType === "refund.failed") return entityStatus === "failed";
+  return false;
+}
