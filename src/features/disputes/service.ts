@@ -168,7 +168,18 @@ export async function updateDisputeByAdmin(adminId: string, input: UpdateDispute
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Dispute" WHERE "id" = ${input.disputeId} FOR UPDATE`);
       const dispute = await tx.dispute.findUnique({
         where: { id: input.disputeId },
-        select: { id: true, status: true, openedById: true, booking: { select: { reference: true } } },
+        select: {
+          id: true,
+          status: true,
+          openedById: true,
+          booking: {
+            select: {
+              reference: true,
+              provider: { select: { userId: true } },
+              agency: { select: { ownerId: true } },
+            },
+          },
+        },
       });
       if (!dispute) return { ok: false as const, error: "Dispute not found." };
       if (!ACTIVE_DISPUTE_STATUSES.includes(dispute.status)) {
@@ -196,13 +207,20 @@ export async function updateDisputeByAdmin(adminId: string, input: UpdateDispute
           },
         },
       });
-      await createInAppNotification(tx, {
-        userId: dispute.openedById,
-        type: "DISPUTE_UPDATE",
-        title: "Your booking dispute was updated",
-        body: `Dispute for booking ${dispute.booking.reference} is now ${input.status.replaceAll("_", " ").toLowerCase()}.`,
-        link: "/customer",
-      });
+      const recipients = new Map<string, string>([
+        [dispute.openedById, "/customer"],
+        ...(dispute.booking.provider?.userId ? [[dispute.booking.provider.userId, "/provider/bookings"] as [string, string]] : []),
+        ...(dispute.booking.agency?.ownerId ? [[dispute.booking.agency.ownerId, "/agency/bookings"] as [string, string]] : []),
+      ]);
+      for (const [recipientId, link] of recipients) {
+        await createInAppNotification(tx, {
+          userId: recipientId,
+          type: "DISPUTE_UPDATE",
+          title: "A booking dispute was updated",
+          body: `Dispute for booking ${dispute.booking.reference} is now ${input.status.replaceAll("_", " ").toLowerCase()}.`,
+          link,
+        });
+      }
       return { ok: true as const };
     });
   } catch (error) {
