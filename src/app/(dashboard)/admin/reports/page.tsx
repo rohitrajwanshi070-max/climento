@@ -56,7 +56,8 @@ export default async function AdminReportsPage() {
             <Metric label="Ledger transactions" value={metrics.finance.ledgerTransactions} detail="Financial journal transaction count" />
           </div>
         </section>
-        <nav className="flex flex-wrap gap-3 border-t border-midnight/10 pt-6" aria-label="Admin report shortcuts">\n          <Link className="rounded-full bg-peach px-5 py-3 text-sm font-bold text-midnight" href="/admin/reports/export">Export CSV</Link>
+        <nav className="flex flex-wrap gap-3 border-t border-midnight/10 pt-6" aria-label="Admin report shortcuts">
+          <Link className="rounded-full bg-peach px-5 py-3 text-sm font-bold text-midnight" href="/admin/reports/export">Export CSV</Link>
           <Link className="rounded-full bg-midnight px-5 py-3 text-sm font-bold text-white" href="/admin/ledger">Financial ledger</Link>
           <Link className="rounded-full border border-midnight/15 px-5 py-3 text-sm font-bold text-midnight" href="/admin/payouts">Payout review</Link>
           <Link className="rounded-full border border-midnight/15 px-5 py-3 text-sm font-bold text-midnight" href="/admin/disputes">Disputes</Link>
