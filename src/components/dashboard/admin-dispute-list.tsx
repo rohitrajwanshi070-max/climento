@@ -12,6 +12,7 @@ type DisputeItem = {
   status: string;
   resolution: string | null;
   createdAt: Date;
+  messages: { id: string; body: string; evidenceNotes: string | null; createdAt: Date; author: { name: string; role: string } }[];
   openedBy: { name: string; email: string };
   booking: {
     reference: string;
