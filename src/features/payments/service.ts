@@ -7,6 +7,7 @@ import { canCaptureBookingPayment, getBookingPaymentPlan } from "@/lib/booking-p
 import { isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
+import { decideCaptureReplay } from "@/lib/payment-capture";
 import {
   createRazorpayOrder,
   createRazorpayRefund,
@@ -125,11 +126,13 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
   return prisma.$transaction(async (tx) => {
     const payment = await tx.payment.findFirst({
       where: { gateway: "RAZORPAY", gatewayOrderId: input.orderId },
-      select: { id: true, bookingId: true, status: true, kind: true, amount: true, currency: true },
+      select: { id: true, bookingId: true, status: true, kind: true, amount: true, currency: true, gatewayPaymentId: true },
     });
     if (!payment) throw new Error("Payment order is not registered in Climento.");
     if (payment.currency !== input.currency || input.currency !== "INR" || Number(parseRupees(payment.amount.toString())) !== input.amount) throw new Error("Captured amount or currency does not match the registered payment order.");
-    if (payment.status === "CAPTURED" || payment.status === "PARTIALLY_REFUNDED" || payment.status === "REFUNDED") return { alreadyCaptured: true };
+    const replayDecision = decideCaptureReplay({ status: payment.status, registeredPaymentId: payment.gatewayPaymentId, incomingPaymentId: input.paymentId });
+    if (replayDecision === "ALREADY_RECORDED") return { alreadyCaptured: true };
+    if (replayDecision === "CONFLICT") throw new Error("A different Razorpay payment ID was received for an order already marked captured. Manual payment review is required.");
 
     // Serialize all captures for one booking before validating its outstanding
     // deposit/total. This prevents two different orders from over-collecting.
