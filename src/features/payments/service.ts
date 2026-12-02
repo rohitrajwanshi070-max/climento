@@ -250,7 +250,7 @@ export async function verifyCustomerCheckout(userId: string, input: { orderId: s
     }
     if (gatewayPayment.status === "authorized") {
       await prisma.payment.updateMany({
-        where: { id: payment.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } },
+        where: { id: payment.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] } },
         data: { status: "AUTHORIZED", method: paymentMethod(gatewayPayment.method) },
       });
       // A capture webhook may win the race while this verification request is
