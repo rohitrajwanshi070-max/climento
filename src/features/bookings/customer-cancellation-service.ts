@@ -47,7 +47,7 @@ export async function cancelCustomerBooking(
       const activePayment = await tx.payment.findFirst({
         where: {
           bookingId: initial.id,
-          status: { in: ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED"] },
+          status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED", "CAPTURED", "PARTIALLY_REFUNDED"] },
         },
         select: { id: true },
       });
@@ -115,7 +115,7 @@ export async function cancelCustomerBooking(
       const paymentAfterLock = await tx.payment.findFirst({
         where: {
           bookingId: current.id,
-          status: { in: ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED"] },
+          status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED", "CAPTURED", "PARTIALLY_REFUNDED"] },
         },
         select: { id: true },
       });
