@@ -233,7 +233,7 @@ export async function verifyCustomerCheckout(userId: string, input: { orderId: s
 }
 
 export async function processRazorpayWebhookEvent(eventId: string, eventType: string, payload: Prisma.InputJsonValue) {
-  const existing = await prisma.paymentWebhookEvent.findUnique({ where: { gateway_eventId: { gateway: "RAZORPAY", eventId } }, select: { id: true, processedAt: true } });
+  const existing = await prisma.paymentWebhookEvent.findUnique({ where: { gateway_eventId: { gateway: "RAZORPAY", eventId } }, select: { id: true, processedAt: true, processingAt: true } });
   if (existing?.processedAt) return;
   let event;
   try {
@@ -244,11 +244,25 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
     // acknowledge it when another worker has actually finished processing it.
     event = await prisma.paymentWebhookEvent.findUnique({
       where: { gateway_eventId: { gateway: "RAZORPAY", eventId } },
-      select: { id: true, processedAt: true },
+      select: { id: true, processedAt: true, processingAt: true },
     });
     if (!event) throw error;
     if (event.processedAt) return;
   }
+  // Claim this delivery atomically. A duplicate request must not process an
+  // event while another worker owns its lease. A stale lease is recoverable
+  // after a crashed worker so Razorpay retries are not blocked forever.
+  const leaseExpiredBefore = new Date(Date.now() - 15 * 60 * 1000);
+  const claimed = await prisma.paymentWebhookEvent.updateMany({
+    where: {
+      id: event.id,
+      processedAt: null,
+      OR: [{ processingAt: null }, { processingAt: { lt: leaseExpiredBefore } }],
+    },
+    data: { processingAt: new Date(), error: null },
+  });
+  if (claimed.count === 0) return;
+
   try {
     const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string } } } };
     if (eventType === "payment.captured" || eventType === "payment.failed") {
@@ -321,9 +335,9 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
         });
       }
     }
-    await prisma.paymentWebhookEvent.update({ where: { id: event.id }, data: { processedAt: new Date(), error: null } });
+    await prisma.paymentWebhookEvent.update({ where: { id: event.id }, data: { processedAt: new Date(), processingAt: null, error: null } });
   } catch (error) {
-    await prisma.paymentWebhookEvent.update({ where: { id: event.id }, data: { error: error instanceof Error ? error.message.slice(0, 500) : "Webhook processing failed." } });
+    await prisma.paymentWebhookEvent.update({ where: { id: event.id }, data: { processingAt: null, error: error instanceof Error ? error.message.slice(0, 500) : "Webhook processing failed." } });
     throw error;
   }
 }
