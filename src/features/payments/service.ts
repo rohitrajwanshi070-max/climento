@@ -97,15 +97,24 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
       select: { id: true, status: true, amountPaid: true, depositAmount: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } },
     });
     if (!booking) throw new Error("Booking not found for payment.");
-    const newPaid = booking.amountPaid.add(payment.amount);
-    const depositReached = newPaid.greaterThanOrEqualTo(booking.depositAmount);
-    await tx.booking.update({
+    // Let PostgreSQL serialize concurrent captures for the same booking, then
+    // evaluate the deposit threshold against the post-increment amount.
+    const updatedBooking = await tx.booking.update({
       where: { id: booking.id },
-      data: {
-        amountPaid: { increment: payment.amount },
-        ...(depositReached && booking.status === "ACCEPTED" ? { status: "CONFIRMED", confirmedAt: new Date(), history: { create: { fromStatus: "ACCEPTED", toStatus: "CONFIRMED", note: "Deposit payment captured by Razorpay" } } } : {}),
-      },
+      data: { amountPaid: { increment: payment.amount } },
+      select: { amountPaid: true, depositAmount: true, status: true },
     });
+    const depositReached = updatedBooking.amountPaid.greaterThanOrEqualTo(updatedBooking.depositAmount);
+    if (depositReached && updatedBooking.status === "ACCEPTED") {
+      await tx.booking.update({
+        where: { id: booking.id },
+        data: {
+          status: "CONFIRMED",
+          confirmedAt: new Date(),
+          history: { create: { fromStatus: "ACCEPTED", toStatus: "CONFIRMED", note: "Deposit payment captured by Razorpay" } },
+        },
+      });
+    }
     await createInAppNotification(tx, {
       userId: booking.customer.userId,
       type: "PAYMENT_RECEIVED",
@@ -159,8 +168,15 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
   try {
     event = existing ?? await prisma.paymentWebhookEvent.create({ data: { gateway: "RAZORPAY", eventId, eventType, payload, signatureOk: true } });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return;
-    throw error;
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+    // A concurrent delivery may have inserted this event. Re-read it: only
+    // acknowledge it when another worker has actually finished processing it.
+    event = await prisma.paymentWebhookEvent.findUnique({
+      where: { gateway_eventId: { gateway: "RAZORPAY", eventId } },
+      select: { id: true, processedAt: true },
+    });
+    if (!event) throw error;
+    if (event.processedAt) return;
   }
   try {
     const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string } } } };
