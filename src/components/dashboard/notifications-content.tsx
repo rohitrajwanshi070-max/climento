@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Bell, CheckCheck, Clock3 } from "lucide-react";
-import { markAllNotificationsReadAction } from "@/features/notifications/actions";
+import { Bell, Check, CheckCheck, Clock3 } from "lucide-react";
+import { markAllNotificationsReadAction, markNotificationReadAction } from "@/features/notifications/actions";
 
 type NotificationItem = {
   id: string;
@@ -60,7 +60,17 @@ export function NotificationsContent({
                 </div>
                 {item.body ? <p className="mt-1 text-sm leading-6 text-slate-600">{item.body}</p> : null}
                 <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" /> {formatDate(item.createdAt)}</p>
-                {item.link ? <Link href={item.link} className="mt-3 inline-flex text-sm font-bold text-peach-deep hover:underline">View update</Link> : null}
+                <div className="mt-3 flex flex-wrap items-center gap-4">
+                  {item.link ? <Link href={item.link} className="inline-flex text-sm font-bold text-peach-deep hover:underline">View update</Link> : null}
+                  {!item.readAt ? (
+                    <form action={markNotificationReadAction}>
+                      <input type="hidden" name="notificationId" value={item.id} />
+                      <button type="submit" className="inline-flex min-h-8 items-center gap-1.5 text-xs font-semibold text-slate-600 transition hover:text-midnight">
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" /> Mark as read
+                      </button>
+                    </form>
+                  ) : null}
+                </div>
               </div>
             </article>
           ))}
