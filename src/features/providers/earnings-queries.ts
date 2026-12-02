@@ -1,5 +1,6 @@
 import "server-only";
 
+import { parseRupees, toDecimalString } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 
 /** Read-only financial summary for the signed-in professional. No payout action is exposed here. */
@@ -62,7 +63,7 @@ export async function getProviderEarnings(userId: string) {
   ]);
 
   const net = (base: { toString(): string } | null, commission: { toString(): string } | null) =>
-    (Number(base?.toString() ?? "0") - Number(commission?.toString() ?? "0")).toFixed(2);
+    toDecimalString(parseRupees(base?.toString() ?? "0") - parseRupees(commission?.toString() ?? "0"));
 
   return {
     lifetime: {
