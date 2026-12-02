@@ -7,9 +7,13 @@ export type ReconciliationIssue = { paymentId: string; code: "CAPTURE_LEDGER_MIS
 
 function matchesMovement(transaction: ReconciliationTransaction | undefined, amount: bigint, debitAccount: string, creditAccount: string): boolean {
   if (!transaction || transaction.entries.length !== 2) return false;
-  const debit = transaction.entries.filter((entry) => entry.direction === "DEBIT");
-  const credit = transaction.entries.filter((entry) => entry.direction === "CREDIT");
-  return debit.length === 1 && credit.length === 1 && debit[0].accountCode === debitAccount && credit[0].accountCode === creditAccount && parseRupees(debit[0].amount) === amount && parseRupees(credit[0].amount) === amount;
+  const debitEntries = transaction.entries.filter((entry) => entry.direction === "DEBIT");
+  const creditEntries = transaction.entries.filter((entry) => entry.direction === "CREDIT");
+  if (debitEntries.length !== 1 || creditEntries.length !== 1) return false;
+  const debit = debitEntries[0];
+  const credit = creditEntries[0];
+  if (!debit || !credit) return false;
+  return debit.accountCode === debitAccount && credit.accountCode === creditAccount && parseRupees(debit.amount) === amount && parseRupees(credit.amount) === amount;
 }
 
 /** Read-only consistency checks between payment/refund rows and immutable ledger movements. */
