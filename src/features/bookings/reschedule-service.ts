@@ -6,7 +6,7 @@ import type { CustomerRescheduleRequestInput } from "./reschedule-schemas";
 
 type Result = { ok: true } | { ok: false; error: string };
 
-const PAYMENT_REVIEW_STATES = ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED"] as const;
+const BOOKING_PAYMENT_REVIEW_STATUSES = ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED"] as const;
 
 export async function createCustomerRescheduleRequest(userId: string, input: CustomerRescheduleRequestInput): Promise<Result> {
   try {
@@ -22,8 +22,8 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
       const originalStartAt = booking.startAt;
       const originalEndAt = booking.endAt;
       if (booking.status !== "ACCEPTED" || booking.startAt <= new Date()) return { ok: false as const, error: "Only future accepted bookings can be rescheduled online." };
-      if (Number(booking.amountPaid.toString()) > 0) return { ok: false as const, error: "A payment is recorded for this booking. Please contact support for a safe reschedule." };
-      const payment = await tx.payment.findFirst({ where: { bookingId: booking.id, status: { in: [...PAYMENT_REVIEW_STATES] } }, select: { id: true } });
+      if (hasPositiveBookingPayment(booking.amountPaid.toString())) return { ok: false as const, error: "A payment is recorded for this booking. Please contact support for a safe reschedule." };
+      const payment = await tx.payment.findFirst({ where: { bookingId: booking.id, status: { in: [...BOOKING_PAYMENT_REVIEW_STATUSES] } }, select: { id: true } });
       if (payment) return { ok: false as const, error: "A payment is in progress or recorded. Please contact support to reschedule safely." };
       const existing = await tx.rescheduleRequest.findFirst({ where: { bookingId: booking.id, status: "PENDING" }, select: { id: true } });
       if (existing) return { ok: false as const, error: "You already have a reschedule request awaiting the professional's decision." };
@@ -50,10 +50,10 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
         where: { id: input.bookingId, customer: { userId } },
         select: { id: true, reference: true, providerId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } } },
       });
-      if (!booking || !booking.providerId || !booking.provider || booking.status !== "ACCEPTED" || booking.startAt <= new Date() || booking.startAt.getTime() !== originalStartAt.getTime() || booking.endAt.getTime() !== originalEndAt.getTime() || Number(booking.amountPaid.toString()) > 0) {
+      if (!booking || !booking.providerId || !booking.provider || booking.status !== "ACCEPTED" || booking.startAt <= new Date() || booking.startAt.getTime() !== originalStartAt.getTime() || booking.endAt.getTime() !== originalEndAt.getTime() || hasPositiveBookingPayment(booking.amountPaid.toString())) {
         return { ok: false as const, error: "This booking changed while you were choosing a new time. Refresh and try again." };
       }
-      const paymentAfterLock = await tx.payment.findFirst({ where: { bookingId: booking.id, status: { in: [...PAYMENT_REVIEW_STATES] } }, select: { id: true } });
+      const paymentAfterLock = await tx.payment.findFirst({ where: { bookingId: booking.id, status: { in: [...BOOKING_PAYMENT_REVIEW_STATUSES] } }, select: { id: true } });
       if (paymentAfterLock) return { ok: false as const, error: "A payment is in progress or recorded. Please contact support to reschedule safely." };
       const pendingAfterLock = await tx.rescheduleRequest.findFirst({ where: { bookingId: booking.id, status: "PENDING" }, select: { id: true } });
       if (pendingAfterLock) return { ok: false as const, error: "You already have a reschedule request awaiting the professional's decision." };
@@ -141,11 +141,11 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
         return { ok: true as const };
       }
 
-      if (Number(current.booking.amountPaid.toString()) > 0) {
+      if (hasPositiveBookingPayment(current.booking.amountPaid.toString())) {
         return { ok: false as const, error: "A payment is recorded for this booking. Please contact support before changing this booking." };
       }
       const payment = await tx.payment.findFirst({
-        where: { bookingId: current.booking.id, status: { in: [...PAYMENT_REVIEW_STATES] } },
+        where: { bookingId: current.booking.id, status: { in: [...BOOKING_PAYMENT_REVIEW_STATUSES] } },
         select: { id: true },
       });
       if (payment) return { ok: false as const, error: "A payment is in progress or recorded. Please contact support before changing this booking." };
