@@ -347,3 +347,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Admin dispute inbox now sorts cases by operational urgency (72h+ urgent first, then 24h+ overdue, then on-track, with resolved cases last); oldest cases appear first within each band. Sorting is deterministic and covered by unit tests.
 - Playwright smoke coverage now checks that `/api/health/live` returns HTTP 200 independently of database readiness and includes private no-store and nosniff response headers.
 - Dispute-opened, dispute-reply and admin-decision notifications now include the currently assigned agency team member as well as the agency owner/provider and customer where applicable, so the person handling the event is not missed.
+
+### Booking payment-state fail-closed checks (2 Dec 2026)
+- Centralized the payment states that require manual financial review before a booking can be cancelled or rescheduled. The shared set includes pending/authorized/failed attempts, captured and partially refunded payments, and fully refunded payment history; only explicitly cancelled gateway orders are excluded.
+- Customer cancellation and both sides of the reschedule workflow now use the same state set, including a fresh post-lock check where applicable. This closes the prior inconsistency where a legacy FAILED payment attempt could block cancellation but still permit a reschedule.
+- Replaced floating-point Number conversions for recorded booking payments with the existing exact paise parser, and added unit tests for zero, one-paisa and larger decimal amounts.
+- This intentionally fails closed: a payment record requiring review sends the customer to support rather than changing booking dates or availability while gateway/refund state may be ambiguous.
