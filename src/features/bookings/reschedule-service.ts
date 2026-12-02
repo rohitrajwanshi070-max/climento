@@ -6,8 +6,6 @@ import type { CustomerRescheduleRequestInput } from "./reschedule-schemas";
 
 type Result = { ok: true } | { ok: false; error: string };
 
-const BOOKING_PAYMENT_REVIEW_STATUSES = ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED"] as const;
-
 export async function createCustomerRescheduleRequest(userId: string, input: CustomerRescheduleRequestInput): Promise<Result> {
   try {
     return await prisma.$transaction(async (tx) => {
