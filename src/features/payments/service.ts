@@ -248,8 +248,21 @@ export async function verifyCustomerCheckout(userId: string, input: { orderId: s
       return { ok: true, data: { status: "CAPTURED" } };
     }
     if (gatewayPayment.status === "authorized") {
-      await prisma.payment.updateMany({ where: { id: payment.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } }, data: { status: "AUTHORIZED", method: paymentMethod(gatewayPayment.method) } });
-      return { ok: true, data: { status: "AUTHORIZED" } };
+      await prisma.payment.updateMany({
+        where: { id: payment.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } },
+        data: { status: "AUTHORIZED", method: paymentMethod(gatewayPayment.method) },
+      });
+      // A capture webhook may win the race while this verification request is
+      // in flight. Return the persisted state, never a stale AUTHORIZED label.
+      const currentPayment = await prisma.payment.findUnique({
+        where: { id: payment.id },
+        select: { status: true },
+      });
+      if (!currentPayment) return { ok: false, error: "This payment order could not be found." };
+      if (!["AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"].includes(currentPayment.status)) {
+        return { ok: false, error: "The payment state changed while verification was running. Refresh the booking page." };
+      }
+      return { ok: true, data: { status: currentPayment.status } };
     }
     return { ok: false, error: "Razorpay has not confirmed this payment yet. Refresh the booking page in a moment." };
   } catch (error) {
