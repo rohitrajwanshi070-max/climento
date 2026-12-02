@@ -144,3 +144,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Completion is idempotent for an already-completed booking with its commission record. A unique ledger source and unique commission booking relation prevent duplicate financial recognition.
 - This recognizes provider/agency payable only. It does not transfer money, create a payout batch, onboard a Razorpay Route account or provide escrow. Payouts remain a separate, manually controlled future workflow.
 - The customer can continue paying the outstanding balance after work starts; the checkout and webhook guards allow BALANCE captures in CONFIRMED and IN_PROGRESS only. Customer disputes and refunds block completion while active/pending. Admin dispute resolution and refund accounting need a separate policy for reversing already-accrued commission before any payout feature is enabled.
+
+
+## Professional earnings dashboard v1
+- Added a read-only `/provider/earnings` page scoped to the signed-in provider account.
+- Shows lifetime booking value, saved platform commission, calculated provider net, accrued payable and payout items marked PAID.
+- Lists recent booking allocations and payout status using the booking's saved commission record and related payout item. It never exposes full bank details or creates a payout.
+- The UI explicitly distinguishes an accrued ledger liability from a real bank/UPI transfer. Actual payouts remain disabled until an approved payout provider integration, verification and controlled admin workflow are implemented.
