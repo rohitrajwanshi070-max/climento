@@ -39,3 +39,22 @@ export function decideWebhookClaim(input: {
   if (input.processedAt) return "ACKNOWLEDGE";
   return input.claimed ? "PROCESS" : "RETRY";
 }
+
+/** Verify the refund webhook is for the exact captured payment and INR amount reserved locally. */
+export function matchesRefundWebhook(input: {
+  gatewayPaymentId: string | null;
+  paymentCurrency: string;
+  incomingPaymentId: string | undefined;
+  incomingCurrency: string | undefined;
+  incomingAmount: number | undefined;
+  expectedAmountPaise: number;
+}): boolean {
+  return Boolean(input.gatewayPaymentId)
+    && input.incomingPaymentId === input.gatewayPaymentId
+    && input.paymentCurrency === "INR"
+    && input.incomingCurrency === "INR"
+    && Number.isSafeInteger(input.incomingAmount)
+    && input.incomingAmount === input.expectedAmountPaise
+    && Number.isSafeInteger(input.expectedAmountPaise)
+    && input.expectedAmountPaise > 0;
+}
