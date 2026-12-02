@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, BadgeCheck, MapPin, Star } from "lucide-react";
+import Image from "next/image";
 import { ButtonLink } from "@/components/ui/button";
 import { ProviderBookingForm } from "@/components/marketplace/provider-booking-form";
 import { Container } from "@/components/ui/container";
@@ -32,6 +33,19 @@ async function getPublicProvider(slug: string) {
         ratingAvg: true,
         ratingCount: true,
         reviews: { where: { status: "PUBLISHED" }, orderBy: { publishedAt: "desc" }, take: 12, select: { id: true, rating: true, title: true, body: true, publishedAt: true, customer: { select: { user: { select: { name: true } } } } } },
+        portfolios: {
+          where: { isPublished: true, assets: { some: { status: "READY", visibility: "PUBLIC", type: { in: ["IMAGE", "VIDEO"] } } } },
+          orderBy: [{ sortOrder: "asc" }, { eventDate: "desc" }],
+          take: 12,
+          select: {
+            id: true, title: true, description: true, eventDate: true,
+            assets: {
+              where: { status: "READY", visibility: "PUBLIC", type: { in: ["IMAGE", "VIDEO"] } },
+              orderBy: { sortOrder: "asc" }, take: 8,
+              select: { id: true, type: true, publicUrl: true, mimeType: true, altText: true, caption: true },
+            },
+          },
+        },
         startingPrice: true,
         availability: {
           where: { status: "AVAILABLE", startsAt: { gte: new Date(), lt: new Date(Date.now() + 60 * 24 * 60 * 60 * 1000) } },
@@ -138,6 +152,33 @@ export default async function ProviderProfilePage({ params }: Props) {
             {provider.languages.length ? <p className="mt-4 text-sm text-slate-600"><strong className="text-midnight">Languages:</strong> {provider.languages.join(", ")}</p> : null}
           </section>
 
+          <section className="mt-12" aria-labelledby="portfolio-heading">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-peach-deep">Selected work</p><h2 id="portfolio-heading" className="mt-2 font-display text-2xl font-extrabold text-midnight">Portfolio and real projects</h2></div>
+              <span className="text-sm text-slate-500">{provider.portfolios.length} published projects</span>
+            </div>
+            {provider.portfolios.length ? (
+              <div className="mt-6 space-y-8">
+                {provider.portfolios.map((project) => (
+                  <article key={project.id} className="overflow-hidden rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div><h3 className="font-display text-xl font-bold text-midnight">{project.title}</h3>{project.eventDate ? <p className="mt-1 text-xs text-slate-500">{new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(project.eventDate)}</p> : null}</div>
+                      <span className="rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-slate-600">{project.assets.length} photos / videos</span>
+                    </div>
+                    {project.description ? <p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">{project.description}</p> : null}
+                    <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      {project.assets.filter((asset) => asset.publicUrl).map((asset) => (
+                        <figure key={asset.id} className="min-w-0 overflow-hidden rounded-xl bg-midnight/5">
+                          {asset.type === "IMAGE" ? <div className="relative aspect-[4/3]"><Image src={asset.publicUrl!} alt={asset.altText || asset.caption || project.title} fill sizes="(max-width: 640px) 50vw, 30vw" className="object-cover" unoptimized /></div> : <video controls preload="metadata" playsInline className="aspect-[4/3] w-full bg-black object-contain"><source src={asset.publicUrl!} type={asset.mimeType} />Your browser does not support video playback.</video>}
+                          {asset.caption ? <figcaption className="px-3 py-2 text-xs leading-5 text-slate-600">{asset.caption}</figcaption> : null}
+                        </figure>
+                      ))}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : <p className="mt-4 rounded-xl border border-midnight/10 bg-white p-5 text-sm text-slate-600">This professional has not published portfolio projects yet.</p>}
+          </section>
           <section className="mt-12">
             <h2 className="font-display text-2xl font-extrabold text-midnight">Customer reviews</h2>
             {provider.reviews.length ? <div className="mt-5 space-y-4">{provider.reviews.map((review) => <article key={review.id} className="rounded-2xl border border-midnight/10 bg-white p-5"><p className="text-sm font-bold text-amber-600">{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)} <span className="text-slate-500">{review.rating}/5</span></p>{review.title ? <h3 className="mt-2 font-semibold text-midnight">{review.title}</h3> : null}<p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">{review.body}</p><p className="mt-3 text-xs text-slate-500">By {review.customer.user.name}</p></article>)}</div> : <p className="mt-4 rounded-xl border border-midnight/10 bg-white p-5 text-sm text-slate-600">No published reviews yet.</p>}
