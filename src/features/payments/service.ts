@@ -134,29 +134,54 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
     if (replayDecision === "ALREADY_RECORDED") return { alreadyCaptured: true };
     if (replayDecision === "CONFLICT") throw new Error("A different Razorpay payment ID was received for an order already marked captured. Manual payment review is required.");
 
-    // Serialize all captures for one booking before validating its outstanding
-    // deposit/total. This prevents two different orders from over-collecting.
+    // Keep a single lock order across capture and refund flows: Booking, then
+    // Payment. The initial payment lookup above only discovers the booking ID;
+    // its status/payment ID may be stale by the time this transaction gets the
+    // booking lock (for example, checkout verification racing a webhook).
     await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${payment.bookingId} FOR UPDATE`);
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Payment" WHERE "id" = ${payment.id} FOR UPDATE`);
+    const lockedPayment = await tx.payment.findUnique({
+      where: { id: payment.id },
+      select: { id: true, bookingId: true, status: true, kind: true, amount: true, currency: true, gatewayPaymentId: true },
+    });
+    if (!lockedPayment || lockedPayment.bookingId !== payment.bookingId) throw new Error("Payment order changed while capture was being processed.");
+    if (lockedPayment.currency !== input.currency || input.currency !== "INR" || Number(parseRupees(lockedPayment.amount.toString())) !== input.amount) {
+      throw new Error("Captured amount or currency does not match the registered payment order.");
+    }
+    // Re-check replay identity only after acquiring the payment row lock. This
+    // catches a second, different Razorpay payment ID that raced the first
+    // capture instead of treating the stale CREATED snapshot as a harmless
+    // duplicate.
+    const lockedReplayDecision = decideCaptureReplay({
+      status: lockedPayment.status,
+      registeredPaymentId: lockedPayment.gatewayPaymentId,
+      incomingPaymentId: input.paymentId,
+    });
+    if (lockedReplayDecision === "ALREADY_RECORDED") return { alreadyCaptured: true };
+    if (lockedReplayDecision === "CONFLICT") {
+      throw new Error("A different Razorpay payment ID was received for an order already marked captured. Manual payment review is required.");
+    }
+
     const booking = await tx.booking.findUnique({
-      where: { id: payment.bookingId },
+      where: { id: lockedPayment.bookingId },
       select: { id: true, status: true, amountPaid: true, depositAmount: true, totalAmount: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } },
     });
     if (!booking) throw new Error("Booking not found for payment.");
     const captureAllowed = canCaptureBookingPayment({
-      kind: payment.kind,
+      kind: lockedPayment.kind,
       status: booking.status,
       totalAmount: parseRupees(booking.totalAmount.toString()),
       depositAmount: parseRupees(booking.depositAmount.toString()),
       amountPaid: parseRupees(booking.amountPaid.toString()),
-      paymentAmount: parseRupees(payment.amount.toString()),
+      paymentAmount: parseRupees(lockedPayment.amount.toString()),
     });
     if (!captureAllowed) throw new Error("This payment no longer matches the booking's payable balance or status.");
 
     const changed = await tx.payment.updateMany({
-      where: { id: payment.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] } },
+      where: { id: lockedPayment.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] } },
       data: { gatewayPaymentId: input.paymentId, status: "CAPTURED", method: paymentMethod(input.method), capturedAt: new Date(), failureReason: null },
     });
-    if (changed.count === 0) return { alreadyCaptured: true };
+    if (changed.count === 0) throw new Error("Payment state changed during capture. Manual review or a retry is required.");
 
     // Customer funds are recorded as a liability until fulfillment/refund rules
     // determine the final provider and platform allocation.
