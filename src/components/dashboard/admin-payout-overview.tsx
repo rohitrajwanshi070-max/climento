@@ -31,9 +31,9 @@ export function AdminPayoutOverview({ data }: { data: PayoutOverview }) {
       </section>
 
       <section className="space-y-4">
-        <div>
-          <h2 className="font-display text-xl font-extrabold text-midnight">Accrued partner payable</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Completed bookings with an accrued commission allocation, no payout item, no active dispute and no pending refund.</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><h2 className="font-display text-xl font-extrabold text-midnight">Accrued partner payable</h2><p className="mt-1 text-sm leading-6 text-slate-600">Completed bookings with an accrued commission allocation, no payout item, no active dispute and no pending refund.</p></div>
+          <Link href="/admin/payouts/export" className="rounded-xl border border-midnight/15 bg-white px-4 py-2 text-sm font-bold text-midnight underline-offset-4 hover:bg-ivory">Export review CSV</Link>
         </div>
         {data.eligible.length ? data.eligible.map((item) => (
           <article key={item.id} className="rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
