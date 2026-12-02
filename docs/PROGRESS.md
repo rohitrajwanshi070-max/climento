@@ -151,3 +151,11 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Shows lifetime booking value, saved platform commission, calculated provider net, accrued payable and payout items marked PAID.
 - Lists recent booking allocations and payout status using the booking's saved commission record and related payout item. It never exposes full bank details or creates a payout.
 - The UI explicitly distinguishes an accrued ledger liability from a real bank/UPI transfer. Actual payouts remain disabled until an approved payout provider integration, verification and controlled admin workflow are implemented.
+
+
+## Super-admin platform settings v1
+- Added a protected `/admin/settings` page for changing the default Climento commission and customer booking deposit percentages.
+- Only SUPER_ADMIN can view or update these financial defaults; ADMIN accounts cannot access the page or server action.
+- Values are validated server-side as basis points (0–100% commission; 0.01–100% deposit), saved to PlatformSetting and recorded in AuditLog within one database transaction.
+- The defaults are snapshotted into newly created bookings. Existing bookings retain their saved commission and deposit amounts; provider-specific commission overrides continue to take priority.
+- This is configuration only: it does not enable escrow, split settlement, bank transfers or payout execution.
