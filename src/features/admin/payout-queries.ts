@@ -1,6 +1,6 @@
 import "server-only";
 
-import { evaluatePayoutEligibility } from "@/lib/payout-eligibility";
+import { evaluatePayoutEligibility, matchesBookingCompletionAllocation } from "@/lib/payout-eligibility";
 import { parseRupees, toDecimalString } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 
@@ -88,17 +88,48 @@ export async function getAdminPayoutOverview() {
     }),
   ]);
 
+  // A completed booking is not payout-ready merely because its commission
+  // row exists. Verify the exact double-entry allocation that created the
+  // partner payable, and fail closed on missing or duplicate source records.
+  const bookingIds = commissions.map((commission) => commission.booking.id);
+  const completionLedger = bookingIds.length
+    ? await prisma.ledgerTransaction.findMany({
+        where: { sourceType: "BOOKING_COMPLETION", sourceId: { in: bookingIds } },
+        select: {
+          sourceId: true,
+          entries: { select: { accountCode: true, direction: true, amount: true } },
+        },
+      })
+    : [];
+  const ledgerByBooking = new Map<string, Array<{ accountCode: string; direction: "DEBIT" | "CREDIT"; amount: string }>>();
+  for (const transaction of completionLedger) {
+    const rows = ledgerByBooking.get(transaction.sourceId) ?? [];
+    rows.push(transaction.entries.map((entry) => ({
+      accountCode: entry.accountCode,
+      direction: entry.direction,
+      amount: entry.amount.toString(),
+    })) as unknown as { accountCode: string; direction: "DEBIT" | "CREDIT"; amount: string }[]);
+    ledgerByBooking.set(transaction.sourceId, rows.flat());
+  }
+
   const eligible = commissions.map((commission) => {
     const capturedNet = commission.booking.payments.reduce(
       (total, payment) => total + parseRupees(payment.amount.toString()) - parseRupees(payment.amountRefunded.toString()),
       0n,
     );
     const accounts = commission.provider?.payoutAccounts ?? commission.agency?.payoutAccounts ?? [];
+    const completionRows = ledgerByBooking.get(commission.booking.id) ?? [];
+    const hasValidCompletionAllocation = completionRows.length > 0 && matchesBookingCompletionAllocation({
+      totalAmount: commission.booking.totalAmount.toString(),
+      commissionAmount: commission.amount.toString(),
+      entries: completionRows,
+    });
     const eligibility = evaluatePayoutEligibility({
       grossAmount: commission.baseAmount.toString(),
       commissionAmount: commission.amount.toString(),
       capturedNetAmount: toDecimalString(capturedNet),
       hasVerifiedDestination: accounts.length > 0,
+      hasValidCompletionAllocation,
     });
     return {
       id: commission.id,
@@ -115,6 +146,7 @@ export async function getAdminPayoutOverview() {
       netAmount: eligibility.netAmount,
       eligible: eligibility.eligible,
       reason: eligibility.reason,
+      hasValidCompletionAllocation,
       payoutDestinations: accounts.map((account) => ({
         label: account.label,
         maskedDestination: account.maskedDestination,
