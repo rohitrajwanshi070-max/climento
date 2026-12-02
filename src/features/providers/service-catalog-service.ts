@@ -135,10 +135,10 @@ export async function setProviderServicePublished(userId: string, serviceId: str
   }
   await prisma.service.update({
     where: { id: service.id },
-    data: { status: publish ? "PUBLISHED" : "DRAFT", publishedAt: publish ? new Date() : null },
+    data: { status: publish ? "PENDING_REVIEW" : "DRAFT", publishedAt: null },
   });
   await refreshProviderStartingPrice(service.id);
-  return { ok: true as const };
+  return { ok: true as const, submittedForReview: publish };
 }
 
 export async function archiveProviderService(userId: string, serviceId: string) {
