@@ -95,6 +95,11 @@ export function SiteFooter() {
               <span>{SITE.tagline}</span>
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-mist">
+            <Link href="/legal/terms" className="transition-colors hover:text-white">Terms</Link>
+            <Link href="/legal/privacy" className="transition-colors hover:text-white">Privacy</Link>
+            <Link href="/legal/cancellation" className="transition-colors hover:text-white">Cancellation policy</Link>
+          </div>
           <Link
             href="#main"
             className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-white/15 px-4 text-xs font-semibold text-mist transition-colors hover:border-peach/60 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-peach sm:self-auto"
