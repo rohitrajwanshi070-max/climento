@@ -15,7 +15,7 @@ function initialsOf(name: string): string {
     .toUpperCase();
 }
 
-export function ProviderCard({ provider, canSave = false, isSaved = false }: { provider: ProviderCardData; canSave?: boolean; isSaved?: boolean }) {
+export function ProviderCard({ provider, canSave = false, isSaved = false, showLoginPrompt = false }: { provider: ProviderCardData; canSave?: boolean; isSaved?: boolean; showLoginPrompt?: boolean }) {
   const typeLabel = PROVIDER_TYPE_LABELS[provider.type];
 
   return (
@@ -77,13 +77,13 @@ export function ProviderCard({ provider, canSave = false, isSaved = false }: { p
             {isSaved ? "Remove from saved" : "Save professional"}
           </button>
         </form>
-      ) : (
+      ) : showLoginPrompt ? (
         <div className="border-t border-midnight/10 px-5 py-3">
           <Link href="/login?next=%2Fexplore" className="inline-flex min-h-9 items-center gap-2 text-xs font-bold text-midnight hover:text-peach-deep">
             <Heart className="h-4 w-4" aria-hidden="true" /> Sign in to save
           </Link>
         </div>
-      )}
+      ) : null}
     </article>
   );
 }
