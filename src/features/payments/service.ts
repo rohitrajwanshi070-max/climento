@@ -419,3 +419,35 @@ export async function issueAdminRefund(adminId: string, paymentId: string, reaso
     return { ok: false, error: reservation ? "Razorpay did not confirm the refund request. It remains pending for admin review; check the Razorpay dashboard before retrying." : error instanceof Error ? error.message : "We could not start the refund." };
   }
 }
+
+
+/**
+ * Safe admin diagnostics for signed Razorpay webhook deliveries.
+ * Payloads and signatures are intentionally excluded from this read model.
+ */
+export async function getAdminPaymentWebhookOverview() {
+  const events = await prisma.paymentWebhookEvent.findMany({
+    where: { processedAt: null },
+    orderBy: { receivedAt: "desc" },
+    take: 50,
+    select: {
+      id: true,
+      eventId: true,
+      eventType: true,
+      receivedAt: true,
+      processingAt: true,
+      error: true,
+    },
+  });
+  const staleBefore = Date.now() - 15 * 60 * 1000;
+  return events.map((event) => ({
+    ...event,
+    state: event.error
+      ? "FAILED"
+      : event.processingAt && event.processingAt.getTime() < staleBefore
+        ? "STALE"
+        : event.processingAt
+          ? "PROCESSING"
+          : "RECEIVED",
+  }));
+}
