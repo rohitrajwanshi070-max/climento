@@ -38,7 +38,7 @@ export async function listProviderServiceCatalog(userId: string) {
       where: { providerId: provider.id },
       orderBy: [{ updatedAt: "desc" }],
       select: {
-        id: true, title: true, slug: true, summary: true, description: true, status: true, tags: true, startingPrice: true, createdAt: true,
+        id: true, title: true, slug: true, summary: true, description: true, status: true, rejectionReason: true, tags: true, startingPrice: true, createdAt: true,
         category: { select: { name: true } },
         packages: {
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
