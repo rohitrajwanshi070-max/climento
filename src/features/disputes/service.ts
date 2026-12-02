@@ -3,7 +3,7 @@ import "server-only";
 import { Prisma, type DisputeStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
-import type { OpenDisputeInput, UpdateDisputeInput } from "./schemas";
+import type { DisputeMessageInput, OpenDisputeInput, UpdateDisputeInput } from "./schemas";
 
 type Result = { ok: true } | { ok: false; error: string };
 const ACTIVE_DISPUTE_STATUSES: DisputeStatus[] = ["OPEN", "UNDER_REVIEW"];
@@ -74,7 +74,7 @@ export async function getAdminDisputes() {
     orderBy: [{ status: "asc" }, { createdAt: "asc" }],
     take: 100,
     select: {
-      id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, updatedAt: true,
+      id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, updatedAt: true,\n      messages: { orderBy: { createdAt: "asc" }, take: 50, select: { id: true, body: true, evidenceNotes: true, createdAt: true, author: { select: { name: true, role: true } } } },
       openedBy: { select: { name: true, email: true } },
       booking: {
         select: {
@@ -95,6 +95,65 @@ export async function getAdminDisputes() {
       amountPaid: dispute.booking.amountPaid.toString(),
     },
   }));
+}
+
+
+export async function addDisputeMessage(userId: string, role: string, input: DisputeMessageInput): Promise<Result> {
+  try {
+    if (!["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER"].includes(role)) {
+      return { ok: false, error: "Your account cannot reply to this dispute." };
+    }
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Dispute" WHERE "id" = ${input.disputeId} FOR UPDATE`);
+      const dispute = await tx.dispute.findFirst({
+        where: {
+          id: input.disputeId,
+          status: { in: ACTIVE_DISPUTE_STATUSES },
+          booking: {
+            OR: [
+              { customer: { userId } },
+              { provider: { userId } },
+              { agency: { ownerId: userId } },
+              { agency: { members: { some: { userId, status: "ACTIVE" } } } },
+            ],
+          },
+        },
+        select: { id: true, booking: { select: { reference: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } } } },
+      });
+      if (!dispute) return { ok: false as const, error: "Active dispute not found in your account." };
+      const message = await tx.disputeMessage.create({
+        data: { disputeId: dispute.id, authorId: userId, body: input.body, evidenceNotes: input.evidenceNotes || null },
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: userId,
+          action: "dispute.message.add",
+          entityType: "DisputeMessage",
+          entityId: message.id,
+          metadata: { disputeId: dispute.id, bookingReference: dispute.booking.reference, hasEvidenceNotes: Boolean(input.evidenceNotes) },
+        },
+      });
+      const recipients = new Set([
+        dispute.booking.customer.userId,
+        dispute.booking.provider?.userId,
+        dispute.booking.agency?.ownerId,
+      ].filter((id): id is string => Boolean(id) && id !== userId));
+      for (const recipientId of recipients) {
+        await createInAppNotification(tx, {
+          userId: recipientId,
+          type: "DISPUTE_UPDATE",
+          title: "New response on a booking dispute",
+          body: `A participant added information to dispute for booking ${dispute.booking.reference}.`,
+          link: recipientId === dispute.booking.customer.userId ? "/customer" : "/provider/bookings",
+        });
+      }
+      return { ok: true as const };
+    });
+  } catch (error) {
+    console.error("[disputes] adding response failed", error);
+    return { ok: false, error: "We couldn't add your response. Please try again." };
+  }
 }
 
 export async function updateDisputeByAdmin(adminId: string, input: UpdateDisputeInput): Promise<Result> {
