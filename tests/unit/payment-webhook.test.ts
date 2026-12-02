@@ -53,3 +53,36 @@ describe("Razorpay webhook processing lease", () => {
     expect(decideWebhookClaim({ claimed: false, processedAt: false })).toBe("RETRY");
   });
 });
+
+describe("Razorpay refund webhook matching", () => {
+  const valid = {
+    gatewayPaymentId: "pay_123",
+    paymentCurrency: "INR",
+    incomingPaymentId: "pay_123",
+    incomingCurrency: "INR",
+    incomingAmount: 12500,
+    expectedAmountPaise: 12500,
+  };
+
+  it("accepts the exact linked payment and refund amount", async () => {
+    const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
+    expect(matchesRefundWebhook(valid)).toBe(true);
+  });
+
+  it("rejects a refund linked to a different payment", async () => {
+    const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
+    expect(matchesRefundWebhook({ ...valid, incomingPaymentId: "pay_other" })).toBe(false);
+  });
+
+  it("rejects missing or non-INR currency and amount fields", async () => {
+    const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
+    expect(matchesRefundWebhook({ ...valid, incomingCurrency: undefined })).toBe(false);
+    expect(matchesRefundWebhook({ ...valid, incomingAmount: undefined })).toBe(false);
+    expect(matchesRefundWebhook({ ...valid, incomingCurrency: "USD" })).toBe(false);
+  });
+
+  it("rejects a refund amount that differs from the reserved amount", async () => {
+    const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
+    expect(matchesRefundWebhook({ ...valid, incomingAmount: 12499 })).toBe(false);
+  });
+});
