@@ -219,6 +219,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Verification is pending the repository CI run; the GitHub connector can commit source but cannot execute the project's local PostgreSQL-backed test/build commands in this session.
 
 ### Latest development update — 2 December 2026
+
+- Public professional, agency and service detail pages now emit canonical URLs plus Open Graph and Twitter metadata. Verified provider/agency cover images are reused for social previews when available; service pages publish clean canonical URLs and descriptive share metadata.
 - /admin/reports now shows database-backed operational counts for customers, professionals, agencies, bookings, payments, disputes, support, verification, payouts and ledger entries. /admin/reports/export provides a role-protected, private/no-store CSV export.
 - The admin landing page links directly to the operational areas; reports are restricted to ADMIN/SUPER_ADMIN.
 - /sitemap.xml now discovers active, verified professional and agency profiles plus published services whose category and owner remain active. It excludes private dashboards and unverified/inactive marketplace accounts. If PostgreSQL is temporarily unavailable, it safely falls back to the homepage URL.
