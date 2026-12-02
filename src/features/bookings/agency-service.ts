@@ -106,18 +106,91 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
 export async function assignAgencyBooking(userId: string, bookingId: string, memberId: string): Promise<Result> {
   const access = await getAgencyAccess(userId, "agency.bookings.assign");
   if (!access) return { ok: false, error: "You do not have permission to assign agency bookings." };
-  const booking = await prisma.booking.findFirst({ where: { id: bookingId, agencyId: access.id, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] } }, select: { id: true, status: true, assignedMemberId: true, customer: { select: { userId: true } }, service: { select: { title: true } } } });
-  if (!booking) return { ok: false, error: "Only accepted agency bookings can be assigned." };
-  const member = await prisma.agencyMember.findFirst({ where: { id: memberId, agencyId: access.id, status: "ACTIVE", role: { not: "OWNER" } }, select: { id: true, userId: true } });
-  if (!member) return { ok: false, error: "Choose an active team member from this agency." };
-  const assigned = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${booking.id} FOR UPDATE`);
-    const current = await tx.booking.findFirst({ where: { id: booking.id, agencyId: access.id, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] } }, select: { id: true, status: true } });
-    if (!current) throw new Error("BOOKING_NOT_ASSIGNABLE");
-    await tx.booking.update({ where: { id: current.id }, data: { assignedMemberId: member.id, history: { create: { fromStatus: current.status, toStatus: current.status, actorId: userId, note: "Agency assigned booking to a team member", metadata: { assignedMemberId: member.id } } } } });
-    await createInAppNotification(tx, { userId: member.userId, type: "SYSTEM", title: "A project has been assigned to you", body: `You have been assigned to ${booking.service.title}.`, link: "/agency/bookings" });
-    await createInAppNotification(tx, { userId: booking.customer.userId, type: "SYSTEM", title: "Your agency team is assigned", body: "The agency has assigned a team member to coordinate your project.", link: `/customer/bookings/${booking.id}` });
-  }).catch((error) => { if (error instanceof Error && error.message === "BOOKING_NOT_ASSIGNABLE") return false; throw error; });
-  if (!assigned) return { ok: false, error: "This booking can no longer be assigned." };
-  return { ok: true };
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      // Lock the tenant first, then all involved memberships in a stable order.
+      // This makes agency deactivation, permission revocation and member removal
+      // serialize with an assignment instead of relying on stale pre-transaction reads.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${access.id} FOR UPDATE`);
+      const agency = await tx.agency.findFirst({
+        where: { id: access.id, isActive: true },
+        select: { id: true, ownerId: true },
+      });
+      if (!agency) return { ok: false as const, error: "This agency is no longer active." };
+
+      const membershipIds = [access.memberId, memberId].filter((id): id is string => Boolean(id));
+      for (const id of [...new Set(membershipIds)].sort()) {
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "AgencyMember" WHERE "id" = ${id} FOR UPDATE`);
+      }
+
+      if (agency.ownerId !== userId) {
+        const actorMembership = access.memberId
+          ? await tx.agencyMember.findFirst({
+              where: { id: access.memberId, agencyId: access.id, userId, status: "ACTIVE" },
+              select: { id: true, agencyId: true, role: true, status: true, permissions: true },
+            })
+          : null;
+        if (!actorMembership || !agencyMemberCan(actorMembership, access.id, "agency.bookings.assign")) {
+          return { ok: false as const, error: "Your agency booking assignment permission has changed. Refresh and try again." };
+        }
+      }
+
+      const member = await tx.agencyMember.findFirst({
+        where: { id: memberId, agencyId: access.id, status: "ACTIVE", role: { not: "OWNER" } },
+        select: { id: true, userId: true },
+      });
+      if (!member) return { ok: false as const, error: "Choose an active team member from this agency." };
+
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${bookingId} FOR UPDATE`);
+      const booking = await tx.booking.findFirst({
+        where: { id: bookingId, agencyId: access.id, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] } },
+        select: {
+          id: true,
+          status: true,
+          assignedMemberId: true,
+          customer: { select: { userId: true } },
+          service: { select: { title: true } },
+        },
+      });
+      if (!booking) return { ok: false as const, error: "Only accepted agency bookings can be assigned." };
+
+      // A repeated submit for the same assignee is an idempotent no-op.
+      if (booking.assignedMemberId === member.id) return { ok: true as const };
+
+      await tx.booking.update({
+        where: { id: booking.id },
+        data: {
+          assignedMemberId: member.id,
+          history: {
+            create: {
+              fromStatus: booking.status,
+              toStatus: booking.status,
+              actorId: userId,
+              note: "Agency assigned booking to a team member",
+              metadata: { assignedMemberId: member.id },
+            },
+          },
+        },
+      });
+      await createInAppNotification(tx, {
+        userId: member.userId,
+        type: "SYSTEM",
+        title: "A project has been assigned to you",
+        body: `You have been assigned to ${booking.service.title}.`,
+        link: "/agency/bookings",
+      });
+      await createInAppNotification(tx, {
+        userId: booking.customer.userId,
+        type: "SYSTEM",
+        title: "Your agency team is assigned",
+        body: "The agency has assigned a team member to coordinate your project.",
+        link: `/customer/bookings/${booking.id}`,
+      });
+      return { ok: true as const };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  } catch (error) {
+    console.error("[agency-booking] assignment failed", error);
+    return { ok: false, error: "We couldn't assign this booking right now. Refresh and try again." };
+  }
 }
