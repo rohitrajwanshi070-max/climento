@@ -1,3 +1,17 @@
+type ReconciliationOverviewProps = { checked: number; issues: { paymentId: string; code: string }[] };
+
+function ReconciliationOverview({ checked, issues }: ReconciliationOverviewProps) {
+  return (
+    <section className="mb-8 rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div><h2 className="font-display text-lg font-extrabold text-midnight">Payment ledger reconciliation</h2><p className="mt-1 text-sm text-slate-600">Read-only checks across captured payments, processed refunds and double-entry ledger postings.</p></div>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${issues.length ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`}>{issues.length} exceptions</span>
+      </div>
+      <p className="mt-3 text-sm text-slate-600">Checked {checked} recent payment record(s). This report does not contact Razorpay or move funds.</p>
+      {issues.length ? <div className="mt-4 space-y-2">{issues.map((issue, index) => <div key={issue.paymentId + issue.code + index} className="rounded-xl border border-rose-200 bg-rose-50 p-3"><p className="text-sm font-bold text-rose-900">{issue.code.replaceAll("_", " ")}</p><p className="mt-1 break-all font-mono text-xs text-rose-800">Payment: {issue.paymentId}</p></div>)}</div> : <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">No inconsistencies found in this sample.</p>}
+    </section>
+  );
+}
 "use client";
 
 import { useActionState } from "react";
@@ -70,9 +84,10 @@ function WebhookEventOverview({ events }: { events: WebhookEventRow[] }) {
   );
 }
 
-export function AdminPaymentOverview({ payments, webhookEvents }: { payments: PaymentRow[]; webhookEvents: WebhookEventRow[] }) {
+export function AdminPaymentOverview({ payments, webhookEvents, reconciliation }: { payments: PaymentRow[]; webhookEvents: WebhookEventRow[]; reconciliation: { checked: number; issues: { paymentId: string; code: string }[] } }) {
   return (
     <div className="mt-8">
+      <ReconciliationOverview checked={reconciliation.checked} issues={reconciliation.issues} />
       <WebhookEventOverview events={webhookEvents} />
       {!payments.length ? <div className="rounded-2xl border border-midnight/10 bg-white p-8 text-sm text-slate-600">No payment records yet. Accepted bookings will appear here after a customer starts checkout.</div> : (
       <div className="space-y-4">
