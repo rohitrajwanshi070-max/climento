@@ -10,6 +10,8 @@ type DisputeItem = {
   reason: string;
   description: string | null;
   status: string;
+  attention: "ON_TRACK" | "OVERDUE" | "URGENT" | "RESOLVED";
+  ageHours: number;
   resolution: string | null;
   createdAt: Date;
   messages: { id: string; body: string; evidenceNotes: string | null; createdAt: Date; author: { name: string; role: string } }[];
@@ -49,19 +51,35 @@ function DisputeDecisionForm({ dispute }: { dispute: DisputeItem }) {
 }
 
 
+function attentionLabel(value: DisputeItem["attention"]) {
+  if (value === "URGENT") return "Urgent · 72h+";
+  if (value === "OVERDUE") return "Needs attention · 24h+";
+  if (value === "RESOLVED") return "Resolved";
+  return "Within 24h";
+}
+
 function label(value: string) {
   return value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 export function AdminDisputeList({ disputes }: { disputes: DisputeItem[] }) {
   if (disputes.length === 0) return <div className="mt-8 rounded-2xl border border-midnight/10 bg-white p-8 text-sm text-slate-600">No booking disputes have been raised.</div>;
+  const urgentCount = disputes.filter((item) => item.attention === "URGENT").length;
+  const overdueCount = disputes.filter((item) => item.attention === "OVERDUE").length;
+  const activeCount = disputes.filter((item) => item.attention !== "RESOLVED").length;
   return (
     <div className="mt-8 space-y-5">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-midnight/10 bg-white p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Active disputes</p><p className="mt-1 text-2xl font-extrabold text-midnight">{activeCount}</p></div>
+        <div className="rounded-xl border border-midnight/10 bg-white p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Over 24 hours</p><p className="mt-1 text-2xl font-extrabold text-amber-700">{overdueCount}</p></div>
+        <div className="rounded-xl border border-midnight/10 bg-white p-4"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Urgent · 72+ hours</p><p className="mt-1 text-2xl font-extrabold text-red-700">{urgentCount}</p></div>
+      </div>
       {disputes.map((dispute) => (
         <article key={dispute.id} className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-wide text-peach-deep">{dispute.booking.reference} · {label(dispute.status)}</p>
+              <p className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${dispute.attention === "URGENT" ? "bg-red-50 text-red-700" : dispute.attention === "OVERDUE" ? "bg-amber-50 text-amber-800" : dispute.attention === "RESOLVED" ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{attentionLabel(dispute.attention)}{dispute.attention !== "RESOLVED" ? ` · ${dispute.ageHours}h elapsed` : ""}</p>
               <h2 className="mt-2 font-display text-lg font-extrabold text-midnight">{dispute.booking.service.title}</h2>
               <p className="mt-1 text-sm text-slate-600">Professional: {dispute.booking.provider?.displayName ?? dispute.booking.agency?.name ?? "Not available"}</p>
             </div>
