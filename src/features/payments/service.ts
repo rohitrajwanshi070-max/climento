@@ -379,6 +379,26 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
             data: { status: processed ? "PROCESSED" : "FAILED", processedAt: processed ? new Date() : null },
           });
           if (claimed.count === 0) return;
+          // Keep a durable system audit entry for both successful and failed
+          // gateway outcomes. This is committed atomically with the refund
+          // state transition, and contains identifiers/amount only (no payload
+          // or signature material).
+          await tx.auditLog.create({
+            data: {
+              actorId: null,
+              action: processed ? "payment.refund.gateway_processed" : "payment.refund.gateway_failed",
+              entityType: "Refund",
+              entityId: lockedRefund.id,
+              metadata: {
+                paymentId: lockedRefund.paymentId,
+                bookingId: lockedRefund.bookingId,
+                gatewayRefundId: entity.id,
+                amount: lockedRefund.amount.toString(),
+                eventType,
+                eventId,
+              },
+            },
+          });
           if (processed) {
             await postLedgerMovement(tx, {
               sourceType: "REFUND_PROCESSED",
