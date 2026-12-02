@@ -69,10 +69,10 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
     });
     if (!plan) {
       if (booking.status === "ACCEPTED") return { ok: false, error: "Your booking deposit has already been paid." };
-      if (booking.status === "CONFIRMED" && parseRupees(booking.amountPaid.toString()) < parseRupees(booking.depositAmount.toString())) {
+      if ((booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") && parseRupees(booking.amountPaid.toString()) < parseRupees(booking.depositAmount.toString())) {
         return { ok: false, error: "The deposit must be confirmed before the remaining balance can be paid." };
       }
-      if (booking.status === "CONFIRMED") return { ok: false, error: "Your booking has no remaining balance." };
+      if (booking.status === "CONFIRMED" || booking.status === "IN_PROGRESS") return { ok: false, error: "Your booking has no remaining balance." };
       return { ok: false, error: "Online payment is not available for this booking status." };
     }
 

@@ -18,7 +18,7 @@ export function getBookingPaymentPlan(input: {
     return amount > 0n ? { kind: "DEPOSIT", amount } : null;
   }
 
-  if (status === "CONFIRMED") {
+  if (status === "CONFIRMED" || status === "IN_PROGRESS") {
     // A balance can only be collected after the agreed deposit has been captured.
     if (amountPaid < depositAmount) return null;
     const amount = totalAmount - amountPaid;
@@ -50,6 +50,6 @@ export function canCaptureBookingPayment(input: {
     return (status === "ACCEPTED" || status === "CONFIRMED") && amountPaid + paymentAmount <= depositAmount;
   }
 
-  if (kind === "BALANCE") return status === "CONFIRMED" && amountPaid >= depositAmount;
+  if (kind === "BALANCE") return (status === "CONFIRMED" || status === "IN_PROGRESS") && amountPaid >= depositAmount;
   return false;
 }

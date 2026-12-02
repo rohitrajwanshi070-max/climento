@@ -69,7 +69,7 @@ async function transitionBooking(actor: Actor, bookingId: string, action: "START
         });
         await createInAppNotification(tx, {
           userId: booking.customer.userId,
-          type: "BOOKING_ACCEPTED",
+          type: "SYSTEM",
           title: "Your project is now in progress",
           body: "The professional has started working on your booking.",
           link: `/customer/bookings/${booking.id}`,
@@ -120,7 +120,7 @@ async function transitionBooking(actor: Actor, bookingId: string, action: "START
         { accountCode: "BOOKING_FUNDS_PAYABLE", direction: "DEBIT", amount: totalAmount },
       ];
       if (commissionAmount > 0n) lines.push({ accountCode: "PLATFORM_COMMISSION_REVENUE", direction: "CREDIT", amount: commissionAmount });
-      if (providerNet > 0n) lines.push({ accountCode: "PROVIDER_PAYABLE", direction: "CREDIT", amount: providerNet });
+      if (providerNet > 0n) lines.push({ accountCode: "SERVICE_PARTNER_PAYABLE", direction: "CREDIT", amount: providerNet });
       assertLedgerBalanced(lines);
 
       const now = new Date();

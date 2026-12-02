@@ -16,6 +16,13 @@ describe("booking payment plan", () => {
       .toEqual({ kind: "BALANCE", amount: 70000n });
     expect(getBookingPaymentPlan({ status: "CONFIRMED", ...amounts, amountPaid: 55000n }))
       .toEqual({ kind: "BALANCE", amount: 45000n });
+    expect(getBookingPaymentPlan({ status: "IN_PROGRESS", ...amounts, amountPaid: 55000n }))
+      .toEqual({ kind: "BALANCE", amount: 45000n });
+  });
+
+  it("keeps the remaining balance payable after work has started", () => {
+    expect(getBookingPaymentPlan({ status: "IN_PROGRESS", ...amounts, amountPaid: 30000n }))
+      .toEqual({ kind: "BALANCE", amount: 70000n });
   });
 
   it("does not allow balance collection before the deposit is fully paid", () => {
@@ -44,6 +51,7 @@ describe("captured booking payment validation", () => {
 
   it("accepts a balance capture only after deposit confirmation", () => {
     expect(canCaptureBookingPayment({ kind: "BALANCE", status: "CONFIRMED", ...booking, amountPaid: 30000n, paymentAmount: 70000n })).toBe(true);
+    expect(canCaptureBookingPayment({ kind: "BALANCE", status: "IN_PROGRESS", ...booking, amountPaid: 30000n, paymentAmount: 70000n })).toBe(true);
     expect(canCaptureBookingPayment({ kind: "BALANCE", status: "ACCEPTED", ...booking, amountPaid: 30000n, paymentAmount: 70000n })).toBe(false);
   });
 
