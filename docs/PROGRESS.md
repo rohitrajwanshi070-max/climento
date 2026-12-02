@@ -295,3 +295,4 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 ### Authorization-attempt identity handling (Dec 2, 2026)
 - Checkout verification no longer stores a Razorpay payment ID as the canonical gateway payment ID merely because an attempt is AUTHORIZED. The canonical ID is bound when Razorpay confirms capture.
 - Razorpay orders can have more than one payment attempt; an earlier authorized attempt must not make a later genuinely captured attempt look like a conflicting duplicate. Capture replay protection remains strict after capture, when the payment ID is authoritative.
+- Authorization verification now re-reads the persisted payment state after its conditional update. If a capture webhook wins the race, the customer receives the actual CAPTURED/settled state instead of a stale AUTHORIZED response; incompatible state changes return a refresh/review message.
