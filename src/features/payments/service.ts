@@ -328,14 +328,25 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
     const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string; currency?: string } } } };
     if (eventType === "payment.captured" || eventType === "payment.failed") {
       const entity = root.payload?.payment?.entity;
-      if (entity?.order_id && entity.id) {
-        if (eventType === "payment.captured") { if (typeof entity.amount !== "number" || typeof entity.currency !== "string") throw new Error("Razorpay capture event is missing amount or currency."); await recordCapturedPayment({ orderId: entity.order_id, paymentId: entity.id, amount: entity.amount, currency: entity.currency, method: entity.method }); }
-        else await prisma.payment.updateMany({ where: { gateway: "RAZORPAY", gatewayOrderId: entity.order_id, status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } }, data: { status: "FAILED", failureReason: "Payment failed at Razorpay." } });
+      if (!entity?.order_id || !entity.id) {
+        throw new Error("Razorpay payment event is missing its order or payment ID.");
+      }
+      if (eventType === "payment.captured") {
+        if (typeof entity.amount !== "number" || typeof entity.currency !== "string") {
+          throw new Error("Razorpay capture event is missing amount or currency.");
+        }
+        await recordCapturedPayment({ orderId: entity.order_id, paymentId: entity.id, amount: entity.amount, currency: entity.currency, method: entity.method });
+      } else {
+        await prisma.payment.updateMany({
+          where: { gateway: "RAZORPAY", gatewayOrderId: entity.order_id, status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } },
+          data: { status: "FAILED", failureReason: "Payment failed at Razorpay." },
+        });
       }
     }
     if (eventType === "refund.processed" || eventType === "refund.failed") {
       const entity = root.payload?.refund?.entity;
-      if (entity?.id) {
+      if (!entity?.id) throw new Error("Razorpay refund event is missing its refund ID.");
+      {
         await prisma.$transaction(async (tx) => {
           const refund = await tx.refund.findUnique({ where: { gatewayRefundId: entity.id }, select: { id: true, paymentId: true, bookingId: true, amount: true, status: true } });
           if (!refund) throw new Error("Razorpay refund is not linked yet; retry this webhook after the refund record is linked.");
