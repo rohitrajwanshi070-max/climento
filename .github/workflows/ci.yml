@@ -22,6 +22,20 @@ jobs:
     name: Typecheck, lint, tests and production build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: climento_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d climento_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/climento_ci?schema=public
       NEXT_PUBLIC_APP_URL: http://localhost:3000
@@ -44,6 +58,9 @@ jobs:
 
       - name: Generate Prisma Client
         run: npx prisma generate
+
+      - name: Apply all database migrations to a clean PostgreSQL instance
+        run: npx prisma migrate deploy
 
       - name: TypeScript
         run: npm run typecheck
