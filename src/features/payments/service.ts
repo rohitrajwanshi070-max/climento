@@ -263,34 +263,54 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
         await prisma.$transaction(async (tx) => {
           const refund = await tx.refund.findUnique({ where: { gatewayRefundId: entity.id }, select: { id: true, paymentId: true, bookingId: true, amount: true, status: true } });
           if (!refund) throw new Error("Razorpay refund is not linked yet; retry this webhook after the refund record is linked.");
-          if (refund.status === "PROCESSED" || refund.status === "FAILED") return;
-          if (typeof entity.amount === "number" && entity.amount !== Number(parseRupees(refund.amount.toString()))) throw new Error("Razorpay refund amount does not match the recorded refund.");
+
+          // Serialize all refunds for a booking, then its payment. This prevents
+          // concurrent refund webhooks from overwriting payment status or
+          // deciding that a multi-payment booking is fully refunded too early.
+          await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${refund.bookingId} FOR UPDATE`);
+          await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Payment" WHERE "id" = ${refund.paymentId} FOR UPDATE`);
+          const lockedRefund = await tx.refund.findUniqueOrThrow({ where: { id: refund.id }, select: { id: true, paymentId: true, bookingId: true, amount: true, status: true } });
+          if (lockedRefund.status === "PROCESSED" || lockedRefund.status === "FAILED") return;
+          if (typeof entity.amount === "number" && entity.amount !== Number(parseRupees(lockedRefund.amount.toString()))) throw new Error("Razorpay refund amount does not match the recorded refund.");
           const processed = eventType === "refund.processed";
-          // Claim the refund transition atomically. Multiple webhook deliveries
-          // must never increment amountRefunded more than once.
           const claimed = await tx.refund.updateMany({
-            where: { id: refund.id, status: { in: ["PENDING", "PROCESSING"] } },
+            where: { id: lockedRefund.id, status: { in: ["PENDING", "PROCESSING"] } },
             data: { status: processed ? "PROCESSED" : "FAILED", processedAt: processed ? new Date() : null },
           });
           if (claimed.count === 0) return;
           if (processed) {
             await postLedgerMovement(tx, {
               sourceType: "REFUND_PROCESSED",
-              sourceId: refund.id,
-              description: "Razorpay refund processed for booking " + refund.bookingId,
-              amount: parseRupees(refund.amount.toString()),
+              sourceId: lockedRefund.id,
+              description: "Razorpay refund processed for booking " + lockedRefund.bookingId,
+              amount: parseRupees(lockedRefund.amount.toString()),
               debitAccount: "BOOKING_FUNDS_PAYABLE",
               creditAccount: "RAZORPAY_CLEARING",
             });
-            const payment = await tx.payment.findUniqueOrThrow({ where: { id: refund.paymentId }, select: { amount: true, amountRefunded: true } });
-            const nextRefunded = payment.amountRefunded.add(refund.amount);
+            const payment = await tx.payment.findUniqueOrThrow({ where: { id: lockedRefund.paymentId }, select: { amount: true, amountRefunded: true } });
+            const nextRefunded = payment.amountRefunded.add(lockedRefund.amount);
             const fullyRefunded = nextRefunded.greaterThanOrEqualTo(payment.amount);
-            await tx.payment.update({ where: { id: refund.paymentId }, data: { amountRefunded: { increment: refund.amount }, status: fullyRefunded ? "REFUNDED" : "PARTIALLY_REFUNDED" } });
-            if (fullyRefunded) {
-              const booking = await tx.booking.findUnique({ where: { id: refund.bookingId }, select: { id: true, status: true, customer: { select: { userId: true } } } });
+            await tx.payment.update({ where: { id: lockedRefund.paymentId }, data: { amountRefunded: { increment: lockedRefund.amount }, status: fullyRefunded ? "REFUNDED" : "PARTIALLY_REFUNDED" } });
+
+            // A booking may have separate deposit and balance payments. Mark it
+            // REFUNDED only after every captured rupee across all those payments
+            // has actually been returned, not merely when one payment is refunded.
+            const capturedPayments = await tx.payment.findMany({
+              where: { bookingId: lockedRefund.bookingId, status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } },
+              select: { amount: true, amountRefunded: true },
+            });
+            const remainingCaptured = capturedPayments.reduce(
+              (total, item) => total + parseRupees(item.amount.toString()) - parseRupees(item.amountRefunded.toString()),
+              0n,
+            );
+            const pendingRefunds = await tx.refund.count({
+              where: { bookingId: lockedRefund.bookingId, status: { in: ["PENDING", "PROCESSING"] } },
+            });
+            if (remainingCaptured === 0n && pendingRefunds === 0) {
+              const booking = await tx.booking.findUnique({ where: { id: lockedRefund.bookingId }, select: { id: true, status: true, customer: { select: { userId: true } } } });
               if (booking && booking.status !== "REFUNDED") {
-                await tx.booking.update({ where: { id: booking.id }, data: { status: "REFUNDED", history: { create: { fromStatus: booking.status, toStatus: "REFUNDED", note: "The captured payment was fully refunded through Razorpay." } } } });
-                await createInAppNotification(tx, { userId: booking.customer.userId, type: "REFUND_UPDATE", title: "Refund completed", body: "Razorpay confirmed your refund. Check the original payment method for the credit.", link: "/customer/bookings/" + booking.id });
+                await tx.booking.update({ where: { id: booking.id }, data: { status: "REFUNDED", history: { create: { fromStatus: booking.status, toStatus: "REFUNDED", note: "All captured booking payments were refunded through Razorpay." } } } });
+                await createInAppNotification(tx, { userId: booking.customer.userId, type: "REFUND_UPDATE", title: "Refund completed", body: "Razorpay confirmed that all captured booking payments have been refunded. Check the original payment method for the credit.", link: "/customer/bookings/" + booking.id });
               }
             }
           }
