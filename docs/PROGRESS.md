@@ -325,3 +325,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 ### Failed-order cancellation safety (Dec 2, 2026)
 - Customer cancellation's initial and post-lock payment checks now also treat legacy `FAILED` payment-order rows as active exceptions. A failed attempt does not necessarily close its Razorpay order, and older records may still be retryable; cancellation therefore fails closed until support verifies the gateway state.
 - Checkout authorization verification can restore a legacy FAILED order to AUTHORIZED when Razorpay confirms a currently authorized attempt. Capture continues to accept the legacy FAILED state and moves it to CAPTURED only after gateway confirmation.
+
+
+### Processed Razorpay webhook audit history (Dec 2, 2026)
+- Added a read-only admin history of the latest 50 successfully processed Razorpay webhook events alongside the existing unprocessed-delivery monitor.
+- The history makes attempt-level events such as `payment.failed` visible after successful acknowledgement, without exposing raw payloads, signatures, customer payment credentials or gateway secrets.
+- This is an event-delivery audit trail, not proof of settlement or bank transfer; capture/refund financial state remains grounded in the payment records and ledger reconciliation.
