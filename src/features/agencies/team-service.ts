@@ -60,19 +60,36 @@ export async function createAgencyInvitation(ownerId: string, input: InviteInput
 }
 
 export async function updateAgencyMember(ownerId: string, input: UpdateMemberInput): Promise<TeamResult> {
-  const agency = await prisma.agency.findFirst({ where: { ownerId, isActive: true }, select: { id: true } });
-  if (!agency) return { ok: false, error: "Your active agency workspace could not be found." };
-  const member = await prisma.agencyMember.findFirst({
-    where: { id: input.memberId, agencyId: agency.id },
-    select: { id: true, role: true, userId: true },
-  });
-  if (!member || member.role === "OWNER" || member.userId === ownerId) return { ok: false, error: "This team member cannot be changed." };
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const agency = await tx.agency.findFirst({
+        where: { ownerId, isActive: true },
+        select: { id: true },
+      });
+      if (!agency) return { ok: false as const, error: "Your active agency workspace could not be found." };
 
-  await prisma.agencyMember.update({
-    where: { id: member.id },
-    data: { role: input.role, permissions: input.permissions as AgencyPermission[], status: input.status },
-  });
-  return { ok: true };
+      // Booking assignment and team-permission changes share this lock. The
+      // permission update therefore cannot race with an assignment that has
+      // already passed its membership check.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${agency.id} FOR UPDATE`);
+      const member = await tx.agencyMember.findFirst({
+        where: { id: input.memberId, agencyId: agency.id },
+        select: { id: true, role: true, userId: true },
+      });
+      if (!member || member.role === "OWNER" || member.userId === ownerId) {
+        return { ok: false as const, error: "This team member cannot be changed." };
+      }
+
+      await tx.agencyMember.update({
+        where: { id: member.id },
+        data: { role: input.role, permissions: input.permissions as AgencyPermission[], status: input.status },
+      });
+      return { ok: true as const };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  } catch (error) {
+    console.error("[agency-team] member update failed", error);
+    return { ok: false, error: "We couldn't update this team member. Refresh and try again." };
+  }
 }
 
 export async function revokeAgencyInvitation(ownerId: string, invitationId: string): Promise<TeamResult> {
