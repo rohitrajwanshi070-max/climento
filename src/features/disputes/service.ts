@@ -29,8 +29,18 @@ export async function openBookingDispute(userId: string, input: OpenDisputeInput
       });
       if (existing) return { ok: false as const, error: "There is already an active dispute for this booking." };
 
-      await tx.dispute.create({
+      const dispute = await tx.dispute.create({
         data: { bookingId: booking.id, openedById: userId, reason: input.reason, description: input.description },
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: userId,
+          action: "dispute.open",
+          entityType: "Dispute",
+          entityId: dispute.id,
+          metadata: { bookingId: booking.id, bookingReference: booking.reference, reason: input.reason },
+        },
       });
       const professionalUserId = booking.provider?.userId ?? booking.agency?.ownerId;
       if (professionalUserId) {
@@ -109,6 +119,19 @@ export async function updateDisputeByAdmin(adminId: string, input: UpdateDispute
           resolution: input.resolution.trim() || null,
           resolvedById: input.status === "UNDER_REVIEW" ? null : adminId,
           resolvedAt: input.status === "UNDER_REVIEW" ? null : new Date(),
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: adminId,
+          action: "dispute.update",
+          entityType: "Dispute",
+          entityId: dispute.id,
+          metadata: {
+            bookingReference: dispute.booking.reference,
+            previousStatus: dispute.status,
+            newStatus: input.status,
+          },
         },
       });
       await createInAppNotification(tx, {
