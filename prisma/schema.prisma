@@ -350,6 +350,7 @@ model User {
   assignedTickets          SupportTicket[]           @relation("TicketAssignee")
   ticketMessages           SupportTicketMessage[]
   openedDisputes           Dispute[]                 @relation("DisputeOpener")
+  disputeMessages          DisputeMessage[]
   reviewReports            ReviewReport[]
   auditLogs                AuditLog[]
   mediaAssets              MediaAsset[]
@@ -1354,9 +1355,27 @@ model Dispute {
 
   booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
   openedBy User    @relation("DisputeOpener", fields: [openedById], references: [id], onDelete: Restrict)
+  messages DisputeMessage[]
 
   @@index([bookingId])
   @@index([status])
+}
+
+
+/// Append-only customer/professional statements and evidence notes for a booking dispute.
+model DisputeMessage {
+  id              String   @id @default(cuid())
+  disputeId       String
+  authorId        String
+  body            String   @db.Text
+  evidenceNotes   String?  @db.Text
+  createdAt       DateTime @default(now())
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  author  User    @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([disputeId, createdAt])
+  @@index([authorId, createdAt])
 }
 
 model SupportTicket {
