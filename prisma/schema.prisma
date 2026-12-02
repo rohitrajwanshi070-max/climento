@@ -1091,6 +1091,7 @@ model Payment {
   @@unique([gateway, gatewayOrderId])
   @@unique([gateway, gatewayPaymentId])
   @@index([bookingId, status])
+  @@index([status, updatedAt])
 }
 
 /// Every webhook delivery is stored once so processing is idempotent and auditable.
@@ -1108,6 +1109,7 @@ model PaymentWebhookEvent {
 
   @@unique([gateway, eventId])
   @@index([receivedAt])
+  @@index([processedAt, receivedAt])
 }
 
 model Refund {
@@ -1129,6 +1131,7 @@ model Refund {
   @@unique([gatewayRefundId])
   @@index([bookingId])
   @@index([status])
+  @@index([status, updatedAt])
 }
 
 model Commission {
