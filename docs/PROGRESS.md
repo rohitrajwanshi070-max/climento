@@ -116,3 +116,13 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Configure `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in the hosting environment and configure the Razorpay webhook URL as `https://YOUR-DOMAIN/api/webhooks/razorpay` and subscribe to `payment.captured`, `payment.failed`, `refund.processed` and `refund.failed`. Do not commit credentials.
 - **Not an escrow or automatic provider payout system:** funds settle to the platform's Razorpay merchant account under its gateway agreement. Provider/agency split settlement, linked-account onboarding, KYC, payout scheduling and actual transfers require a separately approved Razorpay Route/marketplace setup and are not enabled in this v1. Do not advertise customer funds as escrow-protected until that setup and legal review are complete.
 - Test mode credentials and webhook events must be exercised before enabling live payments. Local typecheck, lint, unit tests and production build are still required for this commit.
+
+
+## Double-entry financial ledger v1
+- Added LedgerTransaction and LedgerEntry tables with a unique source reference, INR-only positive entry constraints and immutable-by-application posting semantics.
+- Verified Razorpay captures post a balanced journal entry in the same PostgreSQL transaction as the payment capture and booking paid-amount update: debit RAZORPAY_CLEARING, credit BOOKING_FUNDS_PAYABLE.
+- Successfully processed Razorpay refunds post the exact reverse movement in the same transaction as the refund state change: debit BOOKING_FUNDS_PAYABLE, credit RAZORPAY_CLEARING.
+- Source-level uniqueness prevents a payment or refund from being posted twice. The payment/refund state transitions and ledger posting commit or roll back together.
+- Added integer-paise ledger helper invariants and unit tests. /admin/ledger displays recent journal entries and debit/credit totals by account; access is restricted to ADMIN and SUPER_ADMIN.
+- This ledger currently records gross gateway cash movements and the matching booking-funds liability. It does not yet recognize earned commission, calculate provider payable balances, execute payouts, or backfill historical transactions. Existing Razorpay settlement remains to the platform merchant account; no escrow or split payout is implied.
+- Apply the new migration with npx prisma migrate deploy after backing up the database. Then run Prisma validation, typecheck, lint, unit tests and production build. This GitHub change has not yet been locally verified.
