@@ -168,3 +168,11 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - No audit records can be edited or deleted from this interface.
 
 - Added unit coverage for percentage-to-basis-point parsing, invalid percentage rejection and display formatting. Build review also removed an unused session binding from the settings page.
+
+
+## Partner payout operations v1
+- Added a protected read-only `/admin/payouts` control center for ADMIN and SUPER_ADMIN accounts.
+- Shows accrued commission allocations from completed bookings that have no payout item, no active dispute and no pending/processing refund; checks the net captured payment amount after refunds and requires a verified payout destination before marking an item ready for review.
+- Displays partner payable, saved commission, verified masked destinations and the latest 100 payout records.
+- Added pure integer-paise eligibility checks and unit tests for underpayment, missing destination, invalid allocation and zero payable.
+- No payout records are created or changed; no payout is approved, marked paid, or transferred. Gateway fund-account creation, idempotent payout initiation/webhooks, reconciliation and admin payout approval remain gated on an approved marketplace payout provider.
