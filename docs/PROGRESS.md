@@ -189,3 +189,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added public Terms of Service, Privacy Policy and Cancellation/Refund Policy pages and linked them from the site footer.
 - The pages explicitly mark themselves as drafts, avoid inventing cancellation windows/refund percentages, explain platform booking/payment boundaries and identify missing legal-entity/grievance details.
 - These drafts are not legal advice and are not launch-approved. Indian legal counsel must review them; the business identity, grievance/privacy contact, exact refund/cancellation matrix, retention schedule and vendor disclosures must be completed before paid launch.
+
+ 
+## Account settings v1
+- Added a protected /account page for every signed-in role with profile name/phone updates, email verification status and resend action, password change, and sign-out-other-devices control.
+- Reuses existing server actions and validation, rate limits sensitive operations, keeps email address immutable in self-service, and revokes other sessions after a password change.
+- Added a direct Account shortcut to the signed-in dashboard header.
+- Release check: verify the account page for each role and test email delivery with a verified Resend sender before launch.
