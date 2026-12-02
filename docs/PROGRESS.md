@@ -296,3 +296,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Checkout verification no longer stores a Razorpay payment ID as the canonical gateway payment ID merely because an attempt is AUTHORIZED. The canonical ID is bound when Razorpay confirms capture.
 - Razorpay orders can have more than one payment attempt; an earlier authorized attempt must not make a later genuinely captured attempt look like a conflicting duplicate. Capture replay protection remains strict after capture, when the payment ID is authoritative.
 - Authorization verification now re-reads the persisted payment state after its conditional update. If a capture webhook wins the race, the customer receives the actual CAPTURED/settled state instead of a stale AUTHORIZED response; incompatible state changes return a refresh/review message.
+
+
+### Razorpay webhook event identity protection (Dec 2, 2026)
+- A previously stored Razorpay event ID is now bound to its original event type and canonical JSON payload. Redeliveries with reordered JSON object keys remain equivalent; a reused event ID with changed event type or payment/refund content is rejected for manual review.
+- The identity check runs before the already-processed fast path and after a concurrent-insert race, so a conflicting replay cannot be silently acknowledged merely because the original event was completed.
+- Added unit tests for exact redelivery, key-order normalization, changed event type and changed payload. This does not replace Razorpay signature verification; the route still verifies the raw-body signature before calling the event processor.
