@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { createInAppNotification } from "@/features/notifications/service";
 import { slugifyOr } from "@/lib/slug";
 import { parseRupees, toDecimalString } from "@/lib/money";
 import type { z } from "zod";
