@@ -1,5 +1,7 @@
-import { getDisputeAttention } from "@/lib/dispute-attention";
 import "server-only";
+
+import { getDisputeAttention } from "@/lib/dispute-attention";
+import { sortDisputesForAdmin } from "@/lib/dispute-queue";
 
 import { Prisma, type DisputeStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -89,7 +91,7 @@ export async function getAdminDisputes() {
       },
     },
   });
-  return disputes.map((dispute) => ({
+  return sortDisputesForAdmin(disputes.map((dispute) => ({
     ...dispute,
     ...getDisputeAttention({ status: dispute.status, createdAt: dispute.createdAt }),
     booking: {
@@ -97,7 +99,7 @@ export async function getAdminDisputes() {
       totalAmount: dispute.booking.totalAmount.toString(),
       amountPaid: dispute.booking.amountPaid.toString(),
     },
-  }));
+  })));
 }
 
 
