@@ -127,3 +127,11 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - This ledger currently records gross gateway cash movements and the matching booking-funds liability. It does not yet recognize earned commission, calculate provider payable balances, execute payouts, or backfill historical transactions. Existing Razorpay settlement remains to the platform merchant account; no escrow or split payout is implied.
 - The existing timestamp-normalization migration was moved after the reschedule and verification table-creation migrations; it previously appeared before the tables it alters and would fail on a clean database. This reorder is intended for the not-yet-deployed branch. If any database has already applied the old migration history, stop and reconcile its _prisma_migrations state before pulling/applying this reordered history.
 - Apply migrations only after taking a database backup. CI now starts a clean PostgreSQL service and runs prisma migrate deploy before typecheck, lint, tests and build.
+
+
+## Booking balance payments v1
+- Customers can now pay the remaining package balance after the booking deposit is captured and the booking is confirmed.
+- The server calculates the payable amount from the saved booking total, deposit and amount-paid values; it does not accept an amount or payment kind from the browser.
+- Deposit and balance orders use separate payment kinds and idempotency keys. Captures continue to be independently verified and posted to the immutable double-entry ledger.
+- Balance collection is disabled until the deposit is fully paid, and payment is unavailable for cancelled, disputed, rejected or completed bookings.
+- Provider settlement, commission recognition and automatic payouts remain separate future work; this change does not imply escrow or split settlement.

@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { createInAppNotification } from "@/features/notifications/service";
 import { prisma } from "@/lib/prisma";
 import { parseRupees, toDecimalString } from "@/lib/money";
+import { getBookingPaymentPlan } from "@/lib/booking-payment";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import {
   createRazorpayOrder,
@@ -48,27 +49,44 @@ async function postLedgerMovement(
 }
 
 export async function createBookingPaymentOrder(userId: string, bookingId: string): Promise<Result<{
-  paymentId: string; orderId: string; amount: number; currency: string; keyId: string; bookingReference: string; customerName: string; customerEmail: string;
+  paymentId: string; orderId: string; amount: number; currency: string; keyId: string; kind: "DEPOSIT" | "BALANCE"; bookingReference: string; customerName: string; customerEmail: string;
 }>> {
   try {
     const booking = await prisma.booking.findFirst({
       where: { id: bookingId, customer: { userId } },
       select: {
-        id: true, reference: true, status: true, depositAmount: true, amountPaid: true,
+        id: true, reference: true, status: true, totalAmount: true, depositAmount: true, amountPaid: true,
         customer: { select: { user: { select: { name: true, email: true } } } },
-        payments: { where: { gateway: "RAZORPAY", status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] } }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, gatewayOrderId: true, amount: true, status: true } },
       },
     });
     if (!booking) return { ok: false, error: "Booking not found." };
-    if (booking.status !== "ACCEPTED" && booking.status !== "CONFIRMED") return { ok: false, error: "Online deposit is available only after the professional accepts your booking." };
-    const due = parseRupees(booking.depositAmount.toString()) - parseRupees(booking.amountPaid.toString());
-    if (due <= 0n) return { ok: false, error: "Your booking deposit has already been paid." };
-    const amount = Number(due);
+
+    const plan = getBookingPaymentPlan({
+      status: booking.status,
+      totalAmount: parseRupees(booking.totalAmount.toString()),
+      depositAmount: parseRupees(booking.depositAmount.toString()),
+      amountPaid: parseRupees(booking.amountPaid.toString()),
+    });
+    if (!plan) {
+      if (booking.status === "ACCEPTED") return { ok: false, error: "Your booking deposit has already been paid." };
+      if (booking.status === "CONFIRMED" && parseRupees(booking.amountPaid.toString()) < parseRupees(booking.depositAmount.toString())) {
+        return { ok: false, error: "The deposit must be confirmed before the remaining balance can be paid." };
+      }
+      if (booking.status === "CONFIRMED") return { ok: false, error: "Your booking has no remaining balance." };
+      return { ok: false, error: "Online payment is not available for this booking status." };
+    }
+
+    const amount = Number(plan.amount);
     if (!Number.isSafeInteger(amount) || amount < 100) return { ok: false, error: "The payment amount is outside the supported range." };
 
-    const existing = booking.payments[0];
-    if (existing && parseRupees(existing.amount.toString()) === due) {
-      return { ok: true, data: { paymentId: existing.id, orderId: existing.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
+    const activeStatuses = ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] as const;
+    const existing = await prisma.payment.findFirst({
+      where: { bookingId: booking.id, gateway: "RAZORPAY", kind: plan.kind, amount: toDecimalString(plan.amount), status: { in: [...activeStatuses] } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, gatewayOrderId: true },
+    });
+    if (existing) {
+      return { ok: true, data: { paymentId: existing.id, orderId: existing.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), kind: plan.kind, bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
     }
 
     const order = await createRazorpayOrder({ amount, receipt: booking.reference, bookingId: booking.id });
@@ -79,10 +97,10 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
           bookingId: booking.id,
           gateway: "RAZORPAY",
           gatewayOrderId: order.id,
-          idempotencyKey: "razorpay-deposit:" + booking.id + ":" + due.toString(),
-          kind: "DEPOSIT",
+          idempotencyKey: "razorpay-" + plan.kind.toLowerCase() + ":" + booking.id + ":" + plan.amount.toString(),
+          kind: plan.kind,
           status: "CREATED",
-          amount: toDecimalString(due),
+          amount: toDecimalString(plan.amount),
           currency: "INR",
         },
         select: { id: true, gatewayOrderId: true },
@@ -90,14 +108,14 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
       const concurrent = await prisma.payment.findFirst({
-        where: { bookingId: booking.id, gateway: "RAZORPAY", amount: toDecimalString(due), status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] } },
+        where: { bookingId: booking.id, gateway: "RAZORPAY", kind: plan.kind, amount: toDecimalString(plan.amount), status: { in: [...activeStatuses] } },
         orderBy: { createdAt: "desc" },
         select: { id: true, gatewayOrderId: true },
       });
       if (!concurrent) throw error;
       payment = concurrent;
     }
-    return { ok: true, data: { paymentId: payment.id, orderId: payment.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
+    return { ok: true, data: { paymentId: payment.id, orderId: payment.gatewayOrderId, amount, currency: "INR", keyId: razorpayKeyId(), kind: plan.kind, bookingReference: booking.reference, customerName: booking.customer.user.name, customerEmail: booking.customer.user.email } };
   } catch (error) {
     console.error("[payments] order creation failed", error);
     return { ok: false, error: "We couldn't start checkout. Please check payment settings or try again later." };
@@ -108,7 +126,7 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
   return prisma.$transaction(async (tx) => {
     const payment = await tx.payment.findFirst({
       where: { gateway: "RAZORPAY", gatewayOrderId: input.orderId },
-      select: { id: true, bookingId: true, status: true, amount: true, currency: true },
+      select: { id: true, bookingId: true, status: true, kind: true, amount: true, currency: true },
     });
     if (!payment) throw new Error("Payment order is not registered in Climento.");
     if (payment.currency !== input.currency || input.currency !== "INR" || Number(parseRupees(payment.amount.toString())) !== input.amount) throw new Error("Captured amount or currency does not match the registered payment order.");
@@ -156,15 +174,15 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
       userId: booking.customer.userId,
       type: "PAYMENT_RECEIVED",
       title: "Payment received",
-      body: "Your Climento booking deposit has been received and recorded.",
+      body: payment.kind === "BALANCE" ? "Your remaining booking balance has been received and recorded." : "Your Climento booking deposit has been received and recorded.",
       link: `/customer/bookings/${booking.id}`,
     });
     const professionalUserId = booking.provider?.userId ?? booking.agency?.ownerId;
     if (professionalUserId) await createInAppNotification(tx, {
       userId: professionalUserId,
       type: "PAYMENT_RECEIVED",
-      title: "Booking deposit received",
-      body: "The customer deposit for a booking has been captured.",
+      title: payment.kind === "BALANCE" ? "Booking balance received" : "Booking deposit received",
+      body: payment.kind === "BALANCE" ? "The customer has paid the remaining booking balance." : "The customer deposit for a booking has been captured.",
       link: booking.provider ? "/provider/bookings" : "/agency/bookings",
     });
     return { alreadyCaptured: false };

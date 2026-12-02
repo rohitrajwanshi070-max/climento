@@ -11,9 +11,9 @@ declare global {
   }
 }
 
-type Order = { paymentId: string; orderId: string; amount: number; currency: string; keyId: string; bookingReference: string; customerName: string; customerEmail: string };
+type Order = { paymentId: string; orderId: string; amount: number; currency: string; keyId: string; kind: "DEPOSIT" | "BALANCE"; bookingReference: string; customerName: string; customerEmail: string };
 
-export function RazorpayCheckout({ bookingId, amount }: { bookingId: string; amount: string }) {
+export function RazorpayCheckout({ bookingId, amount, kind }: { bookingId: string; amount: string; kind: "DEPOSIT" | "BALANCE" }) {
   const [loading, setLoading] = useState(false);
   const [scriptReady, setScriptReady] = useState(false);
   const [message, setMessage] = useState("");
@@ -28,12 +28,14 @@ export function RazorpayCheckout({ bookingId, amount }: { bookingId: string; amo
       const orderResponse = await fetch("/api/payments/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingId }) });
       const orderBody = await orderResponse.json() as Order & { error?: string };
       if (!orderResponse.ok) throw new Error(orderBody.error || "Unable to create payment order.");
+      if (orderBody.kind !== kind) throw new Error("Your payment amount has changed. Refresh this page before continuing.");
+      const paymentLabel = kind === "BALANCE" ? "booking balance" : "booking deposit";
       const checkout = new RazorpayConstructor({
         key: orderBody.keyId,
         amount: orderBody.amount,
         currency: orderBody.currency,
         name: "CLIMENTO",
-        description: `Booking deposit · ${orderBody.bookingReference}`,
+        description: `${paymentLabel} · ${orderBody.bookingReference}`,
         order_id: orderBody.orderId,
         prefill: { name: orderBody.customerName, email: orderBody.customerEmail },
         notes: { booking_reference: orderBody.bookingReference },
@@ -69,8 +71,8 @@ export function RazorpayCheckout({ bookingId, amount }: { bookingId: string; amo
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700"><CreditCard className="h-5 w-5" aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-lg font-extrabold text-midnight">Pay your booking deposit</h2>
-          <p className="mt-1 text-sm leading-6 text-slate-600">Pay {amount} securely through Razorpay. Your booking is confirmed after Climento receives capture confirmation.</p>
+          <h2 className="font-display text-lg font-extrabold text-midnight">{kind === "BALANCE" ? "Pay your remaining balance" : "Pay your booking deposit"}</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-600">Pay {amount} securely through Razorpay. Your payment is recorded only after Climento verifies capture confirmation.</p>
           <button type="button" onClick={startCheckout} disabled={loading || !scriptReady} className="mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-midnight px-6 text-sm font-bold text-white transition hover:bg-midnight/90 disabled:cursor-not-allowed disabled:opacity-60">
             {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CreditCard className="h-4 w-4" aria-hidden="true" />}
             {loading ? "Opening secure checkout..." : scriptReady ? `Pay ${amount}` : "Loading secure checkout..."}
