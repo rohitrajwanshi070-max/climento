@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { createInAppNotification } from "@/features/notifications/service";
 import { prisma } from "@/lib/prisma";
 import { parseRupees, toDecimalString } from "@/lib/money";
+import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import {
   createRazorpayOrder,
   createRazorpayRefund,
@@ -19,6 +20,31 @@ function paymentMethod(value: string | undefined) {
   if (value === "netbanking") return "NET_BANKING" as const;
   if (value === "wallet") return "WALLET" as const;
   return "OTHER" as const;
+}
+
+/** Persist a balanced, idempotent ledger posting inside the caller's DB transaction. */
+async function postLedgerMovement(
+  tx: Prisma.TransactionClient,
+  input: { sourceType: string; sourceId: string; description: string; amount: bigint; debitAccount: string; creditAccount: string },
+) {
+  const lines = buildBalancedLedgerLines(input.amount, input.debitAccount, input.creditAccount);
+  assertLedgerBalanced(lines);
+  await tx.ledgerTransaction.create({
+    data: {
+      sourceType: input.sourceType,
+      sourceId: input.sourceId,
+      description: input.description,
+      currency: "INR",
+      entries: {
+        create: lines.map((line) => ({
+          accountCode: line.accountCode,
+          direction: line.direction,
+          amount: toDecimalString(line.amount),
+          currency: "INR",
+        })),
+      },
+    },
+  });
 }
 
 export async function createBookingPaymentOrder(userId: string, bookingId: string): Promise<Result<{
@@ -91,6 +117,17 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
       data: { gatewayPaymentId: input.paymentId, status: "CAPTURED", method: paymentMethod(input.method), capturedAt: new Date(), failureReason: null },
     });
     if (changed.count === 0) return { alreadyCaptured: true };
+
+    // Customer funds are recorded as a liability until fulfillment/refund rules
+    // determine the final provider and platform allocation.
+    await postLedgerMovement(tx, {
+      sourceType: "PAYMENT_CAPTURE",
+      sourceId: payment.id,
+      description: "Razorpay payment captured for booking " + payment.bookingId,
+      amount: parseRupees(payment.amount.toString()),
+      debitAccount: "RAZORPAY_CLEARING",
+      creditAccount: "BOOKING_FUNDS_PAYABLE",
+    });
 
     const booking = await tx.booking.findUnique({
       where: { id: payment.bookingId },
@@ -204,6 +241,14 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
           });
           if (claimed.count === 0) return;
           if (processed) {
+            await postLedgerMovement(tx, {
+              sourceType: "REFUND_PROCESSED",
+              sourceId: refund.id,
+              description: "Razorpay refund processed for booking " + refund.bookingId,
+              amount: parseRupees(refund.amount.toString()),
+              debitAccount: "BOOKING_FUNDS_PAYABLE",
+              creditAccount: "RAZORPAY_CLEARING",
+            });
             const payment = await tx.payment.findUniqueOrThrow({ where: { id: refund.paymentId }, select: { amount: true, amountRefunded: true } });
             const nextRefunded = payment.amountRefunded.add(refund.amount);
             const fullyRefunded = nextRefunded.greaterThanOrEqualTo(payment.amount);
