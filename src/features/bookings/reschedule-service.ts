@@ -11,6 +11,9 @@ const PAYMENT_REVIEW_STATES = ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "
 export async function createCustomerRescheduleRequest(userId: string, input: CustomerRescheduleRequestInput): Promise<Result> {
   try {
     return await prisma.$transaction(async (tx) => {
+      // Serialize reschedule submissions for this booking. Without this lock,
+      // concurrent requests could both observe no pending request and create duplicates.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${input.bookingId} FOR UPDATE`);
       const booking = await tx.booking.findFirst({
         where: { id: input.bookingId, customer: { userId } },
         select: { id: true, reference: true, providerId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } } },
