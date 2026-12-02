@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
-import { addDisputeMessageAction, updateDisputeAction } from "@/features/disputes/actions";
+import { updateDisputeAction } from "@/features/disputes/actions";
 
 type DisputeItem = {
   id: string;
@@ -49,21 +49,6 @@ function DisputeDecisionForm({ dispute }: { dispute: DisputeItem }) {
 }
 
 
-function DisputeResponseForm({ disputeId }: { disputeId: string }) {
-  const [state, action] = useActionState(addDisputeMessageAction, initialFormState);
-  return (
-    <form action={action} className="mt-4 space-y-3 rounded-xl border border-midnight/10 p-4">
-      <input type="hidden" name="disputeId" value={disputeId} />
-      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Add party response / evidence notes</p>
-      <textarea name="body" rows={3} minLength={20} maxLength={4000} required placeholder="Write your response with relevant facts (20–4000 characters)." className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2.5 text-sm text-midnight" />
-      <textarea name="evidenceNotes" rows={2} maxLength={4000} placeholder="Evidence references or details (e.g. delivery date, agreed package, message timestamps). Do not paste passwords or payment credentials." className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2.5 text-sm text-midnight" />
-      {state.error ? <FormAlert tone="error">{state.error}</FormAlert> : null}
-      {state.success ? <FormAlert tone="success">{state.success}</FormAlert> : null}
-      <SubmitButton pendingLabel="Adding response...">Add response</SubmitButton>
-    </form>
-  );
-}
-
 function label(value: string) {
   return value.replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -103,7 +88,6 @@ export function AdminDisputeList({ disputes }: { disputes: DisputeItem[] }) {
               ))}
             </section>
           ) : null}
-          <DisputeResponseForm disputeId={dispute.id} />
           <DisputeDecisionForm dispute={dispute} />
         </article>
       ))}
