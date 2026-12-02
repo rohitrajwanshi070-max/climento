@@ -440,7 +440,7 @@ export async function getAdminPaymentWebhookOverview() {
     },
   });
   const staleBefore = Date.now() - 15 * 60 * 1000;
-  return events.map((event) => ({
+  return events.map((event): (typeof event & { state: "FAILED" | "STALE" | "PROCESSING" | "RECEIVED" }) => ({
     ...event,
     state: event.error
       ? "FAILED"
