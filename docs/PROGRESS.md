@@ -307,3 +307,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - A duplicate delivery that cannot acquire an active processing lease is no longer acknowledged with HTTP 200 while the original event remains unfinished.
 - The processor re-reads the event: it acknowledges only if the other worker has already persisted `processedAt`; otherwise it raises a retryable error so the webhook route returns HTTP 500 and Razorpay can retry after the lease owner finishes or its lease expires.
 - Added unit coverage for claimed, already-completed and still-in-flight outcomes. This avoids losing the only retry after a worker crash during an active lease.
+
+### Refund webhook payment binding (Dec 2, 2026)
+- Refund webhook processing now requires the gateway refund entity to include the exact linked Razorpay payment ID, INR currency and integer-paise amount reserved in Climento.
+- The processor compares those values against the locked refund and its linked payment before changing refund/payment/booking state or posting the refund ledger movement. Missing or mismatched fields remain an unprocessed admin exception rather than being accepted as a successful refund.
+- Added unit tests for exact matches, wrong payment IDs, missing currency/amount, non-INR currency and amount mismatches.
