@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideWebhookClaim, isSameWebhookEvent } from "@/lib/payment-webhook";
+import { decideWebhookClaim, isSameWebhookEvent, matchesRefundWebhook } from "@/lib/payment-webhook";
 
 describe("Razorpay webhook event identity", () => {
   it("accepts an identical event redelivery", () => {
@@ -65,7 +65,6 @@ describe("Razorpay refund webhook matching", () => {
   };
 
   it("accepts the exact linked payment and refund amount", async () => {
-    const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
     expect(matchesRefundWebhook(valid)).toBe(true);
   });
 
