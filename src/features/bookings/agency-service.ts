@@ -32,6 +32,8 @@ export async function createAgencyBookingRequest(userId: string, input: BookingR
         select: { id: true, name: true, tier: true, price: true, currency: true, inclusions: true, service: { select: { id: true, title: true, agencyId: true, agency: { select: { id: true, ownerId: true, name: true, commissionRateOverride: true } } } } },
       });
       if (!pkg?.service.agencyId || !pkg.service.agency) return { ok: false as const, error: "This agency package is no longer available. Refresh and try again." };
+      // Serialize agency calendar creation with incoming booking requests.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${pkg.service.agencyId} FOR UPDATE`);
       const initial = await tx.availability.findFirst({ where: { id: input.availabilitySlotId, agencyId: pkg.service.agencyId, status: "AVAILABLE", startsAt: { gt: new Date() } }, select: { id: true } });
       if (!initial) return { ok: false as const, error: "That time is no longer available. Refresh and choose another slot." };
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${initial.id} FOR UPDATE`);
