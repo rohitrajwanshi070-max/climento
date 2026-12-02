@@ -418,7 +418,6 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
             }
           }
         });
-      }
     }
     await prisma.paymentWebhookEvent.update({ where: { id: event.id }, data: { processedAt: new Date(), processingAt: null, error: null } });
   } catch (error) {
