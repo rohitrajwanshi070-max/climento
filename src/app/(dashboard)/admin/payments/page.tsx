@@ -1,11 +1,11 @@
 import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { AdminPaymentOverview } from "@/components/dashboard/admin-payment-overview";
-import { getAdminPaymentOverview, getAdminPaymentWebhookOverview } from "@/features/payments/service";
+import { getAdminPaymentOverview, getAdminPaymentWebhookOverview, getAdminPaymentLedgerReconciliation } from "@/features/payments/service";
 import { requireRole } from "@/lib/auth/guards";
 
 export default async function AdminPaymentsPage() {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  const [payments, webhookEvents] = await Promise.all([getAdminPaymentOverview(), getAdminPaymentWebhookOverview()]);
+  const [payments, webhookEvents, reconciliation] = await Promise.all([getAdminPaymentOverview(), getAdminPaymentWebhookOverview(), getAdminPaymentLedgerReconciliation()]);
   return (
     <DashboardHome
       roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"}
@@ -14,7 +14,7 @@ export default async function AdminPaymentsPage() {
       nextStepTitle="Payment operations"
       nextStepDescription={`${payments.length} recent payment record(s). Refund requests are sent to Razorpay and finalized by signed webhook events.`}
     >
-      <AdminPaymentOverview payments={payments} webhookEvents={webhookEvents} />
+      <AdminPaymentOverview payments={payments} webhookEvents={webhookEvents} reconciliation={reconciliation} />
     </DashboardHome>
   );
 }
