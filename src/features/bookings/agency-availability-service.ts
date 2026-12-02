@@ -21,21 +21,38 @@ export async function listAgencyAvailability(userId: string) {
   return { slots, agencyId: agency.id };
 }
 export async function createAgencyAvailability(userId: string, input: Input) {
-  const agency = await agencyFor(userId); if (!agency) return { ok: false as const, error: "You do not have permission to manage agency availability." };
   const startsAt = ist(input.date, input.startTime), endsAt = ist(input.date, input.endTime);
   if (startsAt <= new Date()) return { ok: false as const, error: "Choose a future date and time." };
-  const [overlap, booking] = await Promise.all([
-    prisma.availability.findFirst({ where: { agencyId: agency.id, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } }, select: { id: true } }),
-    prisma.booking.findFirst({ where: { agencyId: agency.id, status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: endsAt }, endAt: { gt: startsAt } }, select: { id: true } }),
-  ]);
-  if (overlap) return { ok: false as const, error: "This time overlaps another agency calendar entry." };
-  if (booking) return { ok: false as const, error: "A booking already occupies this time." };
-  await prisma.availability.create({ data: { agencyId: agency.id, startsAt, endsAt, status: input.status, note: input.note.trim() || null } });
-  return { ok: true as const };
+  return prisma.$transaction(async (tx) => {
+    const agency = await tx.agency.findFirst({
+      where: { isActive: true, OR: [{ ownerId: userId }, { members: { some: { userId, status: "ACTIVE" } } }] },
+      select: { id: true, ownerId: true, members: { where: { userId, status: "ACTIVE" }, take: 1, select: { role: true, status: true, permissions: true } } },
+    });
+    if (!agency) return { ok: false as const, error: "You do not have permission to manage agency availability." };
+    if (agency.ownerId !== userId) {
+      const member = agency.members[0];
+      if (!member || !agencyMemberCan({ agencyId: agency.id, status: member.status, role: member.role, permissions: member.permissions }, agency.id, "agency.bookings.assign")) {
+        return { ok: false as const, error: "You do not have permission to manage agency availability." };
+      }
+    }
+    // Shared with agency booking-request creation to prevent a new slot from
+    // overlapping a request inserted at the same time.
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${agency.id} FOR UPDATE`);
+    const [overlap, booking] = await Promise.all([
+      tx.availability.findFirst({ where: { agencyId: agency.id, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } }, select: { id: true } }),
+      tx.booking.findFirst({ where: { agencyId: agency.id, status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: endsAt }, endAt: { gt: startsAt } }, select: { id: true } }),
+    ]);
+    if (overlap) return { ok: false as const, error: "This time overlaps another agency calendar entry." };
+    if (booking) return { ok: false as const, error: "A booking already occupies this time." };
+    await tx.availability.create({ data: { agencyId: agency.id, startsAt, endsAt, status: input.status, note: input.note.trim() || null } });
+    return { ok: true as const };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }
+
 export async function deleteAgencyAvailability(userId: string, slotId: string) {
   const agency = await agencyFor(userId); if (!agency) return { ok: false as const, error: "You do not have permission to manage agency availability." };
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${agency.id} FOR UPDATE`);
     const slot = await tx.availability.findFirst({ where: { id: slotId, agencyId: agency.id, startsAt: { gt: new Date() }, status: { not: "BOOKED" } }, select: { id: true, startsAt: true, endsAt: true } });
     if (!slot) return { ok: false as const, error: "This calendar entry cannot be removed." };
     await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${slot.id} FOR UPDATE`);
