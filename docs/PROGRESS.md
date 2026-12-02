@@ -286,3 +286,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - The actor, payment/refund references, reserved amount and admin reason are retained even if the subsequent Razorpay API request times out or its response cannot be persisted.
 - Existing post-gateway audit event remains the separate record of the gateway refund reference after Climento receives and stores it.
 - This records the decision and reservation; it is not proof that Razorpay accepted or completed the refund.
+
+### Capture concurrency recheck (Dec 2, 2026)
+- Capture processing now locks the booking first and the payment row second, then reloads the payment status and registered Razorpay payment ID inside the transaction before deciding whether a delivery is a replay or a conflict.
+- This closes the stale-read race where checkout verification and a webhook could concurrently process the same order with different gateway payment IDs; the second delivery now becomes a manual-review exception instead of being silently acknowledged.
+- The booking lock also serializes outstanding-balance validation, while the payment lock protects replay identity and capture state. An unexpected failed conditional update now raises an exception rather than being reported as an ordinary duplicate.
