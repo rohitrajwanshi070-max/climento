@@ -256,3 +256,11 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Extracted reusable CSV cell escaping and row serialization into `src/lib/csv.ts`.
 - Spreadsheet formula neutralization now handles formula markers after leading whitespace/control characters and leading tab/CR/LF, alongside standard quote/comma escaping.
 - Added unit tests for formula prefixes, CSV quoting, line endings and empty cells; payout export now uses the tested serializer.
+
+
+
+## In-memory rate limiter resource hardening — 2 December 2026
+- Bounded the in-process fixed-window limiter to 20,000 distinct keys by default; when full, it first sweeps expired buckets and then evicts the oldest active bucket only when necessary.
+- Added validation for positive safe-integer limits/windows/capacity and rejected empty limiter keys.
+- Added deterministic unit coverage for capacity eviction, expired-bucket sweeping and invalid configuration.
+- Important deployment boundary: this remains a per-process limiter. The cap protects process memory; it does not provide shared counters or cross-instance abuse protection. A shared atomic store is still required before multi-instance production.
