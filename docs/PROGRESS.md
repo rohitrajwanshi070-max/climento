@@ -272,3 +272,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Same-payment webhook retries remain safe no-ops. A second/different payment ID (including legacy captured rows without a stored gateway payment ID) is rejected and left as an unprocessed webhook exception for admin review instead of being silently acknowledged as an ordinary duplicate.
 - Added unit tests for same-ID replays, conflicting IDs, legacy records and uncaptured payments.
 - This flags a possible duplicate customer charge; it does not automatically issue a refund. Support/admin must verify the second gateway payment and resolve it through the approved refund process.
+
+
+### Stale refund exception queue (Dec 2, 2026)
+- Added a read-only admin queue for refund reservations that remain PENDING or PROCESSING for more than 15 minutes.
+- Highlights old reservations with no linked Razorpay refund ID as NEEDS_REVIEW; those may represent a gateway request that succeeded while the Climento database update failed.
+- Shows booking reference, amount, internal payment/refund references, gateway refund reference when available, reason and last update time. No bank details, gateway secrets or raw webhook payloads are exposed.
+- The queue is an operational warning only. It does not retry, cancel, create a second refund or assert that money moved. Admin must verify the Razorpay dashboard before any manual recovery.
