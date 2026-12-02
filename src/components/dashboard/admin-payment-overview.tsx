@@ -47,6 +47,52 @@ function RefundForm({ payment }: { payment: PaymentRow }) {
   );
 }
 
+
+type RefundExceptionRow = {
+  id: string;
+  paymentId: string;
+  bookingId: string;
+  amount: string;
+  status: string;
+  gatewayRefundId: string | null;
+  reason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  booking: { reference: string };
+  state: "STALE" | "NEEDS_REVIEW";
+};
+
+function RefundExceptionOverview({ refunds }: { refunds: RefundExceptionRow[] }) {
+  return (
+    <section className="mb-8 rounded-2xl border border-amber-200 bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-display text-lg font-extrabold text-midnight">Refund exception queue</h2>
+          <p className="mt-1 text-sm text-slate-600">Pending or processing refunds older than 15 minutes. Verify the Razorpay dashboard before retrying or creating another refund.</p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${refunds.length ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`}>{refunds.length} needs attention</span>
+      </div>
+      {!refunds.length ? <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">No stale refund reservations found.</p> : (
+        <div className="mt-4 space-y-3">
+          {refunds.map((refund) => (
+            <article key={refund.id} className="rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-midnight">{refund.booking.reference} · {rupees(refund.amount)}</p>
+                <span className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${refund.state === "NEEDS_REVIEW" ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-800"}`}>{refund.state.replaceAll("_", " ")}</span>
+              </div>
+              <p className="mt-1 text-xs text-slate-600">Status: {refund.status} · Last updated {new Date(refund.updatedAt).toLocaleString("en-IN")}</p>
+              <p className="mt-1 break-all font-mono text-[11px] text-slate-500">Refund record: {refund.id} · Payment: {refund.paymentId}</p>
+              <p className="mt-1 break-all font-mono text-[11px] text-slate-500">Gateway refund: {refund.gatewayRefundId ?? "Not linked in Climento"}</p>
+              {refund.reason ? <p className="mt-2 text-xs text-slate-600">Reason: {refund.reason}</p> : null}
+              <p className="mt-2 text-xs font-semibold text-rose-800">Do not issue a second refund until the first request is checked in Razorpay.</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 type WebhookEventRow = {
   id: string;
   eventId: string;
@@ -86,10 +132,11 @@ function WebhookEventOverview({ events }: { events: WebhookEventRow[] }) {
   );
 }
 
-export function AdminPaymentOverview({ payments, webhookEvents, reconciliation }: { payments: PaymentRow[]; webhookEvents: WebhookEventRow[]; reconciliation: { checked: number; issues: { paymentId: string; code: string }[] } }) {
+export function AdminPaymentOverview({ payments, webhookEvents, refundExceptions, reconciliation }: { payments: PaymentRow[]; webhookEvents: WebhookEventRow[]; refundExceptions: RefundExceptionRow[]; reconciliation: { checked: number; issues: { paymentId: string; code: string }[] } }) {
   return (
     <div className="mt-8">
       <ReconciliationOverview checked={reconciliation.checked} issues={reconciliation.issues} />
+      <RefundExceptionOverview refunds={refundExceptions} />
       <WebhookEventOverview events={webhookEvents} />
       {!payments.length ? <div className="rounded-2xl border border-midnight/10 bg-white p-8 text-sm text-slate-600">No payment records yet. Accepted bookings will appear here after a customer starts checkout.</div> : (
       <div className="space-y-4">
