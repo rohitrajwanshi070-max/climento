@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { evaluatePayoutEligibility } from "@/lib/payout-eligibility";
+import { evaluatePayoutEligibility, matchesBookingCompletionAllocation } from "@/lib/payout-eligibility";
 
 const valid = {
   grossAmount: "25000.00",
   commissionAmount: "2500.00",
   capturedNetAmount: "25000.00",
   hasVerifiedDestination: true,
+  hasValidCompletionAllocation: true,
 };
 
 describe("evaluatePayoutEligibility", () => {
@@ -44,6 +45,36 @@ describe("evaluatePayoutEligibility", () => {
       eligible: false,
       reason: "No positive partner payable remains for this booking.",
       netAmount: "0.00",
+    });
+  });
+});
+
+
+describe("booking completion ledger allocation", () => {
+  const allocation = {
+    totalAmount: "25000.00",
+    commissionAmount: "2500.00",
+    entries: [
+      { accountCode: "BOOKING_FUNDS_PAYABLE", direction: "DEBIT" as const, amount: "25000.00" },
+      { accountCode: "PLATFORM_COMMISSION_REVENUE", direction: "CREDIT" as const, amount: "2500.00" },
+      { accountCode: "SERVICE_PARTNER_PAYABLE", direction: "CREDIT" as const, amount: "22500.00" },
+    ],
+  };
+
+  it("accepts the exact balanced completion allocation", () => {
+    expect(matchesBookingCompletionAllocation(allocation)).toBe(true);
+  });
+
+  it("rejects missing, duplicate, misdirected or mismatched ledger entries", () => {
+    expect(matchesBookingCompletionAllocation({ ...allocation, entries: allocation.entries.slice(0, 2) })).toBe(false);
+    expect(matchesBookingCompletionAllocation({ ...allocation, entries: [...allocation.entries, allocation.entries[2]!] })).toBe(false);
+    expect(matchesBookingCompletionAllocation({ ...allocation, entries: allocation.entries.map((entry) => entry.accountCode === "SERVICE_PARTNER_PAYABLE" ? { ...entry, amount: "22499.99" } : entry) })).toBe(false);
+  });
+
+  it("blocks payout readiness when the allocation ledger is missing", () => {
+    expect(evaluatePayoutEligibility({ ...valid, hasValidCompletionAllocation: false })).toMatchObject({
+      eligible: false,
+      reason: "Booking completion ledger allocation is missing or inconsistent.",
     });
   });
 });
