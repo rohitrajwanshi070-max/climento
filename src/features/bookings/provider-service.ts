@@ -134,27 +134,38 @@ export async function decideProviderBooking(
       if (competingRequests.length) {
         const rejectedAt = new Date();
         const competingIds = competingRequests.map((request) => request.id);
-        await tx.booking.updateMany({
-          where: { id: { in: competingIds }, status: "PENDING" },
-          data: { status: "REJECTED", rejectedAt },
-        });
-        await tx.bookingHistory.createMany({
-          data: competingIds.map((bookingId) => ({
-            bookingId,
-            fromStatus: "PENDING" as const,
-            toStatus: "REJECTED" as const,
-            actorId: userId,
-            note: "Another customer request for this time was accepted",
-          })),
-        });
-        for (const request of competingRequests) {
-          await createInAppNotification(tx, {
-            userId: request.customer.userId,
-            type: "BOOKING_REJECTED",
-            title: "Time slot no longer available",
-            body: "Another request for this time was accepted by the professional. Please choose another available time.",
-            link: `/customer/bookings/${request.id}`,
+        // UPDATE ... RETURNING is the source of truth: only rows that were
+        // still PENDING receive a rejection history entry or customer notice.
+        const rejectedRows = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+          UPDATE "Booking"
+          SET "status" = 'REJECTED', "rejectedAt" = ${rejectedAt}, "updatedAt" = ${rejectedAt}
+          WHERE "id" IN (${Prisma.join(competingIds)}) AND "status" = 'PENDING'
+          RETURNING "id"
+        `);
+        const rejectedIds = rejectedRows.map((row) => row.id);
+        if (rejectedIds.length) {
+          await tx.bookingHistory.createMany({
+            data: rejectedIds.map((bookingId) => ({
+              bookingId,
+              fromStatus: "PENDING" as const,
+              toStatus: "REJECTED" as const,
+              actorId: userId,
+              note: "Another customer request for this time was accepted",
+            })),
           });
+          const rejectedRequests = await tx.booking.findMany({
+            where: { id: { in: rejectedIds } },
+            select: { id: true, customer: { select: { userId: true } } },
+          });
+          for (const request of rejectedRequests) {
+            await createInAppNotification(tx, {
+              userId: request.customer.userId,
+              type: "BOOKING_REJECTED",
+              title: "Time slot no longer available",
+              body: "Another request for this time was accepted by the professional. Please choose another available time.",
+              link: `/customer/bookings/${request.id}`,
+            });
+          }
         }
       }
 
