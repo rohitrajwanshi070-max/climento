@@ -18,3 +18,12 @@ export const updateDisputeSchema = z.object({
 
 export type OpenDisputeInput = z.infer<typeof openDisputeSchema>;
 export type UpdateDisputeInput = z.infer<typeof updateDisputeSchema>;
+
+
+export const disputeMessageSchema = z.object({
+  disputeId: z.string().trim().min(1).max(64),
+  body: z.string().trim().min(20, "Please provide at least 20 characters.").max(4000),
+  evidenceNotes: z.string().trim().max(4000).optional().default(""),
+});
+
+export type DisputeMessageInput = z.infer<typeof disputeMessageSchema>;
