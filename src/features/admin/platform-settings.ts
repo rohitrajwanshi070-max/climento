@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { formatBasisPoints } from "@/lib/platform-settings-values";
 
 export const DEFAULT_COMMISSION_BPS = 1000;
 export const DEFAULT_DEPOSIT_BPS = 3000;
@@ -10,18 +11,6 @@ function readBasisPoints(value: Prisma.JsonValue | undefined, fallback: number):
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 10_000
     ? value
     : fallback;
-}
-
-export function parsePercentInput(value: string): number | null {
-  const normalized = value.trim();
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(normalized)) return null;
-  const [whole, fraction = ""] = normalized.split(".");
-  const basisPoints = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
-  return Number.isSafeInteger(basisPoints) && basisPoints <= 10_000 ? basisPoints : null;
-}
-
-export function formatBasisPoints(value: number): string {
-  return (value / 100).toFixed(2);
 }
 
 export async function getPlatformSettings() {
