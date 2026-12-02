@@ -9,7 +9,7 @@ describe("platform percentage settings", () => {
     ["10.00", 1000],
     ["100", 10_000],
     [" 12.50 ", 1250],
-  ])("converts %s percent to integer basis points", (value, expected) => {
+  ] as const)("converts %s percent to integer basis points", (value, expected) => {
     expect(parsePercentInput(value)).toBe(expected);
   });
 
