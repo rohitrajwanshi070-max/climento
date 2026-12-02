@@ -451,3 +451,28 @@ export async function getAdminPaymentWebhookOverview() {
           : "RECEIVED",
   }));
 }
+
+import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
+
+/**
+ * Read-only reconciliation of recent captured payments/refunds against immutable ledger postings.
+ * This is an internal consistency check, not a live gateway settlement reconciliation.
+ */
+export async function getAdminPaymentLedgerReconciliation() {
+  const payments = await prisma.payment.findMany({
+    where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } },
+    orderBy: { updatedAt: "desc" }, take: 100,
+    select: { id: true, status: true, amount: true, amountRefunded: true, refunds: { select: { id: true, amount: true, status: true } } },
+  });
+  const paymentIds = payments.map((payment) => payment.id);
+  const refundIds = payments.flatMap((payment) => payment.refunds.map((refund) => refund.id));
+  const transactions = paymentIds.length || refundIds.length ? await prisma.ledgerTransaction.findMany({
+    where: { OR: [{ sourceType: "PAYMENT_CAPTURE", sourceId: { in: paymentIds } }, { sourceType: "REFUND_PROCESSED", sourceId: { in: refundIds } }] },
+    select: { sourceType: true, sourceId: true, entries: { select: { accountCode: true, direction: true, amount: true } } },
+  }) : [];
+  const issues = evaluatePaymentLedgerReconciliation(
+    payments.map((payment) => ({ id: payment.id, status: payment.status, amount: payment.amount.toString(), amountRefunded: payment.amountRefunded.toString(), refunds: payment.refunds.map((refund) => ({ id: refund.id, amount: refund.amount.toString(), status: refund.status })) })),
+    transactions.map((transaction) => ({ sourceType: transaction.sourceType, sourceId: transaction.sourceId, entries: transaction.entries.map((entry) => ({ accountCode: entry.accountCode, direction: entry.direction, amount: entry.amount.toString() })) })),
+  );
+  return { checked: payments.length, issues };
+}
