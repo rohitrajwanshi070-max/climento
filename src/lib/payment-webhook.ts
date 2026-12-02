@@ -28,3 +28,14 @@ export function isSameWebhookEvent(input: {
   return input.storedEventType === input.incomingEventType
     && canonicalJson(input.storedPayload) === canonicalJson(input.incomingPayload);
 }
+
+export type WebhookClaimDecision = "PROCESS" | "ACKNOWLEDGE" | "RETRY";
+
+/** Never acknowledge an unprocessed event merely because another worker owns its lease. */
+export function decideWebhookClaim(input: {
+  claimed: boolean;
+  processedAt: boolean;
+}): WebhookClaimDecision {
+  if (input.processedAt) return "ACKNOWLEDGE";
+  return input.claimed ? "PROCESS" : "RETRY";
+}
