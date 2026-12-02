@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { canTransition } from "@/constants/booking";
+import { BOOKING_PAYMENT_REVIEW_STATUSES, hasPositiveBookingPayment } from "@/lib/booking-payment-safety";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import type { CustomerBookingCancellationInput } from "./customer-cancellation-schemas";
@@ -47,11 +48,11 @@ export async function cancelCustomerBooking(
       const activePayment = await tx.payment.findFirst({
         where: {
           bookingId: initial.id,
-          status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED", "CAPTURED", "PARTIALLY_REFUNDED"] },
+          status: { in: [...BOOKING_PAYMENT_REVIEW_STATUSES] },
         },
         select: { id: true },
       });
-      if (activePayment || Number(initial.amountPaid.toString()) > 0) {
+      if (activePayment || hasPositiveBookingPayment(initial.amountPaid.toString())) {
         return { ok: false as const, error: "This booking has a payment that needs to be checked. Please contact Climento support so the payment or refund is handled safely." };
       }
 
@@ -97,7 +98,7 @@ export async function cancelCustomerBooking(
       if (current.startAt <= new Date()) {
         return { ok: false as const, error: "An event that has already started cannot be cancelled online. Please contact support." };
       }
-      if (Number(current.amountPaid.toString()) > 0) {
+      if (hasPositiveBookingPayment(current.amountPaid.toString())) {
         return { ok: false as const, error: "A payment was recorded for this booking. Please contact Climento support for a safe cancellation and refund review." };
       }
       if (current.status === "ACCEPTED" && !availabilityId) {
@@ -115,7 +116,7 @@ export async function cancelCustomerBooking(
       const paymentAfterLock = await tx.payment.findFirst({
         where: {
           bookingId: current.id,
-          status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED", "CAPTURED", "PARTIALLY_REFUNDED"] },
+          status: { in: [...BOOKING_PAYMENT_REVIEW_STATUSES] },
         },
         select: { id: true },
       });
