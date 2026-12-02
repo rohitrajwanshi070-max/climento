@@ -337,10 +337,12 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
         }
         await recordCapturedPayment({ orderId: entity.order_id, paymentId: entity.id, amount: entity.amount, currency: entity.currency, method: entity.method });
       } else {
-        await prisma.payment.updateMany({
-          where: { gateway: "RAZORPAY", gatewayOrderId: entity.order_id, status: { in: ["CREATED", "PENDING", "AUTHORIZED"] } },
-          data: { status: "FAILED", failureReason: "Payment failed at Razorpay." },
-        });
+        // Razorpay's payment.failed event describes one payment attempt, not
+        // the entire order. The customer may retry the same order or another
+        // attempt may already be AUTHORIZED. Marking the order FAILED here can
+        // overwrite that valid state and make checkout verification stale.
+        // Keep the order state unchanged; the signed webhook event itself is
+        // retained in PaymentWebhookEvent for support/audit investigation.
       }
     }
     if (eventType === "refund.processed" || eventType === "refund.failed") {
