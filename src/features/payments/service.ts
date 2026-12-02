@@ -412,6 +412,17 @@ export async function issueAdminRefund(adminId: string, paymentId: string, reaso
       const refundable = payment.amount.sub(payment.amountRefunded).sub(reserved);
       if (!refundable.greaterThan(0)) throw new Error("No refundable balance remains for this payment.");
       const refund = await tx.refund.create({ data: { paymentId: payment.id, bookingId: payment.bookingId, amount: refundable, status: "PENDING", reason, requestedById: adminId } });
+      // Record the admin decision atomically with the reserved refund. This
+      // audit survives gateway timeouts and later manual exception handling.
+      await tx.auditLog.create({
+        data: {
+          actorId: adminId,
+          action: "payment.refund.reserved",
+          entityType: "Payment",
+          entityId: payment.id,
+          metadata: { refundId: refund.id, amount: refundable.toString(), reason },
+        },
+      });
       return { id: refund.id, gatewayPaymentId: payment.gatewayPaymentId, amount: refundable };
     });
     const response = await createRazorpayRefund(reservation.gatewayPaymentId, Number(parseRupees(reservation.amount.toString())), reason);
