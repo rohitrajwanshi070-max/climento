@@ -8,6 +8,7 @@ import { isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
 import { decideCaptureReplay } from "@/lib/payment-capture";
+import { isSameWebhookEvent } from "@/lib/payment-webhook";
 import {
   createRazorpayOrder,
   createRazorpayRefund,
@@ -272,7 +273,10 @@ export async function verifyCustomerCheckout(userId: string, input: { orderId: s
 }
 
 export async function processRazorpayWebhookEvent(eventId: string, eventType: string, payload: Prisma.InputJsonValue) {
-  const existing = await prisma.paymentWebhookEvent.findUnique({ where: { gateway_eventId: { gateway: "RAZORPAY", eventId } }, select: { id: true, processedAt: true, processingAt: true } });
+  const existing = await prisma.paymentWebhookEvent.findUnique({ where: { gateway_eventId: { gateway: "RAZORPAY", eventId } }, select: { id: true, eventType: true, payload: true, processedAt: true, processingAt: true } });
+  if (existing && !isSameWebhookEvent({ storedEventType: existing.eventType, storedPayload: existing.payload, incomingEventType: eventType, incomingPayload: payload })) {
+    throw new Error("Razorpay reused a webhook event ID with different event content. Manual review is required.");
+  }
   if (existing?.processedAt) return;
   let event;
   try {
@@ -283,9 +287,12 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
     // acknowledge it when another worker has actually finished processing it.
     event = await prisma.paymentWebhookEvent.findUnique({
       where: { gateway_eventId: { gateway: "RAZORPAY", eventId } },
-      select: { id: true, processedAt: true, processingAt: true },
+      select: { id: true, eventType: true, payload: true, processedAt: true, processingAt: true },
     });
     if (!event) throw error;
+    if (!isSameWebhookEvent({ storedEventType: event.eventType, storedPayload: event.payload, incomingEventType: eventType, incomingPayload: payload })) {
+      throw new Error("Razorpay reused a webhook event ID with different event content. Manual review is required.");
+    }
     if (event.processedAt) return;
   }
   // Claim this delivery atomically. A duplicate request must not process an
