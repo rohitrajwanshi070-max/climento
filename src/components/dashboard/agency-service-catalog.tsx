@@ -35,7 +35,7 @@ function PackageCreator({ serviceId }: { serviceId: string }) {
    <TextField label="Edited photos" name="editedPhotos" placeholder="300" inputMode="numeric"/>
    <TextField label="Videos delivered" name="videosDelivered" placeholder="1" inputMode="numeric"/>
    <TextField label="Albums" name="albums" defaultValue="0" inputMode="numeric"/>
-  </div><div><label className="text-sm font-medium" htmlFor={`agency-inclusions-${serviceId}`}>What's included (one per line)</label><textarea id={`agency-inclusions-${serviceId}`} name="inclusions" rows={3} className="mt-1 w-full rounded-lg border border-midnight/20 px-3 py-2 text-sm"/></div><SubmitButton>Add package</SubmitButton>
+  </div><div><label className="text-sm font-medium" htmlFor={`agency-inclusions-${serviceId}`}>What&apos;s included (one per line)</label><textarea id={`agency-inclusions-${serviceId}`} name="inclusions" rows={3} className="mt-1 w-full rounded-lg border border-midnight/20 px-3 py-2 text-sm"/></div><SubmitButton>Add package</SubmitButton>
  </form></details>;
 }
 export function AgencyServiceCatalog({ categories, services }: { categories: Category[]; services: Service[] }) {
