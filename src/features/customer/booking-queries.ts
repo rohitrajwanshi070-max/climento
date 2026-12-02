@@ -27,7 +27,7 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
       updatedAt: true,
       service: { select: { title: true } },
       review: { select: { id: true, rating: true, title: true, body: true, status: true, createdAt: true } },
-      disputes: { orderBy: { createdAt: "desc" }, take: 5, select: { id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, updatedAt: true } },
+      disputes: { orderBy: { createdAt: "desc" }, take: 5, select: { id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, updatedAt: true, messages: { orderBy: { createdAt: "asc" }, take: 50, select: { id: true, body: true, evidenceNotes: true, createdAt: true, author: { select: { name: true, role: true } } } } } },
       servicePackage: { select: { name: true } },
       provider: { select: { displayName: true, slug: true, contactPhone: true, availability: { where: { status: "AVAILABLE", startsAt: { gt: new Date() } }, orderBy: { startsAt: "asc" }, take: 30, select: { id: true, startsAt: true, endsAt: true } } } },
       agency: { select: { name: true, slug: true, contactPhone: true } },
