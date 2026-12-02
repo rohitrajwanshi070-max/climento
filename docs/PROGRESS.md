@@ -343,3 +343,4 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Admin dispute inbox now shows active, overdue and urgent counts plus per-dispute age/attention labels.
 - Added unit coverage for all SLA bands, resolved disputes and future timestamps.
 - SLA labels are operational prioritization only; they do not automatically resolve disputes, change booking/payment state or initiate refunds.
+- Administrative dispute decisions now notify both the customer who opened the dispute and the provider account or agency owner, using role-appropriate dashboard links. Notifications are created in the same database transaction as the decision and audit record.
