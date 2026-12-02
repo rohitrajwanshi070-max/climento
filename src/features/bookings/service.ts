@@ -61,6 +61,9 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
         return { ok: false as const, error: "This package is no longer available. Refresh the professional's page and try another package." };
       }
 
+      // Serialize calendar creation with booking requests for this provider.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Provider" WHERE "id" = ${packageRecord.service.providerId} FOR UPDATE`);
+
       const initialSlot = await tx.availability.findFirst({
         where: {
           id: input.availabilitySlotId,
