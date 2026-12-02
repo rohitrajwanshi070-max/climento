@@ -77,6 +77,11 @@ export async function deleteProviderAvailability(userId: string, slotId: string)
       select: { id: true, startsAt: true, endsAt: true },
     });
     if (!current) return { ok: false as const, error: "This calendar entry has changed and cannot be removed." };
+    const pendingReschedule = await tx.rescheduleRequest.findFirst({
+      where: { proposedAvailabilityId: current.id, status: "PENDING" },
+      select: { id: true },
+    });
+    if (pendingReschedule) return { ok: false as const, error: "A customer has requested this time for a reschedule. Process that request before removing the slot." };
     const pending = await tx.booking.findFirst({
       where: { providerId: provider.id, status: "PENDING", startAt: { lt: current.endsAt }, endAt: { gt: current.startsAt } },
       select: { id: true },
