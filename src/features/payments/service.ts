@@ -8,7 +8,7 @@ import { isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
 import { decideCaptureReplay } from "@/lib/payment-capture";
-import { decideWebhookClaim, isSameWebhookEvent } from "@/lib/payment-webhook";
+import { decideWebhookClaim, isSameWebhookEvent, matchesRefundWebhook } from "@/lib/payment-webhook";
 import {
   createRazorpayOrder,
   createRazorpayRefund,
@@ -325,7 +325,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
   }
 
   try {
-    const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string } } } };
+    const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string; currency?: string } } } };
     if (eventType === "payment.captured" || eventType === "payment.failed") {
       const entity = root.payload?.payment?.entity;
       if (entity?.order_id && entity.id) {
@@ -346,8 +346,21 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
           await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${refund.bookingId} FOR UPDATE`);
           await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Payment" WHERE "id" = ${refund.paymentId} FOR UPDATE`);
           const lockedRefund = await tx.refund.findUniqueOrThrow({ where: { id: refund.id }, select: { id: true, paymentId: true, bookingId: true, amount: true, status: true } });
+          const linkedPayment = await tx.payment.findUniqueOrThrow({
+            where: { id: lockedRefund.paymentId },
+            select: { gatewayPaymentId: true, currency: true },
+          });
+          if (!matchesRefundWebhook({
+            gatewayPaymentId: linkedPayment.gatewayPaymentId,
+            paymentCurrency: linkedPayment.currency,
+            incomingPaymentId: entity.payment_id,
+            incomingCurrency: entity.currency,
+            incomingAmount: entity.amount,
+            expectedAmountPaise: Number(parseRupees(lockedRefund.amount.toString())),
+          })) {
+            throw new Error("Razorpay refund payment, amount or currency does not match the recorded refund.");
+          }
           if (lockedRefund.status === "PROCESSED" || lockedRefund.status === "FAILED") return;
-          if (typeof entity.amount === "number" && entity.amount !== Number(parseRupees(lockedRefund.amount.toString()))) throw new Error("Razorpay refund amount does not match the recorded refund.");
           const processed = eventType === "refund.processed";
           const claimed = await tx.refund.updateMany({
             where: { id: lockedRefund.id, status: { in: ["PENDING", "PROCESSING"] } },
