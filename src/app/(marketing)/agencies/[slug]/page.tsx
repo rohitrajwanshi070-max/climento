@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, BadgeCheck, Globe, Mail, MapPin, Phone, Star, Us
 import { Container } from "@/components/ui/container";
 import { ButtonLink } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma";
+import { SITE } from "@/config/site";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -40,7 +41,28 @@ function priceLabel(value: unknown) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const agency = await getAgency(slug);
-  return { title: agency?.name ?? "Creative agency", description: agency?.tagline ?? "Explore a verified creative agency on Climento." };
+  const title = agency?.name ?? "Creative agency";
+  const description = agency?.tagline ?? "Explore a verified creative agency on Climento.";
+  const url = `${SITE.url}/agencies/${slug}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "website",
+      siteName: SITE.name,
+      title,
+      description,
+      url,
+      ...(agency?.coverImageUrl ? { images: [{ url: agency.coverImageUrl }] } : {}),
+    },
+    twitter: {
+      card: agency?.coverImageUrl ? "summary_large_image" : "summary",
+      title,
+      description,
+      ...(agency?.coverImageUrl ? { images: [agency.coverImageUrl] } : {}),
+    },
+  };
 }
 
 export default async function AgencyProfilePage({ params }: Props) {
