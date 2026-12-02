@@ -59,6 +59,12 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      # This historical migration was already applied in production, but its
+      # timestamp ALTERs were moved to the later normalization migration so
+      # clean databases create RescheduleRequest/VerificationRequest first.
+      - name: Mark superseded historical timestamp migration as applied
+        run: npx prisma migrate resolve --applied 20261201083435_npx_prisma_migrate_status
+
       - name: Apply all database migrations to a clean PostgreSQL instance
         run: npx prisma migrate deploy
 
