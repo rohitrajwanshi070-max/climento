@@ -11,10 +11,10 @@ const PAYMENT_REVIEW_STATES = ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "
 export async function createCustomerRescheduleRequest(userId: string, input: CustomerRescheduleRequestInput): Promise<Result> {
   try {
     return await prisma.$transaction(async (tx) => {
-      // Serialize reschedule submissions for this booking. Without this lock,
-      // concurrent requests could both observe no pending request and create duplicates.
-      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${input.bookingId} FOR UPDATE`);
-      const booking = await tx.booking.findFirst({
+      // Read first to identify the professional and the matching slot. Locks are
+      // acquired below in the shared Availability -> Booking order used by
+      // acceptance and cancellation, preventing cross-workflow deadlocks.
+      let booking = await tx.booking.findFirst({
         where: { id: input.bookingId, customer: { userId } },
         select: { id: true, reference: true, providerId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } } },
       });
@@ -34,6 +34,24 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${slot.id} FOR UPDATE`);
       const lockedSlot = await tx.availability.findFirst({ where: { id: slot.id, status: "AVAILABLE", startsAt: { gt: new Date() } }, select: { id: true, startsAt: true, endsAt: true } });
       if (!lockedSlot) return { ok: false as const, error: "That time was just taken. Please choose another slot." };
+
+      // Match the lock order used by booking acceptance and cancellation:
+      // Availability first, then Booking. Re-read all mutable booking/payment
+      // state after acquiring the lock so a concurrent cancellation or payment
+      // cannot leave a stale reschedule request behind.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${input.bookingId} FOR UPDATE`);
+      booking = await tx.booking.findFirst({
+        where: { id: input.bookingId, customer: { userId } },
+        select: { id: true, reference: true, providerId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } } },
+      });
+      if (!booking || !booking.providerId || !booking.provider || booking.status !== "ACCEPTED" || booking.startAt <= new Date() || Number(booking.amountPaid.toString()) > 0) {
+        return { ok: false as const, error: "This booking changed while you were choosing a new time. Refresh and try again." };
+      }
+      const paymentAfterLock = await tx.payment.findFirst({ where: { bookingId: booking.id, status: { in: [...PAYMENT_REVIEW_STATES] } }, select: { id: true } });
+      if (paymentAfterLock) return { ok: false as const, error: "A payment is in progress or recorded. Please contact support to reschedule safely." };
+      const pendingAfterLock = await tx.rescheduleRequest.findFirst({ where: { bookingId: booking.id, status: "PENDING" }, select: { id: true } });
+      if (pendingAfterLock) return { ok: false as const, error: "You already have a reschedule request awaiting the professional's decision." };
+
       const conflict = await tx.booking.findFirst({ where: { id: { not: booking.id }, providerId: booking.providerId, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: lockedSlot.endsAt }, endAt: { gt: lockedSlot.startsAt } }, select: { id: true } });
       if (conflict) return { ok: false as const, error: "That time is already reserved. Please choose another slot." };
 
