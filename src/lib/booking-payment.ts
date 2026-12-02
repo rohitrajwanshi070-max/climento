@@ -27,3 +27,28 @@ export function getBookingPaymentPlan(input: {
 
   return null;
 }
+
+export function canCaptureBookingPayment(input: {
+  kind: BookingPaymentKind;
+  status: string;
+  totalAmount: Paise;
+  depositAmount: Paise;
+  amountPaid: Paise;
+  paymentAmount: Paise;
+}): boolean {
+  const { kind, status, totalAmount, depositAmount, amountPaid, paymentAmount } = input;
+  if (
+    totalAmount <= 0n ||
+    depositAmount < 0n ||
+    depositAmount > totalAmount ||
+    amountPaid < 0n ||
+    paymentAmount <= 0n ||
+    amountPaid + paymentAmount > totalAmount
+  ) return false;
+
+  if (kind === "DEPOSIT") {
+    return (status === "ACCEPTED" || status === "CONFIRMED") && amountPaid + paymentAmount <= depositAmount;
+  }
+
+  return status === "CONFIRMED" && amountPaid >= depositAmount;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getBookingPaymentPlan } from "@/lib/booking-payment";
+import { canCaptureBookingPayment, getBookingPaymentPlan } from "@/lib/booking-payment";
 
 describe("booking payment plan", () => {
   const amounts = { totalAmount: 100000n, depositAmount: 30000n };
@@ -31,5 +31,24 @@ describe("booking payment plan", () => {
   it("rejects inconsistent or overpaid money snapshots", () => {
     expect(getBookingPaymentPlan({ status: "ACCEPTED", totalAmount: 10000n, depositAmount: 12000n, amountPaid: 0n })).toBeNull();
     expect(getBookingPaymentPlan({ status: "CONFIRMED", ...amounts, amountPaid: 110000n })).toBeNull();
+  });
+});
+
+describe("captured booking payment validation", () => {
+  const booking = { totalAmount: 100000n, depositAmount: 30000n };
+
+  it("accepts a deposit capture only up to the outstanding deposit", () => {
+    expect(canCaptureBookingPayment({ kind: "DEPOSIT", status: "ACCEPTED", ...booking, amountPaid: 10000n, paymentAmount: 20000n })).toBe(true);
+    expect(canCaptureBookingPayment({ kind: "DEPOSIT", status: "ACCEPTED", ...booking, amountPaid: 10000n, paymentAmount: 20001n })).toBe(false);
+  });
+
+  it("accepts a balance capture only after deposit confirmation", () => {
+    expect(canCaptureBookingPayment({ kind: "BALANCE", status: "CONFIRMED", ...booking, amountPaid: 30000n, paymentAmount: 70000n })).toBe(true);
+    expect(canCaptureBookingPayment({ kind: "BALANCE", status: "ACCEPTED", ...booking, amountPaid: 30000n, paymentAmount: 70000n })).toBe(false);
+  });
+
+  it("rejects captures for terminal bookings and any overpayment", () => {
+    expect(canCaptureBookingPayment({ kind: "BALANCE", status: "CANCELLED", ...booking, amountPaid: 30000n, paymentAmount: 1000n })).toBe(false);
+    expect(canCaptureBookingPayment({ kind: "BALANCE", status: "CONFIRMED", ...booking, amountPaid: 30000n, paymentAmount: 70001n })).toBe(false);
   });
 });

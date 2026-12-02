@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { createInAppNotification } from "@/features/notifications/service";
 import { prisma } from "@/lib/prisma";
 import { parseRupees, toDecimalString } from "@/lib/money";
-import { getBookingPaymentPlan } from "@/lib/booking-payment";
+import { canCaptureBookingPayment, getBookingPaymentPlan } from "@/lib/booking-payment";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import {
   createRazorpayOrder,
@@ -130,6 +130,26 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
     });
     if (!payment) throw new Error("Payment order is not registered in Climento.");
     if (payment.currency !== input.currency || input.currency !== "INR" || Number(parseRupees(payment.amount.toString())) !== input.amount) throw new Error("Captured amount or currency does not match the registered payment order.");
+    if (payment.status === "CAPTURED" || payment.status === "PARTIALLY_REFUNDED" || payment.status === "REFUNDED") return { alreadyCaptured: true };
+
+    // Serialize all captures for one booking before validating its outstanding
+    // deposit/total. This prevents two different orders from over-collecting.
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${payment.bookingId} FOR UPDATE`);
+    const booking = await tx.booking.findUnique({
+      where: { id: payment.bookingId },
+      select: { id: true, status: true, amountPaid: true, depositAmount: true, totalAmount: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } },
+    });
+    if (!booking) throw new Error("Booking not found for payment.");
+    const captureAllowed = canCaptureBookingPayment({
+      kind: payment.kind,
+      status: booking.status,
+      totalAmount: parseRupees(booking.totalAmount.toString()),
+      depositAmount: parseRupees(booking.depositAmount.toString()),
+      amountPaid: parseRupees(booking.amountPaid.toString()),
+      paymentAmount: parseRupees(payment.amount.toString()),
+    });
+    if (!captureAllowed) throw new Error("This payment no longer matches the booking's payable balance or status.");
+
     const changed = await tx.payment.updateMany({
       where: { id: payment.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED", "FAILED"] } },
       data: { gatewayPaymentId: input.paymentId, status: "CAPTURED", method: paymentMethod(input.method), capturedAt: new Date(), failureReason: null },
@@ -147,13 +167,8 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
       creditAccount: "BOOKING_FUNDS_PAYABLE",
     });
 
-    const booking = await tx.booking.findUnique({
-      where: { id: payment.bookingId },
-      select: { id: true, status: true, amountPaid: true, depositAmount: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } },
-    });
-    if (!booking) throw new Error("Booking not found for payment.");
-    // Let PostgreSQL serialize concurrent captures for the same booking, then
-    // evaluate the deposit threshold against the post-increment amount.
+    // The booking row is still locked, so the amount validated above is the
+    // exact pre-capture balance for this increment.
     const updatedBooking = await tx.booking.update({
       where: { id: booking.id },
       data: { amountPaid: { increment: payment.amount } },
