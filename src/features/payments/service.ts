@@ -196,7 +196,13 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
           if (refund.status === "PROCESSED" || refund.status === "FAILED") return;
           if (typeof entity.amount === "number" && entity.amount !== Number(parseRupees(refund.amount.toString()))) throw new Error("Razorpay refund amount does not match the recorded refund.");
           const processed = eventType === "refund.processed";
-          await tx.refund.update({ where: { id: refund.id }, data: { status: processed ? "PROCESSED" : "FAILED", processedAt: processed ? new Date() : null } });
+          // Claim the refund transition atomically. Multiple webhook deliveries
+          // must never increment amountRefunded more than once.
+          const claimed = await tx.refund.updateMany({
+            where: { id: refund.id, status: { in: ["PENDING", "PROCESSING"] } },
+            data: { status: processed ? "PROCESSED" : "FAILED", processedAt: processed ? new Date() : null },
+          });
+          if (claimed.count === 0) return;
           if (processed) {
             const payment = await tx.payment.findUniqueOrThrow({ where: { id: refund.paymentId }, select: { amount: true, amountRefunded: true } });
             const nextRefunded = payment.amountRefunded.add(refund.amount);
