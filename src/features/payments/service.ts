@@ -4,6 +4,7 @@ import { createInAppNotification } from "@/features/notifications/service";
 import { prisma } from "@/lib/prisma";
 import { parseRupees, toDecimalString } from "@/lib/money";
 import { canCaptureBookingPayment, getBookingPaymentPlan } from "@/lib/booking-payment";
+import { isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import {
   createRazorpayOrder,
@@ -299,14 +300,17 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
               where: { bookingId: lockedRefund.bookingId, status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } },
               select: { amount: true, amountRefunded: true },
             });
-            const remainingCaptured = capturedPayments.reduce(
-              (total, item) => total + parseRupees(item.amount.toString()) - parseRupees(item.amountRefunded.toString()),
-              0n,
-            );
             const pendingRefunds = await tx.refund.count({
               where: { bookingId: lockedRefund.bookingId, status: { in: ["PENDING", "PROCESSING"] } },
             });
-            if (remainingCaptured === 0n && pendingRefunds === 0) {
+            const fullyRefunded = isBookingFullyRefunded({
+              capturedPayments: capturedPayments.map((item) => ({
+                amount: parseRupees(item.amount.toString()),
+                amountRefunded: parseRupees(item.amountRefunded.toString()),
+              })),
+              pendingRefundCount: pendingRefunds,
+            });
+            if (fullyRefunded) {
               const booking = await tx.booking.findUnique({ where: { id: lockedRefund.bookingId }, select: { id: true, status: true, customer: { select: { userId: true } } } });
               if (booking && booking.status !== "REFUNDED") {
                 await tx.booking.update({ where: { id: booking.id }, data: { status: "REFUNDED", history: { create: { fromStatus: booking.status, toStatus: "REFUNDED", note: "All captured booking payments were refunded through Razorpay." } } } });
