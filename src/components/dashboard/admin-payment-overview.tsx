@@ -93,6 +93,43 @@ function RefundExceptionOverview({ refunds }: { refunds: RefundExceptionRow[] })
   );
 }
 
+
+type ProcessedWebhookEventRow = {
+  id: string;
+  eventId: string;
+  eventType: string;
+  receivedAt: Date;
+  processedAt: Date | null;
+};
+
+function ProcessedWebhookHistory({ events }: { events: ProcessedWebhookEventRow[] }) {
+  return (
+    <section className="mb-8 rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-display text-lg font-extrabold text-midnight">Recent processed webhook history</h2>
+          <p className="mt-1 text-sm text-slate-600">Latest successfully acknowledged Razorpay events, including failed payment attempts. Payloads and signatures remain private.</p>
+        </div>
+        <span className="rounded-full bg-ivory px-3 py-1 text-xs font-bold text-midnight">{events.length} completed</span>
+      </div>
+      {!events.length ? <p className="mt-4 rounded-xl bg-ivory p-3 text-sm text-slate-600">No processed webhook events yet.</p> : (
+        <div className="mt-4 space-y-2">
+          {events.map((event) => (
+            <article key={event.id} className="rounded-xl border border-midnight/10 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-midnight">{event.eventType}</p>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800">PROCESSED</span>
+              </div>
+              <p className="mt-1 break-all font-mono text-[11px] text-slate-500">Event: {event.eventId}</p>
+              <p className="mt-1 text-xs text-slate-500">Received {new Date(event.receivedAt).toLocaleString("en-IN")} · Completed {event.processedAt ? new Date(event.processedAt).toLocaleString("en-IN") : "—"}</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 type WebhookEventRow = {
   id: string;
   eventId: string;
@@ -132,12 +169,13 @@ function WebhookEventOverview({ events }: { events: WebhookEventRow[] }) {
   );
 }
 
-export function AdminPaymentOverview({ payments, webhookEvents, refundExceptions, reconciliation }: { payments: PaymentRow[]; webhookEvents: WebhookEventRow[]; refundExceptions: RefundExceptionRow[]; reconciliation: { checked: number; issues: { paymentId: string; code: string }[] } }) {
+export function AdminPaymentOverview({ payments, webhookEvents, webhookHistory, refundExceptions, reconciliation }: { payments: PaymentRow[]; webhookEvents: WebhookEventRow[]; webhookHistory: ProcessedWebhookEventRow[]; refundExceptions: RefundExceptionRow[]; reconciliation: { checked: number; issues: { paymentId: string; code: string }[] } }) {
   return (
     <div className="mt-8">
       <ReconciliationOverview checked={reconciliation.checked} issues={reconciliation.issues} />
       <RefundExceptionOverview refunds={refundExceptions} />
       <WebhookEventOverview events={webhookEvents} />
+      <ProcessedWebhookHistory events={webhookHistory} />
       {!payments.length ? <div className="rounded-2xl border border-midnight/10 bg-white p-8 text-sm text-slate-600">No payment records yet. Accepted bookings will appear here after a customer starts checkout.</div> : (
       <div className="space-y-4">
       {payments.map((payment) => (
