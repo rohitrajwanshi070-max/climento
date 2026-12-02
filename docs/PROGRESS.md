@@ -291,3 +291,7 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Capture processing now locks the booking first and the payment row second, then reloads the payment status and registered Razorpay payment ID inside the transaction before deciding whether a delivery is a replay or a conflict.
 - This closes the stale-read race where checkout verification and a webhook could concurrently process the same order with different gateway payment IDs; the second delivery now becomes a manual-review exception instead of being silently acknowledged.
 - The booking lock also serializes outstanding-balance validation, while the payment lock protects replay identity and capture state. An unexpected failed conditional update now raises an exception rather than being reported as an ordinary duplicate.
+
+### Authorization-attempt identity handling (Dec 2, 2026)
+- Checkout verification no longer stores a Razorpay payment ID as the canonical gateway payment ID merely because an attempt is AUTHORIZED. The canonical ID is bound when Razorpay confirms capture.
+- Razorpay orders can have more than one payment attempt; an earlier authorized attempt must not make a later genuinely captured attempt look like a conflicting duplicate. Capture replay protection remains strict after capture, when the payment ID is authoritative.
