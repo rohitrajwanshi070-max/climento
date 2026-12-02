@@ -101,15 +101,15 @@ export async function getAdminPayoutOverview() {
         },
       })
     : [];
-  const ledgerByBooking = new Map<string, Array<{ accountCode: string; direction: "DEBIT" | "CREDIT"; amount: string }>>();
+  const ledgerByBooking = new Map<string, Array<Array<{ accountCode: string; direction: "DEBIT" | "CREDIT"; amount: string }>>>();
   for (const transaction of completionLedger) {
     const rows = ledgerByBooking.get(transaction.sourceId) ?? [];
     rows.push(transaction.entries.map((entry) => ({
       accountCode: entry.accountCode,
       direction: entry.direction,
       amount: entry.amount.toString(),
-    })) as unknown as { accountCode: string; direction: "DEBIT" | "CREDIT"; amount: string }[]);
-    ledgerByBooking.set(transaction.sourceId, rows.flat());
+    })));
+    ledgerByBooking.set(transaction.sourceId, rows);
   }
 
   const eligible = commissions.map((commission) => {
@@ -119,10 +119,10 @@ export async function getAdminPayoutOverview() {
     );
     const accounts = commission.provider?.payoutAccounts ?? commission.agency?.payoutAccounts ?? [];
     const completionRows = ledgerByBooking.get(commission.booking.id) ?? [];
-    const hasValidCompletionAllocation = completionRows.length > 0 && matchesBookingCompletionAllocation({
+    const hasValidCompletionAllocation = completionRows.length === 1 && matchesBookingCompletionAllocation({
       totalAmount: commission.booking.totalAmount.toString(),
       commissionAmount: commission.amount.toString(),
-      entries: completionRows,
+      entries: completionRows[0] ?? [],
     });
     const eligibility = evaluatePayoutEligibility({
       grossAmount: commission.baseAmount.toString(),
