@@ -1546,3 +1546,43 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
 }
+
+
+// ---------------------------------------------------------------------------
+// Immutable double-entry financial ledger
+// ---------------------------------------------------------------------------
+
+enum LedgerDirection {
+  DEBIT
+  CREDIT
+}
+
+model LedgerTransaction {
+  id          String   @id @default(cuid())
+  sourceType  String
+  sourceId    String
+  description String
+  currency    String   @default("INR")
+  postedAt    DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  entries LedgerEntry[]
+
+  @@unique([sourceType, sourceId])
+  @@index([postedAt])
+}
+
+model LedgerEntry {
+  id            String          @id @default(cuid())
+  transactionId String
+  accountCode   String
+  direction     LedgerDirection
+  amount        Decimal         @db.Decimal(12, 2)
+  currency      String          @default("INR")
+  createdAt     DateTime        @default(now())
+
+  transaction LedgerTransaction @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([accountCode, createdAt])
+  @@index([transactionId])
+}
