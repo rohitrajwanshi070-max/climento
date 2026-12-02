@@ -20,6 +20,7 @@ export async function openBookingDispute(userId: string, input: OpenDisputeInput
         select: {
           id: true, reference: true, status: true, provider: { select: { userId: true } },
           agency: { select: { ownerId: true } },
+          assignedMember: { select: { userId: true } },
         },
       });
       if (!booking) return { ok: false as const, error: "Booking not found in your account." };
@@ -45,14 +46,18 @@ export async function openBookingDispute(userId: string, input: OpenDisputeInput
           metadata: { bookingId: booking.id, bookingReference: booking.reference, reason: input.reason },
         },
       });
-      const professionalUserId = booking.provider?.userId ?? booking.agency?.ownerId;
-      if (professionalUserId) {
+      const recipients = new Map<string, string>();
+      if (booking.provider?.userId) recipients.set(booking.provider.userId, "/provider/bookings");
+      if (booking.agency?.ownerId) recipients.set(booking.agency.ownerId, "/agency/bookings");
+      if (booking.assignedMember?.userId) recipients.set(booking.assignedMember.userId, "/agency/bookings");
+      for (const [recipientId, link] of recipients) {
+        if (recipientId === userId) continue;
         await createInAppNotification(tx, {
-          userId: professionalUserId,
+          userId: recipientId,
           type: "DISPUTE_UPDATE",
           title: "A booking dispute was opened",
           body: `A customer raised a dispute for booking ${booking.reference}.`,
-          link: booking.provider ? "/provider/bookings" : "/agency/bookings",
+          link,
         });
       }
       return { ok: true as const };
@@ -123,7 +128,7 @@ export async function addDisputeMessage(userId: string, role: string, input: Dis
             ],
           },
         },
-        select: { id: true, booking: { select: { reference: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } } } },
+        select: { id: true, booking: { select: { reference: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } }, assignedMember: { select: { userId: true } } } } },
       });
       if (!dispute) return { ok: false as const, error: "Active dispute not found in your account." };
       const message = await tx.disputeMessage.create({
@@ -143,6 +148,7 @@ export async function addDisputeMessage(userId: string, role: string, input: Dis
         dispute.booking.customer.userId,
         dispute.booking.provider?.userId,
         dispute.booking.agency?.ownerId,
+        dispute.booking.assignedMember?.userId,
       ].filter((id): id is string => Boolean(id) && id !== userId));
       for (const recipientId of recipients) {
         await createInAppNotification(tx, {
@@ -150,7 +156,7 @@ export async function addDisputeMessage(userId: string, role: string, input: Dis
           type: "DISPUTE_UPDATE",
           title: "New response on a booking dispute",
           body: `A participant added information to dispute for booking ${dispute.booking.reference}.`,
-          link: recipientId === dispute.booking.customer.userId ? "/customer" : dispute.booking.agency?.ownerId === recipientId ? "/agency/bookings" : "/provider/bookings",
+          link: recipientId === dispute.booking.customer.userId ? "/customer" : (dispute.booking.agency?.ownerId === recipientId || dispute.booking.assignedMember?.userId === recipientId) ? "/agency/bookings" : "/provider/bookings",
         });
       }
       return { ok: true as const };
@@ -179,6 +185,7 @@ export async function updateDisputeByAdmin(adminId: string, input: UpdateDispute
               reference: true,
               provider: { select: { userId: true } },
               agency: { select: { ownerId: true } },
+              assignedMember: { select: { userId: true } },
             },
           },
         },
@@ -213,6 +220,7 @@ export async function updateDisputeByAdmin(adminId: string, input: UpdateDispute
         [dispute.openedById, "/customer"],
         ...(dispute.booking.provider?.userId ? [[dispute.booking.provider.userId, "/provider/bookings"] as [string, string]] : []),
         ...(dispute.booking.agency?.ownerId ? [[dispute.booking.agency.ownerId, "/agency/bookings"] as [string, string]] : []),
+        ...(dispute.booking.assignedMember?.userId ? [[dispute.booking.assignedMember.userId, "/agency/bookings"] as [string, string]] : []),
       ]);
       for (const [recipientId, link] of recipients) {
         await createInAppNotification(tx, {
