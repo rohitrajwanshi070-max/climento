@@ -166,3 +166,5 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Shows the latest 100 audit events newest first, including action, entity, actor and IST timestamp.
 - Platform commission/deposit setting events expose their before-and-after values; arbitrary metadata from other event types is not rendered in the UI.
 - No audit records can be edited or deleted from this interface.
+
+- Added unit coverage for percentage-to-basis-point parsing, invalid percentage rejection and display formatting. Build review also removed an unused session binding from the settings page.
