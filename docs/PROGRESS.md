@@ -250,3 +250,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added an admin/super-admin-only, no-store CSV export for the accrued payout review queue and latest recorded payout history.
 - Export contains only masked payout destinations, never full bank/account identifiers; cells are protected against spreadsheet formula injection.
 - The export is a review snapshot, not approval, transfer instruction, or evidence of bank settlement.
+
+
+## CSV export hardening — 2 December 2026
+- Extracted reusable CSV cell escaping and row serialization into `src/lib/csv.ts`.
+- Spreadsheet formula neutralization now handles formula markers after leading whitespace/control characters and leading tab/CR/LF, alongside standard quote/comma escaping.
+- Added unit tests for formula prefixes, CSV quoting, line endings and empty cells; payout export now uses the tested serializer.
