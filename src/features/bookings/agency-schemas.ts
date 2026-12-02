@@ -8,6 +8,7 @@ export const agencyBookingAssignmentSchema = z.object({
   bookingId: z.string().trim().min(1).max(64),
   memberId: z.string().trim().min(1).max(64),
 });
+export const agencyAvailabilityIdSchema = z.string().trim().min(1).max(64);
 export const agencyBookingProgressSchema = z.object({
   bookingId: z.string().trim().min(1).max(64),
   action: z.enum(["START", "COMPLETE"]),

@@ -5,9 +5,8 @@ import { enforceRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
 import { bookingRequestSchema } from "./schemas";
-import { agencyBookingAssignmentSchema, agencyBookingDecisionSchema } from "./agency-schemas";
+import { agencyBookingAssignmentSchema, agencyBookingDecisionSchema, agencyBookingProgressSchema } from "./agency-schemas";
 import { assignAgencyBooking, createAgencyBookingRequest, decideAgencyBooking } from "./agency-service";
-import { agencyBookingProgressSchema } from "./agency-schemas";
 import { updateAgencyBookingProgress } from "./lifecycle-service";
 
 function limit(userId: string): FormState | null {
