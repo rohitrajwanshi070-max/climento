@@ -279,3 +279,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Highlights old reservations with no linked Razorpay refund ID as NEEDS_REVIEW; those may represent a gateway request that succeeded while the Climento database update failed.
 - Shows booking reference, amount, internal payment/refund references, gateway refund reference when available, reason and last update time. No bank details, gateway secrets or raw webhook payloads are exposed.
 - The queue is an operational warning only. It does not retry, cancel, create a second refund or assert that money moved. Admin must verify the Razorpay dashboard before any manual recovery.
+
+
+### Refund decision audit durability (Dec 2, 2026)
+- Admin refund reservation now writes a `payment.refund.reserved` audit event in the same database transaction as the PENDING refund record.
+- The actor, payment/refund references, reserved amount and admin reason are retained even if the subsequent Razorpay API request times out or its response cannot be persisted.
+- Existing post-gateway audit event remains the separate record of the gateway refund reference after Climento receives and stores it.
+- This records the decision and reservation; it is not proof that Razorpay accepted or completed the refund.
