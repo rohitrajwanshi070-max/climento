@@ -345,3 +345,4 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - SLA labels are operational prioritization only; they do not automatically resolve disputes, change booking/payment state or initiate refunds.
 - Administrative dispute decisions now notify both the customer who opened the dispute and the provider account or agency owner, using role-appropriate dashboard links. Notifications are created in the same database transaction as the decision and audit record.
 - Admin dispute inbox now sorts cases by operational urgency (72h+ urgent first, then 24h+ overdue, then on-track, with resolved cases last); oldest cases appear first within each band. Sorting is deterministic and covered by unit tests.
+- Playwright smoke coverage now checks that `/api/health/live` returns HTTP 200 independently of database readiness and includes private no-store and nosniff response headers.
