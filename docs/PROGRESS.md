@@ -336,3 +336,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 ### Financial operations queue database indexes (Dec 2, 2026)
 - Added composite indexes for payment status/reconciliation ordering, webhook processed-vs-pending queues ordered by receipt time, and stale refund queues ordered by last update.
 - These indexes support the protected admin operations screens as event/payment/refund history grows; they do not change financial state or gateway behavior.
+
+
+### Dispute SLA visibility (Dec 2, 2026)
+- Added a deterministic dispute-attention classifier: active disputes under 24 hours are on track, 24–71 hours need attention, and 72+ hours are urgent; resolved/closed disputes are never flagged overdue.
+- Admin dispute inbox now shows active, overdue and urgent counts plus per-dispute age/attention labels.
+- Added unit coverage for all SLA bands, resolved disputes and future timestamps.
+- SLA labels are operational prioritization only; they do not automatically resolve disputes, change booking/payment state or initiate refunds.
