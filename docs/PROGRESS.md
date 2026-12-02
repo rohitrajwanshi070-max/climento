@@ -203,3 +203,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added an admin moderation queue at `/admin/catalogue` for provider and agency service listings, with package/pricing context and account verification status.
 - Approval requires at least one active package, publishes the listing, refreshes the provider's starting-price summary, notifies the listing owner and writes an audit event. Rejection requires a written reason, keeps the listing private, notifies the owner and records the decision.
 - Admin actions re-check the pending status under a row lock to prevent duplicate or conflicting moderation decisions. This is a listing-content review, not a substitute for identity verification or a guarantee of service quality.
+
+
+## Database-driven category administration
+- Added an admin category manager at `/admin/categories` for the three existing catalogue groups: Photography, Videography and Additional services.
+- Admins can create categories with a readable slug and optional description. New categories start inactive and must be explicitly activated before appearing in public discovery or provider service setup.
+- Existing categories can be activated/deactivated and featured/unfeatured. Every change is audited; hiding a category preserves its services, bookings and historical references.
+- Category administration uses server-side role checks, schema validation, rate limits and transactional audit writes. Category removal and destructive renaming are intentionally not offered.
