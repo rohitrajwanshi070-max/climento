@@ -359,3 +359,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Audit metadata is limited to the internal refund/payment/booking IDs, gateway refund ID, amount, event type and event ID. Raw webhook payloads and signatures are never copied into the audit record.
 - Duplicate terminal webhook deliveries remain idempotent: if the refund is already PROCESSED or FAILED, the handler exits without creating a second outcome record.
 - A processed refund continues to post the existing double-entry ledger movement; a failed refund gets an explicit audit trail without creating a financial ledger movement.
+
+### Payout eligibility requires completion-ledger reconciliation (2 Dec 2026)
+- The admin payout review now verifies the exact `BOOKING_COMPLETION` double-entry allocation before marking an accrued partner amount ready for review.
+- It checks the debit to `BOOKING_FUNDS_PAYABLE`, the platform commission credit, and the service-partner payable credit against the booking total and commission snapshot. Zero-value sides are correctly omitted, as in the posting logic.
+- Missing, mismatched, duplicate, or structurally inconsistent completion ledger source records fail closed and are shown as needing review. The same read model powers the admin payout CSV export.
+- Added unit tests for a valid allocation, missing/duplicate/mismatched entries, and the payout-readiness gate. This remains a read-only safeguard; it does not initiate or represent a bank transfer.
