@@ -8,7 +8,7 @@ import { isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
 import { decideCaptureReplay } from "@/lib/payment-capture";
-import { isSameWebhookEvent } from "@/lib/payment-webhook";
+import { decideWebhookClaim, isSameWebhookEvent } from "@/lib/payment-webhook";
 import {
   createRazorpayOrder,
   createRazorpayRefund,
@@ -307,7 +307,22 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
     },
     data: { processingAt: new Date(), error: null },
   });
-  if (claimed.count === 0) return;
+  const claimDecision = decideWebhookClaim({ claimed: claimed.count > 0, processedAt: false });
+  if (claimDecision === "RETRY") {
+    // Another worker may have completed between our failed claim and this
+    // read. Acknowledge only that completed case; otherwise return 500 so the
+    // gateway retries after the current worker's lease expires or finishes.
+    const latestEvent = await prisma.paymentWebhookEvent.findUnique({
+      where: { id: event.id },
+      select: { processedAt: true },
+    });
+    const latestDecision = decideWebhookClaim({
+      claimed: false,
+      processedAt: Boolean(latestEvent?.processedAt),
+    });
+    if (latestDecision === "ACKNOWLEDGE") return;
+    throw new Error("Webhook event is still being processed by another worker; retry delivery.");
+  }
 
   try {
     const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string } } } };
