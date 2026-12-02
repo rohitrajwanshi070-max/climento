@@ -26,8 +26,8 @@ export async function GET(): Promise<Response> {
       "RECORDED_PAYOUT", payout.id, payout.partnerName, payout.amount, payout.currency, payout.status, payout.destination, payout.createdAt.toISOString(), payout.processedAt?.toISOString() ?? null, payout.gatewayPayoutId, payout.failureReason,
     ]),
   ];
-  const body = rows.map((row) => row.map((value) => csvCell(value ?? null)).join(",")).join("\\r\\n");
-  return new Response("\\uFEFF" + body + "\\r\\n", {
+  const body = rows.map((row) => row.map((value) => csvCell(value ?? null)).join(",")).join("\r\n");
+  return new Response("\uFEFF" + body + "\r\n", {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="climento-payout-review.csv"',
