@@ -159,3 +159,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Values are validated server-side as basis points (0–100% commission; 0.01–100% deposit), saved to PlatformSetting and recorded in AuditLog within one database transaction.
 - The defaults are snapshotted into newly created bookings. Existing bookings retain their saved commission and deposit amounts; provider-specific commission overrides continue to take priority.
 - This is configuration only: it does not enable escrow, split settlement, bank transfers or payout execution.
+
+
+## Admin audit log v1
+- Added a protected read-only `/admin/audit` activity timeline for ADMIN and SUPER_ADMIN accounts, using the existing `admin:audit_read` staff permission boundary.
+- Shows the latest 100 audit events newest first, including action, entity, actor and IST timestamp.
+- Platform commission/deposit setting events expose their before-and-after values; arbitrary metadata from other event types is not rendered in the UI.
+- No audit records can be edited or deleted from this interface.
