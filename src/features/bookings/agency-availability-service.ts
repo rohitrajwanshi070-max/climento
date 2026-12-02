@@ -52,7 +52,18 @@ export async function createAgencyAvailability(userId: string, input: Input) {
 export async function deleteAgencyAvailability(userId: string, slotId: string) {
   const agency = await agencyFor(userId); if (!agency) return { ok: false as const, error: "You do not have permission to manage agency availability." };
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${agency.id} FOR UPDATE`);
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${agency.id} AND "isActive" = TRUE FOR UPDATE`);
+    const currentAgency = await tx.agency.findFirst({ where: { id: agency.id, isActive: true }, select: { id: true, ownerId: true } });
+    if (!currentAgency) return { ok: false as const, error: "This agency is no longer active." };
+    if (currentAgency.ownerId !== userId) {
+      const member = await tx.agencyMember.findFirst({
+        where: { agencyId: agency.id, userId, status: "ACTIVE" },
+        select: { id: true, agencyId: true, role: true, status: true, permissions: true },
+      });
+      if (!member || !agencyMemberCan(member, agency.id, "agency.bookings.assign")) {
+        return { ok: false as const, error: "Your agency availability permission has changed. Refresh and try again." };
+      }
+    }
     const slot = await tx.availability.findFirst({ where: { id: slotId, agencyId: agency.id, startsAt: { gt: new Date() }, status: { not: "BOOKED" } }, select: { id: true, startsAt: true, endsAt: true } });
     if (!slot) return { ok: false as const, error: "This calendar entry cannot be removed." };
     await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${slot.id} FOR UPDATE`);
