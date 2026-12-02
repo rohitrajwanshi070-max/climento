@@ -196,3 +196,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Reuses existing server actions and validation, rate limits sensitive operations, keeps email address immutable in self-service, and revokes other sessions after a password change.
 - Added a direct Account shortcut to the signed-in dashboard header.
 - Release check: verify the account page for each role and test email delivery with a verified Resend sender before launch.
+
+
+## Service catalogue moderation v1
+- Professional service listings now enter `PENDING_REVIEW` when submitted for publication; they are not made public immediately. Moving an already-published listing back to draft remains available.
+- Added an admin moderation queue at `/admin/catalogue` for provider and agency service listings, with package/pricing context and account verification status.
+- Approval requires at least one active package, publishes the listing, refreshes the provider's starting-price summary, notifies the listing owner and writes an audit event. Rejection requires a written reason, keeps the listing private, notifies the owner and records the decision.
+- Admin actions re-check the pending status under a row lock to prevent duplicate or conflicting moderation decisions. This is a listing-content review, not a substitute for identity verification or a guarantee of service quality.
