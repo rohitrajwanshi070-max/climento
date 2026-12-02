@@ -56,6 +56,13 @@ export async function createAgencyPackage(userId: string, input: z.infer<typeof 
   return { ok: true as const };
 }
 
+async function refreshAgencyPricing(agencyId: string, serviceId: string) {
+  const cheapestPackage = await prisma.package.findFirst({ where: { serviceId, isActive: true }, orderBy: { price: "asc" }, select: { price: true } });
+  await prisma.service.update({ where: { id: serviceId }, data: { startingPrice: cheapestPackage?.price ?? null } });
+  const cheapestService = await prisma.service.findFirst({ where: { agencyId, status: "PUBLISHED", startingPrice: { not: null } }, orderBy: { startingPrice: "asc" }, select: { startingPrice: true } });
+  await prisma.agency.update({ where: { id: agencyId }, data: { startingPrice: cheapestService?.startingPrice ?? null } });
+}
+
 export async function submitAgencyService(userId: string, serviceId: string, submit: boolean) {
   const agency = await agencyFor(userId);
   if (!agency) return { ok: false as const, error: "You do not have permission to manage agency services." };
