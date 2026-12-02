@@ -8,6 +8,7 @@ import { ProviderBookingForm } from "@/components/marketplace/provider-booking-f
 import { AgencyBookingForm } from "@/components/marketplace/agency-booking-form";
 import { PROVIDER_TYPE_LABELS } from "@/constants/providers";
 import { prisma } from "@/lib/prisma";
+import { SITE } from "@/config/site";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -53,7 +54,16 @@ function priceLabel(value: unknown) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const service = await getPublicService(slug);
-  return { title: service?.title ?? "Creative service", description: service?.summary ?? "Explore a verified creative service on Climento." };
+  const title = service?.title ?? "Creative service";
+  const description = service?.summary ?? "Explore a verified creative service on Climento.";
+  const url = `${SITE.url}/services/${slug}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: "website", siteName: SITE.name, title, description, url },
+    twitter: { card: "summary", title, description },
+  };
 }
 
 export default async function PublicServicePage({ params }: Props) {
