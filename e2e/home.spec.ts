@@ -18,3 +18,12 @@ test("health endpoint answers", async ({ request }) => {
   const res = await request.get("/api/health");
   expect([200, 503]).toContain(res.status());
 });
+
+
+test("liveness endpoint stays independent of database readiness", async ({ request }) => {
+  const res = await request.get("/api/health/live");
+  expect(res.status()).toBe(200);
+  await expect(res.json()).resolves.toEqual({ status: "ok" });
+  expect(res.headers()["cache-control"]).toContain("no-store");
+  expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+});
