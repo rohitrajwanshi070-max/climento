@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, LifeBuoy, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowRight, Bell, LifeBuoy, LogOut, Settings, ShieldCheck } from "lucide-react";
 import { logoutAction } from "@/features/auth/actions";
 import { Logo } from "@/components/ui/logo";
 import { Container } from "@/components/ui/container";
@@ -37,6 +37,10 @@ export function DashboardHome({
             <Link href="/notifications" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-midnight/15 px-3 text-sm font-semibold text-midnight transition-colors hover:border-midnight/40 hover:bg-ivory focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-peach">
               <Bell className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Notifications</span>
+            </Link>
+            <Link href="/account" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-midnight/15 px-3 text-sm font-semibold text-midnight transition-colors hover:border-midnight/40 hover:bg-ivory focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-peach">
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Account</span>
             </Link>
             <span className="hidden rounded-full border border-midnight/10 bg-ivory px-3 py-1.5 text-xs font-bold text-midnight sm:inline-flex">{roleLabel}</span>
             <form action={logoutAction}>
