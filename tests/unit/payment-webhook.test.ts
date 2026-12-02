@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideWebhookClaim, isSameWebhookEvent, matchesRefundWebhook } from "@/lib/payment-webhook";
+import { decideWebhookClaim, isSameWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
 
 describe("Razorpay webhook event identity", () => {
   it("accepts an identical event redelivery", () => {
@@ -83,5 +83,18 @@ describe("Razorpay refund webhook matching", () => {
   it("rejects a refund amount that differs from the reserved amount", async () => {
     const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
     expect(matchesRefundWebhook({ ...valid, incomingAmount: 12499 })).toBe(false);
+  });
+});
+
+
+describe("Razorpay event state consistency", () => {
+  it("requires each supported event to match the entity status", () => {
+    expect(matchesPaymentWebhookStatus("payment.captured", "captured")).toBe(true);
+    expect(matchesPaymentWebhookStatus("payment.captured", "failed")).toBe(false);
+    expect(matchesPaymentWebhookStatus("payment.failed", "failed")).toBe(true);
+    expect(matchesPaymentWebhookStatus("refund.processed", "processed")).toBe(true);
+    expect(matchesPaymentWebhookStatus("refund.processed", "failed")).toBe(false);
+    expect(matchesPaymentWebhookStatus("refund.failed", "failed")).toBe(true);
+    expect(matchesPaymentWebhookStatus("unsupported.event", "processed")).toBe(false);
   });
 });
