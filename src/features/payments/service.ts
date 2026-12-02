@@ -378,13 +378,25 @@ export async function issueAdminRefund(adminId: string, paymentId: string, reaso
   try {
     razorpayKeyId();
     reservation = await prisma.$transaction(async (tx) => {
+      // Use the same Booking -> Payment lock order as refund webhooks. Booking
+      // completion also locks Booking before checking pending refunds, so a
+      // refund reservation cannot appear halfway through its completion check.
+      const initialPayment = await tx.payment.findUnique({
+        where: { id: paymentId },
+        select: { id: true, bookingId: true },
+      });
+      if (!initialPayment) throw new Error("Payment not found.");
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${initialPayment.bookingId} FOR UPDATE`);
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Payment" WHERE "id" = ${paymentId} FOR UPDATE`);
-      const payment = await tx.payment.findUnique({ where: { id: paymentId }, select: { id: true, gateway: true, gatewayPaymentId: true, amount: true, amountRefunded: true, status: true, refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { amount: true } } } });
-      if (!payment || payment.gateway !== "RAZORPAY" || !payment.gatewayPaymentId || !["CAPTURED", "PARTIALLY_REFUNDED"].includes(payment.status)) throw new Error("Only captured Razorpay payments can be refunded.");
+      const payment = await tx.payment.findUnique({
+        where: { id: paymentId },
+        select: { id: true, bookingId: true, gateway: true, gatewayPaymentId: true, amount: true, amountRefunded: true, status: true, refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { amount: true } } },
+      });
+      if (!payment || payment.bookingId !== initialPayment.bookingId || payment.gateway !== "RAZORPAY" || !payment.gatewayPaymentId || !["CAPTURED", "PARTIALLY_REFUNDED"].includes(payment.status)) throw new Error("Only captured Razorpay payments can be refunded.");
       const reserved = payment.refunds.reduce((total, refund) => total.add(refund.amount), new Prisma.Decimal(0));
       const refundable = payment.amount.sub(payment.amountRefunded).sub(reserved);
       if (!refundable.greaterThan(0)) throw new Error("No refundable balance remains for this payment.");
-      const refund = await tx.refund.create({ data: { paymentId: payment.id, bookingId: (await tx.payment.findUniqueOrThrow({ where: { id: payment.id }, select: { bookingId: true } })).bookingId, amount: refundable, status: "PENDING", reason, requestedById: adminId } });
+      const refund = await tx.refund.create({ data: { paymentId: payment.id, bookingId: payment.bookingId, amount: refundable, status: "PENDING", reason, requestedById: adminId } });
       return { id: refund.id, gatewayPaymentId: payment.gatewayPaymentId, amount: refundable };
     });
     const response = await createRazorpayRefund(reservation.gatewayPaymentId, Number(parseRupees(reservation.amount.toString())), reason);
