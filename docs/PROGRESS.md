@@ -238,3 +238,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added `GET /api/health/live` as a lightweight process liveness probe that does not depend on PostgreSQL and exposes no runtime diagnostics.
 - Kept `GET /api/health` as the database readiness probe; it returns 503 when PostgreSQL is unavailable and no longer writes raw database-driver errors to application logs.
 - Both health responses are explicitly non-cacheable and include a content-type hardening header. Deployments can use liveness and readiness separately to avoid restarting a healthy app merely because its database is temporarily unavailable.
+
+
+## Read-only payment-to-ledger reconciliation — 2 December 2026
+- Added a pure reconciliation evaluator and unit tests for capture postings, processed refund totals, and refund ledger movements.
+- Added a protected admin payment report that checks the latest 100 captured/refunded payment records against immutable ledger entries and surfaces exceptions without changing records.
+- This verifies internal database/ledger consistency only. It does not query Razorpay settlements, bank statements, or execute payouts; external settlement reconciliation remains a separate operational integration.
