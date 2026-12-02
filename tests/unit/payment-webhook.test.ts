@@ -39,3 +39,20 @@ describe("Razorpay webhook event identity", () => {
     })).toBe(false);
   });
 });
+
+describe("Razorpay webhook processing lease", () => {
+  it("processes an event when this worker successfully claims it", async () => {
+    const { decideWebhookClaim } = await import("@/lib/payment-webhook");
+    expect(decideWebhookClaim({ claimed: true, processedAt: false })).toBe("PROCESS");
+  });
+
+  it("acknowledges only when a competing worker has completed the event", async () => {
+    const { decideWebhookClaim } = await import("@/lib/payment-webhook");
+    expect(decideWebhookClaim({ claimed: false, processedAt: true })).toBe("ACKNOWLEDGE");
+  });
+
+  it("requests a gateway retry while another worker holds an unfinished lease", async () => {
+    const { decideWebhookClaim } = await import("@/lib/payment-webhook");
+    expect(decideWebhookClaim({ claimed: false, processedAt: false })).toBe("RETRY");
+  });
+});
