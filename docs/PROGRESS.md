@@ -353,3 +353,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Customer cancellation and both sides of the reschedule workflow now use the same state set, including a fresh post-lock check where applicable. This closes the prior inconsistency where a legacy FAILED payment attempt could block cancellation but still permit a reschedule.
 - Replaced floating-point Number conversions for recorded booking payments with the existing exact paise parser, and added unit tests for zero, one-paisa and larger decimal amounts.
 - This intentionally fails closed: a payment record requiring review sends the customer to support rather than changing booking dates or availability while gateway/refund state may be ambiguous.
+
+### Durable gateway refund outcome audit (2 Dec 2026)
+- Signed Razorpay `refund.processed` and `refund.failed` webhook transitions now write a system audit-log record in the same database transaction as the refund status update.
+- Audit metadata is limited to the internal refund/payment/booking IDs, gateway refund ID, amount, event type and event ID. Raw webhook payloads and signatures are never copied into the audit record.
+- Duplicate terminal webhook deliveries remain idempotent: if the refund is already PROCESSED or FAILED, the handler exits without creating a second outcome record.
+- A processed refund continues to post the existing double-entry ledger movement; a failed refund gets an explicit audit trail without creating a financial ledger movement.
