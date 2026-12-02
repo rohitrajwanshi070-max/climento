@@ -8,6 +8,8 @@ import { CityAutocomplete } from "@/components/search/city-autocomplete";
 import { PROVIDER_TYPE_LABELS } from "@/constants/providers";
 import { getCategoryGroups } from "@/features/services/category-queries";
 import { getMarketplaceLocations, searchMarketplaceProviders } from "@/features/providers/marketplace-search";
+import { getSavedProviderIds } from "@/features/customer/favourites";
+import { getSession } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -51,9 +53,11 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
       ? groups.map((entry) => ({ ...entry, categories: entry.categories.filter((item) => item.slug === category) })).filter((entry) => entry.categories.length > 0)
       : groups;
 
-  const [locations, results] = await Promise.all([
+  const session = await getSession();
+  const [locations, results, savedProviderIds] = await Promise.all([
     getMarketplaceLocations(params.state),
     searchMarketplaceProviders(params),
+    session?.user.role === "CUSTOMER" ? getSavedProviderIds(session.user.id) : Promise.resolve([]),
   ]);
 
   return (
@@ -160,7 +164,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
           {results.providers.length ? (
             <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {results.providers.map((provider) => <li key={provider.id}><ProviderCard provider={provider} /></li>)}
+              {results.providers.map((provider) => <li key={provider.id}><ProviderCard provider={provider} canSave={session?.user.role === "CUSTOMER"} isSaved={savedProviderIds.includes(provider.id)} /></li>)}
             </ul>
           ) : (
             <div className="mt-6 rounded-2xl border border-midnight/10 bg-white px-6 py-12 text-center">
