@@ -28,6 +28,10 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
       const existing = await tx.rescheduleRequest.findFirst({ where: { bookingId: booking.id, status: "PENDING" }, select: { id: true } });
       if (existing) return { ok: false as const, error: "You already have a reschedule request awaiting the professional's decision." };
 
+      // Calendar edits and booking requests share this provider lock. Acquire it
+      // before the availability row so a proposed slot cannot be deleted while
+      // this reschedule request is being created.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Provider" WHERE "id" = ${booking.providerId} FOR UPDATE`);
       const slot = await tx.availability.findFirst({ where: { id: input.availabilitySlotId, providerId: booking.providerId, status: "AVAILABLE", startsAt: { gt: new Date() } }, select: { id: true, startsAt: true, endsAt: true } });
       if (!slot) return { ok: false as const, error: "That time slot is no longer available. Refresh and choose another." };
       if (slot.startsAt.getTime() === booking.startAt.getTime()) return { ok: false as const, error: "Choose a different time from your current booking." };
@@ -92,6 +96,9 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
       // This prevents approval/rejection racing with cancellation and avoids
       // holding a request lock while waiting for a slot that cancellation owns.
       if (decision === "APPROVE") {
+        // Serialize approval with provider calendar mutations before locking
+        // either availability row (same Provider -> Availability lock order).
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Provider" WHERE "id" = ${initial.booking.providerId} FOR UPDATE`);
         const oldSlot = await tx.availability.findFirst({
           where: { providerId: initial.booking.providerId, startsAt: initial.previousStartAt, endsAt: initial.previousEndAt, status: "BOOKED" },
           select: { id: true },
