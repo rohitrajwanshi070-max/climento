@@ -244,3 +244,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added a pure reconciliation evaluator and unit tests for capture postings, processed refund totals, and refund ledger movements.
 - Added a protected admin payment report that checks the latest 100 captured/refunded payment records against immutable ledger entries and surfaces exceptions without changing records.
 - This verifies internal database/ledger consistency only. It does not query Razorpay settlements, bank statements, or execute payouts; external settlement reconciliation remains a separate operational integration.
+
+
+## Payout review export — 2 December 2026
+- Added an admin/super-admin-only, no-store CSV export for the accrued payout review queue and latest recorded payout history.
+- Export contains only masked payout destinations, never full bank/account identifiers; cells are protected against spreadsheet formula injection.
+- The export is a review snapshot, not approval, transfer instruction, or evidence of bank settlement.
