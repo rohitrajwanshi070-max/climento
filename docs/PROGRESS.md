@@ -1,18 +1,18 @@
 # CLIMENTO build progress
 
-Last updated: Nonce-based CSP and application security headers v1.
+Last updated: Resend production email adapter and agency booking concurrency hardening.
 
 ## Phases
 
 | # | Phase | Status |
 | --- | --- | --- |
 | 1 | Foundation: project scaffold, Prisma schema and migrations, seed, location import tool, design system, homepage, core libraries and tests | **Built; local verification still required.** |
-| 2 | Authentication and roles: customer/professional/agency registration, login/logout, hashed passwords, database sessions, email verification and password reset, role guards, protected dashboard entry points | **Core flows and dashboard entry points built; production email and full verification remain.** |
+| 2 | Authentication and roles: customer/professional/agency registration, login/logout, hashed passwords, database sessions, email verification and password reset, role guards, protected dashboard entry points | **Core flows and dashboard entry points built; Resend transport adapter is implemented, but production credentials/domain verification and end-to-end delivery checks remain.** |
 | 3 | Public marketplace: provider/agency search, filters, sorting, pagination, location discovery, public profiles, service detail pages, legal and support pages | Professional and verified-agency directories built with keyword/category/location filters, sorting and 12-result pagination; live city autocomplete endpoint/component; public agency profiles; SEO-ready public service detail pages. Provider-owned services support existing booking requests. Agency-owned services now support customer booking requests against agency-published availability slots; agency owners and members with booking permissions can review requests and assign accepted work to active team members. Legal/support pages remain. Local verification required. |
 | 4 | Provider and agency dashboards: editable profiles, portfolio/media upload, services, packages, availability, team invitations and permissions | Provider profile editor, portfolio manager, Cloudinary photo/video upload, service listings, package tiers and package add-ons implemented; availability calendar v1 implemented; agency owner dashboard, profile editing, invitation links, member permission controls and agency-wide availability calendar implemented |
 | 5 | Booking engine and customer dashboard: request, accept/reject, reschedule, cancel, timeline and double-booking protection | Customer booking request creation, professional booking inbox and provider accept/reject decisions implemented; agency booking requests, agency accept/reject inbox and team assignment v1 implemented; customer booking details, status timeline, safe cancellation for eligible unpaid PENDING/ACCEPTED bookings, and customer-requested rescheduling with professional approval implemented; payment/refund lifecycle actions remain |
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Razorpay deposit checkout, server-side signature verification, signed/idempotent webhook processing, admin payment review and refund requests implemented. Balance collection, provider/agency split settlement, payouts and invoice automation remain. |
-| 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Booking-scoped customer/professional messaging v1 and in-app notifications implemented; external email/SMS/WhatsApp delivery and real-time push remain |
+| 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Booking-scoped customer/professional messaging v1 and in-app notifications implemented; Resend email adapter implemented; production API key, verified sender domain and delivery monitoring must be configured before launch. SMS/WhatsApp delivery and real-time push remain |
 | 8 | Reviews, disputes, support tickets and verification workflows | Customer reviews, admin moderation, provider rating aggregates, booking disputes and support ticket workflows v1 implemented; verification workflows remain |
 | 9 | Admin dashboard: users, verification, catalogue, bookings, payments, refunds, promotions, subscriptions, CMS, reports and audit log | Protected admin landing page, verification queue, support, reviews, disputes and Razorpay payment/refund overview implemented; catalogue moderation, payout operations, promotions, subscriptions, CMS and reports remain. |
 | 10 | Hardening and release: CSP, SEO/structured data per page, caching, end-to-end tests, production deployment | Baseline HTTP security headers plus nonce-based CSP on auth, dashboard, account, messaging and support routes implemented; public SEO-route CSP, E2E coverage, monitoring and release verification remain |
@@ -176,3 +176,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Displays partner payable, saved commission, verified masked destinations and the latest 100 payout records.
 - Added pure integer-paise eligibility checks and unit tests for underpayment, missing destination, invalid allocation and zero payable.
 - No payout records are created or changed; no payout is approved, marked paid, or transferred. Gateway fund-account creation, idempotent payout initiation/webhooks, reconciliation and admin payout approval remain gated on an approved marketplace payout provider.
+
+
+## Production email transport adapter v1
+- Added a server-only Resend HTTP adapter for verification and password-reset messages. The application continues to use the same EmailMessage interface, so auth flows do not depend on a vendor SDK.
+- Production delivery requires server-side RESEND_API_KEY and EMAIL_FROM. Missing configuration, provider rejection, timeout or network failure returns delivered=false; the application does not claim that an email was sent.
+- Development continues to print email content to the local terminal for testing. No email secrets are committed.
+- Before launch: configure a verified sending domain/from address, set credentials in the deployment secret manager, test verification and password reset end to end, and monitor provider delivery/bounce events. SMS and WhatsApp are not included.
