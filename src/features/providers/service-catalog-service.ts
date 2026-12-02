@@ -173,3 +173,93 @@ export async function deactivateProviderAddOn(userId: string, addOnId: string) {
   await prisma.packageAddOn.update({ where: { id: addOn.id }, data: { isActive: false } });
   return { ok: true as const };
 }
+
+
+export async function getPendingCatalogueServices() {
+  return prisma.service.findMany({
+    where: { status: "PENDING_REVIEW" },
+    orderBy: { updatedAt: "asc" },
+    take: 100,
+    select: {
+      id: true, title: true, slug: true, summary: true, description: true, tags: true, createdAt: true, updatedAt: true,
+      category: { select: { name: true, group: true } },
+      provider: { select: { id: true, displayName: true, slug: true, userId: true, verificationStatus: true } },
+      agency: { select: { id: true, name: true, slug: true, ownerId: true, verificationStatus: true } },
+      packages: {
+        where: { isActive: true },
+        orderBy: { price: "asc" },
+        take: 10,
+        select: { id: true, name: true, tier: true, price: true, durationHours: true, deliveryDays: true, inclusions: true },
+      },
+    },
+  });
+}
+
+export async function moderateCatalogueService(
+  adminId: string,
+  serviceId: string,
+  decision: "APPROVE" | "REJECT",
+  note: string,
+) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Service" WHERE "id" = ${serviceId} FOR UPDATE`;
+      const service = await tx.service.findUnique({
+        where: { id: serviceId },
+        select: {
+          id: true, title: true, status: true, providerId: true, agencyId: true,
+          provider: { select: { userId: true } },
+          agency: { select: { ownerId: true } },
+        },
+      });
+      if (!service || service.status !== "PENDING_REVIEW") {
+        return { ok: false as const, error: "This listing is no longer waiting for moderation." };
+      }
+      const packageCount = await tx.package.count({ where: { serviceId, isActive: true } });
+      if (decision === "APPROVE" && packageCount === 0) {
+        return { ok: false as const, error: "This listing has no active package. Ask the professional to add pricing before approval." };
+      }
+      const approved = decision === "APPROVE";
+      await tx.service.update({
+        where: { id: service.id },
+        data: {
+          status: approved ? "PUBLISHED" : "REJECTED",
+          publishedAt: approved ? new Date() : null,
+          rejectionReason: approved ? null : note,
+        },
+      });
+      const ownerId = service.provider?.userId ?? service.agency?.ownerId;
+      if (ownerId) {
+        await createInAppNotification(tx, {
+          userId: ownerId,
+          type: "SYSTEM",
+          title: approved ? "Your service listing is live" : "Your service listing needs changes",
+          body: approved
+            ? `“${service.title}” has passed Climento catalogue moderation and is now public.`
+            : `“${service.title}” was not approved. Reviewer note: ${note}`,
+          link: service.providerId ? "/provider/services" : "/agency",
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          actorId: adminId,
+          action: approved ? "catalogue.service.approve" : "catalogue.service.reject",
+          entityType: "Service",
+          entityId: service.id,
+          metadata: { title: service.title, providerId: service.providerId, agencyId: service.agencyId, note: note || null },
+        },
+      });
+      if (service.providerId) {
+        const cheapest = await tx.service.findMany({
+          where: { providerId: service.providerId, status: "PUBLISHED", startingPrice: { not: null } },
+          orderBy: { startingPrice: "asc" }, take: 1, select: { startingPrice: true },
+        });
+        await tx.provider.update({ where: { id: service.providerId }, data: { startingPrice: cheapest[0]?.startingPrice ?? null } });
+      }
+      return { ok: true as const };
+    });
+  } catch (error) {
+    console.error("[catalogue] moderation failed", error);
+    return { ok: false as const, error: "We couldn't update this listing. Please refresh and try again." };
+  }
+}
