@@ -143,7 +143,7 @@ export async function getAdminPayoutOverview() {
       capturedNetAmount: toDecimalString(capturedNet),
       hasVerifiedDestination: accounts.length > 0,
       hasValidCompletionAllocation,
-      hasOpenDispute: commission.booking.disputes.length > 0,
+      hasDisputeHold: commission.booking.disputes.length > 0,
       hasPendingRefund: commission.booking.refunds.length > 0,
     });
     const partnerType: "PROVIDER" | "AGENCY" = commission.provider ? "PROVIDER" : "AGENCY";
