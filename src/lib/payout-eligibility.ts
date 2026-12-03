@@ -46,7 +46,7 @@ export function evaluatePayoutEligibility(input: {
     return { eligible: false, reason: "Booking completion ledger allocation is missing or inconsistent.", netAmount: toDecimalString(net) };
   }
   if (input.hasOpenDispute) {
-    return { eligible: false, reason: "An active booking dispute places this partner payable on hold.", netAmount: toDecimalString(net) };
+    return { eligible: false, reason: "An active dispute or a customer-favour resolution places this partner payable on hold until the financial outcome is reconciled.", netAmount: toDecimalString(net) };
   }
   if (input.hasPendingRefund) {
     return { eligible: false, reason: "A pending or processing refund places this partner payable on hold.", netAmount: toDecimalString(net) };
