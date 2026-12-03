@@ -42,7 +42,7 @@ export function BookingChat({ data, backHref }: { data: ChatData; backHref: stri
     const refreshConversation = () => {
       if (document.visibilityState === "visible") router.refresh();
     };
-    const interval = window.setInterval(refreshConversation, 15000);
+    const interval = window.setInterval(refreshConversation, 30000);
     document.addEventListener("visibilitychange", refreshConversation);
     return () => {
       window.clearInterval(interval);
