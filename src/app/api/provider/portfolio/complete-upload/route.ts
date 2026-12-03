@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { assertSession } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { requireEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { isSameOriginRequest } from "@/lib/security/origin";
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
   try {
     const session = await assertSession(["PROVIDER"]);
-    enforceRateLimit("account", session.user.id);
+    await enforceSharedRateLimit("account", session.user.id);
     const body = await readJsonBody(request, 4_096) as { portfolioId?: unknown; publicId?: unknown; resourceType?: unknown } | null;
     if (!body || typeof body.portfolioId !== "string" || body.portfolioId.length < 1 || body.portfolioId.length > 64 ||
       typeof body.publicId !== "string" || body.publicId.length < 1 || body.publicId.length > 300 ||
