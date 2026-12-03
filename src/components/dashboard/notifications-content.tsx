@@ -26,7 +26,7 @@ function formatDate(value: Date) {
 }
 
 function safeInternalLink(value: string | null): string | null {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\\\")) return null;
+  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
   return value;
 }
 
