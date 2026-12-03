@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 
@@ -12,10 +12,10 @@ const notificationIdSchema = z.string().trim().min(1).max(64);
 async function getRateLimitedUser() {
   const { user } = await requireRole(["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER", "ADMIN", "SUPER_ADMIN"]);
   try {
-    enforceRateLimit("account", user.id);
+    await enforceSharedRateLimit("account", user.id);
   } catch (error) {
-    if (error instanceof RateLimitedError) return null;
-    throw error;
+    if (!(error instanceof RateLimitedError)) console.error("[notifications] shared rate-limit service unavailable");
+    return null;
   }
   return user;
 }
