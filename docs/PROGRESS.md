@@ -591,3 +591,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Internal notes are excluded from customer conversation queries and customer-facing message counts, do not change ticket status, and do not notify the requester.
 - Staff can distinguish internal notes in the admin conversation; the note action is included in the support audit trail.
 - Notification delivery recovery now uses a dedicated processing timestamp, so old queued records are not incorrectly marked stale merely because they were created long ago. Provider exceptions are isolated per delivery.
+
+
+### Paid commercial booking invoice issuance (3 Dec 2026)
+- Added a protected admin issuance action for fully paid booking invoice drafts. It locks the booking and invoice, verifies recorded paid amount against booking total and captured gateway payments, and refuses issuance if any refund exists or tax has been recorded without qualified review.
+- Successful issuance assigns a final invoice number, records issued/paid timestamps, writes an immutable audit event and notifies the customer.
+- Customers can view and print their issued invoice from an ownership-protected route. The document is explicitly a commercial booking invoice and not a GST tax invoice; no GST compliance claim is made.
+- Invoice issuance remains a manual finance action. Billing identity/GST review and a qualified accounting/legal review are still required before any GST document workflow is enabled.
