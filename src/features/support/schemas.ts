@@ -9,6 +9,7 @@ export const createSupportTicketSchema = z.object({
 export const supportMessageSchema = z.object({
   ticketId: z.string().trim().min(1).max(64),
   message: z.string().trim().min(2, "Write a message before sending.").max(4000),
+  internalNote: z.enum(["true"]).optional(),
 });
 
 export const supportStatusSchema = z.object({
