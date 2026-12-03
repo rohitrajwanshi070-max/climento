@@ -65,31 +65,20 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
       // Booking abuse controls: prevent self-dealing, duplicate requests for the
       // same slot and high-volume pending-request bursts before creating a record.
       const recentWindow = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      const [recentPendingRequests, duplicateActiveSlot] = await Promise.all([
-        tx.booking.count({
-          where: {
-            customerId: customer.id,
-            status: "PENDING",
-            createdAt: { gte: recentWindow },
-          },
-        }),
-        tx.booking.findFirst({
-          where: {
-            customerId: customer.id,
-            providerId: packageRecord.service.providerId,
-            startAt: { gte: new Date(Date.now() - 60 * 60 * 1000), lt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) },
-            status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
-          },
-          select: { id: true },
-        }),
-      ]);
-      const abuseDecision = evaluateBookingAbuse({
+      const recentPendingRequests = await tx.booking.count({
+        where: {
+          customerId: customer.id,
+          status: "PENDING",
+          createdAt: { gte: recentWindow },
+        },
+      });
+      const baseAbuseDecision = evaluateBookingAbuse({
         customerUserId: customer.user.id,
         providerUserId: packageRecord.service.provider.userId,
         recentPendingRequests,
-        duplicateActiveSlot: Boolean(duplicateActiveSlot),
+        duplicateActiveSlot: false,
       });
-      if (abuseDecision.blocked) {
+      if (baseAbuseDecision.blocked) {
         await tx.auditLog.create({
           data: {
             actorId: userId,
@@ -98,18 +87,15 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
             metadata: {
               serviceId: packageRecord.service.id,
               providerId: packageRecord.service.providerId,
-              signals: abuseDecision.signals,
+              signals: baseAbuseDecision.signals,
               recentPendingRequests,
             },
           },
         });
-        if (abuseDecision.signals.includes("SELF_BOOKING")) {
+        if (baseAbuseDecision.signals.includes("SELF_BOOKING")) {
           return { ok: false as const, error: "You cannot book your own professional account." };
         }
-        if (abuseDecision.signals.includes("BURST_REQUESTS")) {
-          return { ok: false as const, error: "You have too many pending booking requests. Wait for existing requests to be resolved before creating another." };
-        }
-        return { ok: false as const, error: "You already have an active request with this professional. Open your existing booking instead of creating a duplicate." };
+        return { ok: false as const, error: "You have too many pending booking requests. Wait for existing requests to be resolved before creating another." };
       }
 
       // Serialize calendar creation with booking requests for this provider.
@@ -137,6 +123,33 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
       });
       if (!slot || slot.startsAt <= new Date()) {
         return { ok: false as const, error: "That time is no longer available. Refresh the page and choose another slot." };
+      }
+
+      const duplicateActiveSlot = await tx.booking.findFirst({
+        where: {
+          customerId: customer.id,
+          providerId: packageRecord.service.providerId,
+          status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
+          startAt: { lt: slot.endsAt },
+          endAt: { gt: slot.startsAt },
+        },
+        select: { id: true },
+      });
+      if (duplicateActiveSlot) {
+        await tx.auditLog.create({
+          data: {
+            actorId: userId,
+            action: "booking.abuse.blocked",
+            entityType: "BookingRequest",
+            metadata: {
+              serviceId: packageRecord.service.id,
+              providerId: packageRecord.service.providerId,
+              signals: ["DUPLICATE_SLOT"],
+              recentPendingRequests,
+            },
+          },
+        });
+        return { ok: false as const, error: "You already have an active request with this professional for this time. Open your existing booking instead." };
       }
 
       const conflict = await tx.booking.findFirst({
