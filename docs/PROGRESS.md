@@ -487,3 +487,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added an authenticated iCalendar download for a customer's own booking. The route checks session role and booking ownership, excludes cancelled/rejected bookings, escapes event text, emits UTC timestamps and marks pending requests as tentative rather than confirmed.
 - Added an Add event to calendar link to upcoming active customer bookings so users can import the event into Google Calendar, Apple Calendar, Outlook or other .ics-compatible apps.
 - Added Schema.org ProfessionalService structured data to verified public professional profiles, including published profile description, service areas, price range when available and aggregate rating only when published reviews exist. Private dashboards and unverified profiles are not included.
+
+
+### Partner earnings CSV exports (3 Dec 2026)
+- Added authenticated professional and agency earnings CSV downloads, each scoped to the signed-in provider or the agency workspace membership permissions.
+- Exports include booking reference, event/allocation dates, booking value, saved commission rate and amount, partner net, commission state, payout state, gateway payout reference and bank UTR. They are capped at the latest 5,000 records and do not expose customer contact details or raw bank information.
+- CSV cells are quoted and spreadsheet formula-leading characters are neutralized; responses are private/no-store and served as UTF-8 CSV attachments.
+- Added export entry points to both earnings workspaces. These are financial-history exports, not tax invoices or proof of bank settlement.
