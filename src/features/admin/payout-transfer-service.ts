@@ -10,6 +10,106 @@ import { createRazorpayXPayout } from "@/lib/payments/razorpay";
 
 type TransferResult = { ok: true; status: string } | { ok: false; error: string };
 
+type RetryResult = { ok: true; payoutId: string } | { ok: false; error: string };
+
+/**
+ * Create a fresh two-person-approved payout reservation after a gateway-confirmed
+ * failure. Booking allocations move intact; the failed gateway attempt remains
+ * in history and its idempotency key is never reused.
+ */
+export async function requeueFailedPartnerPayout(adminId: string, failedPayoutId: string): Promise<RetryResult> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Payout" WHERE "id" = ${failedPayoutId} FOR UPDATE`);
+      const failed = await tx.payout.findUnique({
+        where: { id: failedPayoutId },
+        select: {
+          id: true, providerId: true, agencyId: true, payoutAccountId: true, amount: true,
+          currency: true, status: true, gatewayPayoutId: true, items: {
+            orderBy: { bookingId: "asc" },
+            select: { id: true, bookingId: true, grossAmount: true, commissionAmount: true, netAmount: true },
+          },
+          payoutAccount: { select: { verifiedAt: true, gatewayFundAccountId: true, providerId: true, agencyId: true } },
+          provider: { select: { userId: true } },
+          agency: { select: { ownerId: true } },
+        },
+      });
+      if (!failed || failed.status !== "FAILED" || !failed.gatewayPayoutId || failed.items.length === 0) {
+        return { ok: false as const, error: "Only a gateway-confirmed failed payout with booking allocations can be requeued." };
+      }
+      if (failed.currency !== "INR" || !failed.payoutAccount?.verifiedAt || !failed.payoutAccount.gatewayFundAccountId) {
+        return { ok: false as const, error: "The original payout destination is no longer verified. Review the bank destination before retrying." };
+      }
+      const ownerMatches = failed.providerId
+        ? failed.payoutAccount.providerId === failed.providerId && !failed.payoutAccount.agencyId && !failed.agencyId
+        : Boolean(failed.agencyId) && failed.payoutAccount.agencyId === failed.agencyId && !failed.payoutAccount.providerId;
+      if (!ownerMatches) return { ok: false as const, error: "Payout destination ownership changed. Manual financial review is required." };
+
+      const allocated = failed.items.reduce((sum, item) => sum + parseRupees(item.netAmount.toString()), 0n);
+      if (allocated <= 0n || allocated !== parseRupees(failed.amount.toString())) {
+        return { ok: false as const, error: "Failed payout allocations do not equal the reserved amount. Manual reconciliation is required." };
+      }
+      const financialMovements = await tx.ledgerTransaction.count({
+        where: { sourceId: failed.id, sourceType: { in: ["PAYOUT_PROCESSED", "PAYOUT_REVERSED"] } },
+      });
+      if (financialMovements !== 0) {
+        return { ok: false as const, error: "A payout ledger movement already exists. This payout cannot be retried automatically." };
+      }
+
+      const replacement = await tx.payout.create({
+        data: {
+          providerId: failed.providerId,
+          agencyId: failed.agencyId,
+          payoutAccountId: failed.payoutAccountId,
+          amount: failed.amount,
+          currency: failed.currency,
+          status: "PENDING",
+          reviewedById: adminId,
+        },
+        select: { id: true },
+      });
+      const moved = await tx.payoutItem.updateMany({
+        where: { payoutId: failed.id },
+        data: { payoutId: replacement.id },
+      });
+      if (moved.count !== failed.items.length) {
+        throw new Error("Payout booking allocations changed during retry reservation.");
+      }
+
+      const recipientId = failed.provider?.userId ?? failed.agency?.ownerId;
+      await tx.auditLog.create({
+        data: {
+          actorId: adminId,
+          action: "payout.failed_attempt_requeued",
+          entityType: "Payout",
+          entityId: replacement.id,
+          metadata: {
+            previousPayoutId: failed.id,
+            previousGatewayPayoutId: failed.gatewayPayoutId,
+            bookingCount: failed.items.length,
+            amount: failed.amount.toString(),
+            requiresSecondAdmin: true,
+          },
+        },
+      });
+      if (recipientId) {
+        await createInAppNotification(tx, {
+          userId: recipientId,
+          type: "PAYOUT_UPDATE",
+          title: "Failed payout queued for a new attempt",
+          body: "The previous bank transfer failed. Climento has created a fresh payout review; a different administrator must approve the next transfer.",
+          link: "/notifications",
+        });
+      }
+      return { ok: true as const, payoutId: replacement.id };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  } catch (error) {
+    console.error("[payouts] failed payout requeue failed", error);
+    return { ok: false, error: "The failed payout could not be requeued. No new gateway transfer was initiated." };
+  }
+}
+
+
 /**
  * Initiates a reserved partner payout using a stable gateway idempotency key.
  * The database reservation is committed before the network call; uncertain
