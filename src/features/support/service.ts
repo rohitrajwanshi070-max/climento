@@ -140,7 +140,7 @@ export async function replyToSupportTicket(userId: string, role: Role, input: Su
       await tx.auditLog.create({
         data: {
           actorId: userId,
-          action: "support.ticket.reply",
+          action: internalNote ? "support.ticket.internal_note" : "support.ticket.reply",
           entityType: "SupportTicket",
           entityId: ticket.id,
           metadata: { reference: ticket.reference, staffReply: staff, internalNote, previousStatus: ticket.status, newStatus: nextStatus },
