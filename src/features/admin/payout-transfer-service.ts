@@ -134,6 +134,15 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
           },
         });
         if (held.count === 1) {
+          if (reservation.recipientId) {
+            await createInAppNotification(tx, {
+              userId: reservation.recipientId,
+              type: "PAYOUT_UPDATE",
+              title: "Payout requires manual review",
+              body: "RazorpayX returned details that did not match the reserved payout. Climento has placed the transfer on hold and will reconcile it before taking further action.",
+              link: "/notifications",
+            });
+          }
           await tx.auditLog.create({
             data: {
               actorId: adminId,
