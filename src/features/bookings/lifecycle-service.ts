@@ -109,6 +109,10 @@ async function transitionBooking(actor: Actor, bookingId: string, action: "START
           body: "The professional has started working on your booking.",
           link: `/customer/bookings/${booking.id}`,
         });
+        await tx.auditLog.create({ data: {
+          actorId: actor.userId, action: "booking.start", entityType: "Booking", entityId: booking.id,
+          metadata: { fromStatus: "CONFIRMED", toStatus: "IN_PROGRESS", actorKind: actor.kind },
+        } });
         return { ok: true as const, status: "IN_PROGRESS" as const };
       }
 
