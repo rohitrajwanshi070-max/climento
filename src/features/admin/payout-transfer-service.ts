@@ -31,7 +31,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
               booking: {
                 select: {
                   id: true, status: true,
-                  disputes: { where: { status: { in: ["OPEN", "UNDER_REVIEW", "RESOLVED_FOR_CUSTOMER"] } }, select: { id: true } },
+                  disputes: { where: { OR: [{ status: { in: ["OPEN", "UNDER_REVIEW"] } }, { status: "RESOLVED_FOR_CUSTOMER", financialReconciledAt: null }] }, select: { id: true } },
                   refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { id: true } },
                 },
               },
