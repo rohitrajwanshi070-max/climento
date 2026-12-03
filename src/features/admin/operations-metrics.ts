@@ -24,6 +24,8 @@ export async function getAdminOperationsMetrics() {
     pendingVerifications,
     payouts,
     ledgerTransactions,
+    queuedNotificationEmails,
+    failedNotificationEmails,
   ] = await Promise.all([
     prisma.customer.count(),
     prisma.provider.count(),
@@ -41,6 +43,8 @@ export async function getAdminOperationsMetrics() {
     prisma.verificationRequest.count({ where: { status: "PENDING" } }),
     prisma.payout.count(),
     prisma.ledgerTransaction.count(),
+    prisma.notificationDelivery.count({ where: { channel: "EMAIL", status: { in: ["QUEUED", "PROCESSING"] } } }),
+    prisma.notificationDelivery.count({ where: { channel: "EMAIL", status: "FAILED" } }),
   ]);
 
   return {
@@ -49,5 +53,6 @@ export async function getAdminOperationsMetrics() {
     payments: { total: payments, captured: capturedPayments, failed: failedPayments },
     operations: { openDisputes, openTickets, pendingVerifications },
     finance: { payouts, ledgerTransactions, pendingRefunds, pendingPayouts },
+    notifications: { queuedEmailDeliveries: queuedNotificationEmails, failedEmailDeliveries: failedNotificationEmails },
   };
 }
