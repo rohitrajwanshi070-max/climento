@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma, type Role, type TicketStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
+import { detectOffPlatformContact } from "@/lib/off-platform-contact";
 import type { CreateSupportTicketInput, SupportMessageInput } from "./schemas";
 
 const STAFF_ROLES: Role[] = ["ADMIN", "SUPER_ADMIN"];
@@ -62,6 +63,8 @@ async function userCanAccessBooking(userId: string, role: Role, bookingId: strin
 
 export async function createSupportTicket(userId: string, role: Role, input: CreateSupportTicketInput): Promise<Result & { ticketId?: string }> {
   try {
+    const contactSignals = detectOffPlatformContact(`${input.subject} ${input.message}`);
+    if (contactSignals.length) return { ok: false, error: "Please don't include phone numbers, email addresses, UPI IDs or direct-payment requests. Climento support will contact you through your account." };
     if (input.bookingId && !(await userCanAccessBooking(userId, role, input.bookingId))) {
       return { ok: false, error: "That booking could not be found in your account." };
     }
@@ -109,6 +112,13 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
 export async function replyToSupportTicket(userId: string, role: Role, input: SupportMessageInput): Promise<Result> {
   try {
     const staff = isStaff(role);
+    const contactSignals = detectOffPlatformContact(input.message);
+    if (contactSignals.length) {
+      await prisma.auditLog.create({
+        data: { actorId: userId, action: "support.off_platform_contact_blocked", entityType: "SupportTicket", entityId: input.ticketId, metadata: { signals: contactSignals } },
+      }).catch(() => undefined);
+      return { ok: false, error: "Please remove phone numbers, email addresses, UPI IDs or direct-payment requests. Keep support communication on Climento." };
+    }
     return await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "SupportTicket" WHERE "id" = ${input.ticketId} FOR UPDATE`);
       const ticket = await tx.supportTicket.findFirst({
