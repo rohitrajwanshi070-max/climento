@@ -584,3 +584,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Support replies and admin status/priority changes serialize on the ticket row to prevent reply/close races. Admin status and priority changes are audit logged and notify the requester.
 - Added admin priority controls (Low, Normal, High, Urgent), and urgent/high priority tickets are surfaced more prominently in the support inbox.
 - These controls reduce common abuse paths but cannot guarantee that users will never exchange contact details through images, obfuscated text or external channels. Human review and operational dispute handling remain necessary.
+
+
+### Support operations completion pass (3 Dec 2026)
+- Added private staff-only notes to support conversations. The server derives staff privileges from the authenticated role; customer-supplied form values cannot grant internal-note access.
+- Internal notes are excluded from customer conversation queries and customer-facing message counts, do not change ticket status, and do not notify the requester.
+- Staff can distinguish internal notes in the admin conversation; the note action is included in the support audit trail.
+- Notification delivery recovery now uses a dedicated processing timestamp, so old queued records are not incorrectly marked stale merely because they were created long ago. Provider exceptions are isolated per delivery.
