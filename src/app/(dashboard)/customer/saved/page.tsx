@@ -74,7 +74,7 @@ export default async function SavedProfessionalsPage() {
             <p className="mt-2 text-sm text-slate-600">Save verified professionals and agencies while browsing, then return here to compare your shortlist.</p>
             <Link href="/explore" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-midnight px-5 text-sm font-bold text-white">Explore professionals</Link>
           </div>
-        )}
+        ) : null}
       </section>
     </DashboardHome>
   );
