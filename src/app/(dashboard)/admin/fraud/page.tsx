@@ -7,6 +7,8 @@ const labels: Record<string, string> = {
   "booking.abuse.blocked": "Suspicious booking blocked",
   "messaging.off_platform_blocked": "Off-platform contact/payment blocked",
   "payment.checkout_rate_limited": "Repeated payment failures",
+  "messaging.off_platform_edit_blocked": "Off-platform contact attempt in edited message",
+  "dispute.off_platform_contact_blocked": "Off-platform contact/payment blocked in dispute",
 };
 
 export default async function AdminFraudPage() {
@@ -17,7 +19,7 @@ export default async function AdminFraudPage() {
     <DashboardHome
       roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"}
       heading="Fraud & safety signals"
-      description="Review booking abuse, off-platform contact attempts and repeated payment failures detected by Climento."
+      description="Review booking abuse, off-platform contact attempts in chats and disputes, and repeated payment failures detected by Climento."
       nextStepTitle="Risk monitoring"
       nextStepDescription="This is a read-only safety queue. Events are recorded for investigation; no account is automatically suspended by these signals."
     >
