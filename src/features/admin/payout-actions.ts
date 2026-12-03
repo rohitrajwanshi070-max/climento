@@ -26,8 +26,6 @@ export async function queuePartnerPayoutAction(_state: FormState, formData: Form
   return { success: "Payable reserved in the manual payout review queue. No bank transfer was initiated." };
 }
 
-"use server";
-
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { enforceRateLimit } from "@/lib/auth/limits";
