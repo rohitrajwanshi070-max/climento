@@ -25,6 +25,7 @@ const envSchema = z.object({
   RAZORPAY_KEY_ID: optionalString,
   RAZORPAY_KEY_SECRET: optionalString,
   RAZORPAY_WEBHOOK_SECRET: optionalString,
+  RAZORPAYX_ACCOUNT_NUMBER: optionalString,
   CASHFREE_APP_ID: optionalString,
   CASHFREE_SECRET_KEY: optionalString,
   CASHFREE_WEBHOOK_SECRET: optionalString,
