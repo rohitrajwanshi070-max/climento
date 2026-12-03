@@ -44,6 +44,18 @@ const POLICIES = {
       ["Platform payments", "Do not pay privately for a booking recorded as platform-paid or ask another party to bypass platform payment and dispute controls. Report such requests to Climento Support."],
     ],
   },
+  grievance: {
+    title: "Grievance Redressal",
+    intro: "Draft grievance procedure for Climento. The registered legal entity, grievance officer name, postal address, dedicated email and applicable statutory response timelines must be completed and reviewed before public launch.",
+    sections: [
+      ["What this channel handles", "Customers and creative professionals may use this channel for account access, booking conduct, payment records, refund handling, privacy requests, content complaints, impersonation, fraud reports and other marketplace concerns."],
+      ["How to submit a grievance", "Submit a support request from your Climento account and select the closest issue category. Include your booking reference where relevant, a clear description, dates and the outcome you are requesting. Do not include passwords, OTPs, full card details, Aadhaar numbers or full bank account credentials."],
+      ["Acknowledgement and review", "Climento should acknowledge each grievance, assign a reference, preserve relevant platform records and route it to an authorised support or compliance reviewer. The reviewer should assess the booking, payment, messages and available evidence before recording an outcome."],
+      ["Escalation", "If the first response does not resolve the issue, reply to the ticket requesting escalation. A senior reviewer should re-examine the record and provide a reasoned response. Disputes involving potential refunds or payouts must remain on hold where the applicable financial safeguards require it."],
+      ["Privacy and evidence", "Information submitted for a grievance is used to investigate and respond to the issue, protect users and meet legal obligations. Access should be limited to authorised personnel and relevant service providers. Evidence should be retained only for the period required for the investigation, legal obligations and legitimate platform protection."],
+      ["Grievance officer details", "Before launch, publish the appointed grievance officer's full name, designation, registered postal address, dedicated email address and any legally required contact or escalation details. Do not launch this page with placeholder or missing contact information."],
+    ],
+  },
 } as const;
 
 type PolicySlug = keyof typeof POLICIES;
@@ -67,7 +79,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
       <Container className="max-w-4xl">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-peach-deep">CLIMENTO · POLICY</p>
         <h1 className="mt-3 font-display text-4xl font-extrabold text-midnight sm:text-5xl">{policy.title}</h1>
-        <p className="mt-4 text-sm text-slate-500">Draft policy · Last updated 2 December 2026</p>
+        <p className="mt-4 text-sm text-slate-500">Draft policy · Last updated 3 December 2026</p>
         <p className="mt-8 rounded-2xl border border-peach/40 bg-white p-5 text-sm leading-7 text-slate-700">{policy.intro}</p>
         <div className="mt-10 space-y-8">
           {policy.sections.map(([heading, body]) => (
@@ -81,6 +93,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
           <Link href="/legal/terms" className="underline underline-offset-4">Terms</Link>
           <Link href="/legal/privacy" className="underline underline-offset-4">Privacy</Link>
           <Link href="/legal/cancellation" className="underline underline-offset-4">Cancellation and refunds</Link>
+          <Link href="/legal/grievance" className="underline underline-offset-4">Grievance redressal</Link>
         </nav>
       </Container>
     </div>
