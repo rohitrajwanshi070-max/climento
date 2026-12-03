@@ -30,8 +30,8 @@ export async function POST(request: NextRequest) {
 
   const staleBefore = new Date(Date.now() - 30 * 60 * 1000);
   await prisma.notificationDelivery.updateMany({
-    where: { channel: "EMAIL", status: "PROCESSING", createdAt: { lt: staleBefore } },
-    data: { status: "FAILED", error: "Delivery worker stopped before recording a result. Review before retrying." },
+    where: { channel: "EMAIL", status: "PROCESSING", processingAt: { lt: staleBefore } },
+    data: { status: "FAILED", processingAt: null, error: "Delivery worker stopped before recording a result. Review before retrying." },
   });
 
   const deliveries = await prisma.$transaction(async (tx) => {
@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
     const ids = claimed.map((row) => row.id);
     await tx.notificationDelivery.updateMany({
       where: { id: { in: ids }, status: "QUEUED" },
-      data: { status: "PROCESSING", attempts: { increment: 1 } },
+      data: { status: "PROCESSING", processingAt: new Date(), attempts: { increment: 1 } },
     });
     return tx.notificationDelivery.findMany({
       where: { id: { in: ids }, status: "PROCESSING" },
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest) {
   for (const delivery of deliveries) {
     const recipient = delivery.notification.user;
     if (!recipient.email || !recipient.emailVerifiedAt || recipient.status !== "ACTIVE") {
-      await prisma.notificationDelivery.update({ where: { id: delivery.id }, data: { status: "SKIPPED", error: "Recipient email is not verified or account is inactive." } });
+      await prisma.notificationDelivery.update({ where: { id: delivery.id }, data: { status: "SKIPPED", processingAt: null, error: "Recipient email is not verified or account is inactive." } });
       failed += 1;
       continue;
     }
@@ -92,8 +92,8 @@ export async function POST(request: NextRequest) {
     await prisma.notificationDelivery.update({
       where: { id: delivery.id },
       data: result.delivered
-        ? { status: "SENT", sentAt: new Date(), error: null }
-        : { status: "FAILED", error: "Email provider did not confirm delivery." },
+        ? { status: "SENT", sentAt: new Date(), processingAt: null, error: null }
+        : { status: "FAILED", processingAt: null, error: "Email provider did not confirm delivery." },
     });
     if (result.delivered) sent += 1;
     else failed += 1;
