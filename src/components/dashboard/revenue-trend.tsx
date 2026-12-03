@@ -31,7 +31,7 @@ export function RevenueTrend({ points }: { points: RevenueTrendPoint[] }) {
           </div>
         ))}
       </div>
-      <p className="mt-4 text-xs text-slate-500">Values use the booking&apos;s saved total and commission at completion; they are not payout confirmations.</p>
+      <p className="mt-4 text-xs text-slate-500">Values use the saved booking total and commission at completion; they are not payout confirmations.</p>
     </section>
   );
 }
