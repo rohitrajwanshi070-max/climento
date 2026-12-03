@@ -74,12 +74,12 @@ export async function getBookingConversation(userId: string, bookingId: string) 
 
     const [messages, total] = await Promise.all([
       tx.message.findMany({
-        where: { conversationId: conversation.id, deletedAt: null },
+        where: { conversationId: conversation.id },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 51,
-        select: { id: true, body: true, createdAt: true, senderId: true, sender: { select: { name: true } } },
+        select: { id: true, body: true, createdAt: true, editedAt: true, deletedAt: true, senderId: true, sender: { select: { name: true } } },
       }),
-      tx.message.count({ where: { conversationId: conversation.id, deletedAt: null } }),
+      tx.message.count({ where: { conversationId: conversation.id } }),
     ]);
     await tx.conversationParticipant.update({
       where: { id: participant.id },
@@ -123,14 +123,13 @@ export async function loadOlderBookingMessages(userId: string, bookingId: string
     });
     if (!participant) return null;
     const cursor = await tx.message.findFirst({
-      where: { id: beforeMessageId, conversationId, deletedAt: null },
+      where: { id: beforeMessageId, conversationId },
       select: { createdAt: true, id: true },
     });
     if (!cursor) return { messages: [], hasMore: false };
     const rows = await tx.message.findMany({
       where: {
         conversationId,
-        deletedAt: null,
         OR: [
           { createdAt: { lt: cursor.createdAt } },
           { createdAt: cursor.createdAt, id: { lt: cursor.id } },
@@ -138,7 +137,7 @@ export async function loadOlderBookingMessages(userId: string, bookingId: string
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 51,
-      select: { id: true, body: true, createdAt: true, senderId: true, sender: { select: { name: true } } },
+      select: { id: true, body: true, createdAt: true, editedAt: true, deletedAt: true, senderId: true, sender: { select: { name: true } } },
     });
     return { messages: rows.slice(0, 50).reverse(), hasMore: rows.length > 50 };
   });
