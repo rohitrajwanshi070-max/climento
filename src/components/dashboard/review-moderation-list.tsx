@@ -18,8 +18,9 @@ function ReviewDecision({ review, decision }: { review: PendingReview; decision:
   const [state, action] = useActionState(moderateBookingReviewAction, initialFormState);
   return <form action={action} className="mt-4 flex flex-wrap items-end gap-3">
     <input type="hidden" name="reviewId" value={review.id} /><input type="hidden" name="decision" value={decision} />
-    <div className="min-w-[220px] flex-1"><label htmlFor={`note-${review.id}-${decision}`} className="mb-1 block text-xs font-semibold text-slate-600">Internal moderation note (optional)</label><input id={`note-${review.id}-${decision}`} name="moderationNote" maxLength={500} placeholder="Reason or moderation note" className="h-10 w-full rounded-lg border border-midnight/15 px-3 text-sm" /></div>
+    <div className="min-w-[220px] flex-1"><label htmlFor={`note-${review.id}-${decision}`} className="mb-1 block text-xs font-semibold text-slate-600">Internal moderation note (required when rejecting)</label><input id={`note-${review.id}-${decision}`} name="moderationNote" maxLength={500} placeholder="Reason or moderation note" className="h-10 w-full rounded-lg border border-midnight/15 px-3 text-sm" /></div>
     <SubmitButton pendingLabel="Saving..."><span className="inline-flex items-center gap-2">{decision === "PUBLISH" ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}{decision === "PUBLISH" ? "Publish" : "Reject"}</span></SubmitButton>
+    {state.fieldErrors?.moderationNote ? <p role="alert" className="w-full text-sm text-rose-700">{state.fieldErrors.moderationNote}</p> : null}
     {state.error ? <div className="w-full"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
     {state.success ? <div className="w-full"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
   </form>;
