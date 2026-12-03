@@ -98,7 +98,7 @@ export async function registerCustomerAction(_previous: FormState, formData: For
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([["register", meta.ip]]);
+  const limited = await limitMessage([["register", meta.ip]]);
   if (limited) return { error: limited, values: echoValues(formData) };
 
   const { name, email, phone, password } = parsed.data;
@@ -114,7 +114,7 @@ export async function registerProviderAction(_previous: FormState, formData: For
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([["register", meta.ip]]);
+  const limited = await limitMessage([["register", meta.ip]]);
   if (limited) return { error: limited, values: echoValues(formData) };
 
   const { name, email, phone, password, displayName, type } = parsed.data;
@@ -130,7 +130,7 @@ export async function registerAgencyAction(_previous: FormState, formData: FormD
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([["register", meta.ip]]);
+  const limited = await limitMessage([["register", meta.ip]]);
   if (limited) return { error: limited, values: echoValues(formData) };
 
   const { name, email, phone, password, agencyName } = parsed.data;
@@ -157,7 +157,7 @@ export async function forgotPasswordAction(_previous: FormState, formData: FormD
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([
+  const limited = await limitMessage([
     ["passwordReset", meta.ip],
     ["passwordReset", parsed.data.email],
   ]);
@@ -178,7 +178,7 @@ export async function resetPasswordAction(_previous: FormState, formData: FormDa
   }
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([["passwordReset", meta.ip]]);
+  const limited = await limitMessage([["passwordReset", meta.ip]]);
   if (limited) return { error: limited };
 
   const result = await resetPassword(parsed.data.token, parsed.data.password);
@@ -191,7 +191,7 @@ export async function resetPasswordAction(_previous: FormState, formData: FormDa
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- useActionState always passes (state, formData)
 export async function resendVerificationAction(_previous: FormState, _formData: FormData): Promise<FormState> {
   const { user } = await requireUser("/account");
-  const limited = limitMessage([["verificationEmail", user.id]]);
+  const limited = await limitMessage([["verificationEmail", user.id]]);
   if (limited) return { error: limited };
 
   const result = await resendVerification(user.id);
@@ -208,7 +208,7 @@ export async function updateProfileAction(_previous: FormState, formData: FormDa
   const parsed = profileSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
-  const limited = limitMessage([["account", user.id]]);
+  const limited = await limitMessage([["account", user.id]]);
   if (limited) return { error: limited, values: echoValues(formData) };
 
   const result = await updateProfile(user.id, parsed.data);
@@ -221,7 +221,7 @@ export async function changePasswordAction(_previous: FormState, formData: FormD
   const parsed = changePasswordSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
 
-  const limited = limitMessage([["account", session.user.id]]);
+  const limited = await limitMessage([["account", session.user.id]]);
   if (limited) return { error: limited };
 
   const result = await changePassword(session.user.id, parsed.data.currentPassword, parsed.data.password);
@@ -242,7 +242,7 @@ export async function signOutOtherDevicesAction(_previous: FormState, _formData:
 
 export async function updateCustomerMarketingPreferencesAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["CUSTOMER"]);
-  const limited = limitMessage([["account", user.id]]);
+  const limited = await limitMessage([["account", user.id]]);
   if (limited) return { error: limited };
   const marketingOptIn = formData.get("marketingOptIn") === "on";
   const updated = await prisma.customer.updateMany({ where: { userId: user.id }, data: { marketingOptIn } });
