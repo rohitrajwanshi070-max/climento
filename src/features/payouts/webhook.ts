@@ -119,6 +119,17 @@ export async function reconcileRazorpayPayoutWebhook(
         debitAccount: "SERVICE_PARTNER_PAYABLE",
         creditAccount: "RAZORPAY_CLEARING",
       });
+    } else if (reversalAfterPaid) {
+      // A reversal returns the funds to the gateway clearing balance and
+      // restores the amount owed to the service partner.
+      await persistBalancedLedgerMovement(tx, {
+        sourceType: "PAYOUT_REVERSED",
+        sourceId: payout.id,
+        description: "RazorpayX reversed a previously confirmed partner payout",
+        amount: parseRupees(payout.amount.toString()),
+        debitAccount: "RAZORPAY_CLEARING",
+        creditAccount: "SERVICE_PARTNER_PAYABLE",
+      });
     }
 
     const recipientId = payout.provider?.userId ?? payout.agency?.ownerId;
