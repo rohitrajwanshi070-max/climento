@@ -21,6 +21,10 @@ type DisputeItem = {
     status: string;
     totalAmount: string;
     amountPaid: string;
+    capturedAmount: string;
+    refundedAmount: string;
+    payments: { amount: string; amountRefunded: string; status: string }[];
+    refunds: { amount: string; status: string; hasGatewayReference: boolean; processedAt: Date | null; createdAt: Date }[];
     service: { title: string };
     provider: { displayName: string } | null;
     agency: { name: string } | null;
@@ -108,8 +112,24 @@ export function AdminDisputeList({ disputes }: { disputes: DisputeItem[] }) {
             <p><span className="font-bold text-midnight">Booking status:</span> {label(dispute.booking.status)}</p>
             <p><span className="font-bold text-midnight">Booking total:</span> ₹{dispute.booking.totalAmount}</p>
             <p><span className="font-bold text-midnight">Amount recorded paid:</span> ₹{dispute.booking.amountPaid}</p>
+            <p><span className="font-bold text-midnight">Gateway captured:</span> ₹{dispute.booking.capturedAmount}</p>
+            <p><span className="font-bold text-midnight">Gateway refunds confirmed:</span> ₹{dispute.booking.refundedAmount}</p>
           </div>
           <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-700">{dispute.description}</p>
+          {dispute.booking.refunds.length > 0 ? (
+            <section className="mt-5 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+              <h3 className="text-sm font-extrabold text-midnight">Refund reconciliation evidence</h3>
+              <p className="mt-1 text-xs text-slate-600">Gateway refund records are shown separately from admin dispute decisions. A dispute decision does not itself issue or confirm a refund.</p>
+              <div className="mt-3 space-y-2">
+                {dispute.booking.refunds.map((refund, index) => (
+                  <div key={`${refund.createdAt.toISOString()}-${index}`} className="flex flex-wrap justify-between gap-2 rounded-lg bg-white p-3 text-sm">
+                    <span className="font-semibold text-midnight">₹{refund.amount} · {label(refund.status)}</span>
+                    <span className="text-xs text-slate-500">{refund.hasGatewayReference ? "Gateway reference recorded" : "No gateway reference"}{refund.processedAt ? ` · Processed ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(refund.processedAt)}` : ""}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
           {dispute.messages.length > 0 ? (
             <section className="mt-5 space-y-3">
               <h3 className="text-sm font-extrabold text-midnight">Party responses & evidence notes</h3>
