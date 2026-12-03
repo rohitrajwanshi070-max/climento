@@ -439,3 +439,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added /admin/fraud, a protected read-only fraud and safety signal inbox linked from the admin dashboard. It displays actor, event, timestamp and recorded signal metadata.
 - These are heuristic v1 controls, not a guarantee that all collusion or contact-sharing can be detected. Detection patterns need ongoing tuning and review. No automated account suspension is performed.
 - Local typecheck, lint, unit tests and production build have not been run for these changes.
+
+### RazorpayX transfer initiation and webhook reconciliation
+- Added a server-only RazorpayX payout client using the settlement account number, verified fund-account ID, INR paise amount, IMPS mode, and a stable payout-ID idempotency key.
+- Admin payout controls now expose a separate explicit transfer action only for reserved payouts with a verified RazorpayX fund account. Before calling the gateway, the service locks the payout and each booking, verifies completed status, blocks active disputes/pending refunds, and confirms the exact sum of booking-level payout allocations.
+- Network timeouts leave the reservation in PROCESSING without inventing a failure. A retry reuses the same idempotency key; if the gateway response cannot be matched to the reserved amount/currency/destination, the payout is placed ON_HOLD for manual reconciliation.
+- Signed Razorpay webhook processing now routes payout events through an idempotent reconciliation service. It matches gateway payout ID, exact INR amount, currency and fund-account ID before changing status; records audit metadata and partner notifications; and allows a reversal after PAID to move the payout to ON_HOLD.
+- Configuration: `RAZORPAYX_ACCOUNT_NUMBER` is optional at app boot and required only when an administrator initiates a live payout. Razorpay credentials and a webhook secret must be configured server-side. Fund-account creation/verification and live gateway credentials still need to be provisioned and validated in the RazorpayX account before real transfers can work.
