@@ -6,7 +6,7 @@ import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import type { FormState } from "@/features/auth/form-state";
 import { queuePartnerPayout } from "./payout-service";
-import { initiatePartnerPayout } from "./payout-transfer-service";
+import { initiatePartnerPayout, requeueFailedPartnerPayout } from "./payout-transfer-service";
 import { createInAppNotification } from "@/features/notifications/service";
 import { prisma } from "@/lib/prisma";
 
@@ -44,6 +44,25 @@ export async function initiatePartnerPayoutAction(_state: FormState, formData: F
   revalidatePath("/agency/earnings");
   revalidatePath("/notifications");
   return { success: result.status === "PAID" ? "RazorpayX confirmed this payout as paid." : result.status === "FAILED" ? "RazorpayX reported payout failure. Review the gateway reason; no automatic retry was started." : "Payout request accepted or already submitted. Final status will be reconciled from signed RazorpayX webhooks." };
+}
+
+
+export async function requeueFailedPartnerPayoutAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  try { await enforceSharedRateLimit("account", user.id); }
+  catch (error) {
+    if (error instanceof RateLimitedError) return { error: "Too many payout actions. Please wait and try again." };
+    throw error;
+  }
+  const payoutId = String(formData.get("payoutId") ?? "").trim();
+  if (!payoutId || payoutId.length > 64) return { error: "Invalid payout reference." };
+  const result = await requeueFailedPartnerPayout(user.id, payoutId);
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/admin/payouts");
+  revalidatePath("/provider/earnings");
+  revalidatePath("/agency/earnings");
+  revalidatePath("/notifications");
+  return { success: "A fresh payout review was created. A different administrator must initiate the bank transfer." };
 }
 
 export async function verifyPayoutAccountAction(_state: FormState, formData: FormData): Promise<FormState> {
