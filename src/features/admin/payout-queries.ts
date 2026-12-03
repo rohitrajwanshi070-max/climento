@@ -82,7 +82,7 @@ export async function getAdminPayoutOverview() {
         createdAt: true,
         provider: { select: { displayName: true } },
         agency: { select: { name: true } },
-        payoutAccount: { select: { label: true, maskedDestination: true } },
+        payoutAccount: { select: { label: true, maskedDestination: true, verifiedAt: true, gatewayFundAccountId: true } },
         _count: { select: { items: true } },
       },
     }),
@@ -213,6 +213,7 @@ export async function getAdminPayoutOverview() {
       partnerName: payout.provider?.displayName ?? payout.agency?.name ?? "Unknown partner",
       destination: payout.payoutAccount?.maskedDestination ?? payout.payoutAccount?.label ?? "Not assigned",
       itemCount: payout._count.items,
+      canInitiate: ["PENDING", "PROCESSING"].includes(payout.status) && !payout.gatewayPayoutId && Boolean(payout.payoutAccount?.verifiedAt && payout.payoutAccount.gatewayFundAccountId),
     })),
   };
 }
