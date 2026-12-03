@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import type { FormState } from "@/features/auth/form-state";
@@ -22,7 +22,7 @@ const schema = z.object({
 
 async function admin() {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) {
     if (error instanceof RateLimitedError) return null;
     throw error;
