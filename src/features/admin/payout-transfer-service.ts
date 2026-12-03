@@ -80,6 +80,11 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
         throw new Error("A booking is no longer payout-eligible because it is incomplete, disputed or has a pending refund.");
       }
 
+      const amountPaise = parseRupees(payout.amount.toString());
+      if (amountPaise <= 0n || amountPaise > BigInt(Number.MAX_SAFE_INTEGER)) {
+        throw new Error("Payout amount exceeds the safe integer range supported by the gateway. Manual financial review is required.");
+      }
+
       await tx.payout.updateMany({
         where: { id: payout.id, status: { in: ["PENDING", "PROCESSING"] }, gatewayPayoutId: null },
         data: { status: "PROCESSING", failureReason: null },
@@ -87,7 +92,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       return {
         alreadySent: false as const,
         id: payout.id,
-        amountPaise: Number(parseRupees(payout.amount.toString())),
+        amountPaise: Number(amountPaise),
         fundAccountId: payout.payoutAccount.gatewayFundAccountId,
         recipientId: payout.provider?.userId ?? payout.agency?.ownerId ?? null,
       };
