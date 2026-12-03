@@ -49,7 +49,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       `SUMMARY:${escapeIcs(`Climento · ${title}`)}`,
       `DESCRIPTION:${escapeIcs(description)}`,
       ...(location ? [`LOCATION:${escapeIcs(location)}`] : []),
-      "STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR",
+      `STATUS:${booking.status === "PENDING" ? "TENTATIVE" : "CONFIRMED"}`, "END:VEVENT", "END:VCALENDAR",
     ];
     return new NextResponse(lines.join("\r\n") + "\r\n", {
       headers: {
