@@ -36,8 +36,8 @@ export async function POST(request: NextRequest) {
         AND "status" = 'QUEUED'::"DeliveryStatus"
         AND "attempts" < 5
       ORDER BY "createdAt" ASC
-      FOR UPDATE SKIP LOCKED
       LIMIT 40
+      FOR UPDATE SKIP LOCKED
     `);
     if (!claimed.length) return [];
     const ids = claimed.map((row) => row.id);
