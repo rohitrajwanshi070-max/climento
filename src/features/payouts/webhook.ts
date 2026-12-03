@@ -85,17 +85,20 @@ export async function reconcileRazorpayPayoutWebhook(
     }
 
     const terminal = ["PAID", "FAILED", "ON_HOLD"].includes(payout.status);
-    if (terminal) {
-      if (
-        (payout.status === "PAID" && nextStatus === "PAID")
-        || (payout.status === "FAILED" && nextStatus === "FAILED")
-        || (payout.status === "ON_HOLD" && nextStatus === "ON_HOLD")
-      ) return;
+    const isDuplicateTerminalEvent =
+      (payout.status === "PAID" && nextStatus === "PAID")
+      || (payout.status === "FAILED" && nextStatus === "FAILED")
+      || (payout.status === "ON_HOLD" && nextStatus === "ON_HOLD");
+    if (terminal && isDuplicateTerminalEvent) return;
+    // A reversal is a new financial event that may legitimately follow a paid
+    // transfer. Keep the payout visible but move it to ON_HOLD for reconciliation.
+    const reversalAfterPaid = payout.status === "PAID" && nextStatus === "ON_HOLD";
+    if (terminal && !reversalAfterPaid) {
       throw new Error("Conflicting payout event received after a terminal payout state; manual financial review is required.");
     }
 
     const changed = await tx.payout.updateMany({
-      where: { id: payout.id, status: { in: ["PENDING", "PROCESSING"] } },
+      where: { id: payout.id, status: reversalAfterPaid ? "PAID" : { in: ["PENDING", "PROCESSING"] } },
       data: {
         status: nextStatus,
         processedAt: nextStatus === "PAID" ? new Date() : null,
