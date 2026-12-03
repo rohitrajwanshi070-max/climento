@@ -17,8 +17,11 @@ async function agencyFor(userId: string) {
 export async function listAgencyAvailability(userId: string) {
   const agency = await agencyFor(userId); if (!agency) return null;
   const now = new Date(), until = new Date(now.getTime() + 60 * 86400000);
-  const slots = await prisma.availability.findMany({ where: { agencyId: agency.id, startsAt: { gte: now, lt: until } }, orderBy: { startsAt: "asc" }, select: { id: true, startsAt: true, endsAt: true, status: true, note: true } });
-  return { slots, agencyId: agency.id };
+  const [slots, members] = await Promise.all([
+    prisma.availability.findMany({ where: { agencyId: agency.id, startsAt: { gte: now, lt: until } }, orderBy: { startsAt: "asc" }, select: { id: true, startsAt: true, endsAt: true, status: true, note: true, memberId: true, member: { select: { user: { select: { name: true } } } } } }),
+    prisma.agencyMember.findMany({ where: { agencyId: agency.id, status: "ACTIVE", role: { not: "OWNER" } }, orderBy: { createdAt: "asc" }, select: { id: true, user: { select: { name: true } } } }),
+  ]);
+  return { slots, members, agencyId: agency.id };
 }
 export async function createAgencyAvailability(userId: string, input: Input) {
   const startsAt = ist(input.date, input.startTime), endsAt = ist(input.date, input.endTime);
@@ -55,13 +58,23 @@ export async function createAgencyAvailability(userId: string, input: Input) {
         return { ok: false as const, error: "Your agency availability permission has changed. Refresh and try again." };
       }
     }
+    let memberId: string | null = null;
+    if (input.memberId) {
+      const member = await tx.agencyMember.findFirst({
+        where: { id: input.memberId, agencyId: agency.id, status: "ACTIVE", role: { not: "OWNER" } },
+        select: { id: true },
+      });
+      if (!member) return { ok: false as const, error: "Choose an active team member from this agency." };
+      if (input.status !== "BLOCKED") return { ok: false as const, error: "Team-member calendar entries must be marked unavailable." };
+      memberId = member.id;
+    }
     const [overlap, booking] = await Promise.all([
-      tx.availability.findFirst({ where: { agencyId: agency.id, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } }, select: { id: true } }),
-      tx.booking.findFirst({ where: { agencyId: agency.id, status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: endsAt }, endAt: { gt: startsAt } }, select: { id: true } }),
+      tx.availability.findFirst({ where: { agencyId: agency.id, memberId, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } }, select: { id: true } }),
+      memberId ? tx.booking.findFirst({ where: { assignedMemberId: memberId, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: endsAt }, endAt: { gt: startsAt } }, select: { id: true } }) : tx.booking.findFirst({ where: { agencyId: agency.id, status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: endsAt }, endAt: { gt: startsAt } }, select: { id: true } }),
     ]);
     if (overlap) return { ok: false as const, error: "This time overlaps another agency calendar entry." };
     if (booking) return { ok: false as const, error: "A booking already occupies this time." };
-    await tx.availability.create({ data: { agencyId: agency.id, startsAt, endsAt, status: input.status, note: input.note.trim() || null } });
+    await tx.availability.create({ data: { agencyId: agency.id, memberId, startsAt, endsAt, status: input.status, note: input.note.trim() || null } });
     return { ok: true as const };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
 }

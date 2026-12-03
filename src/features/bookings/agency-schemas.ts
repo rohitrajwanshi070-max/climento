@@ -18,6 +18,7 @@ export const agencyAvailabilitySchema = z.object({
   startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   status: z.enum(["AVAILABLE", "BLOCKED"]),
+  memberId: z.string().trim().max(64).optional().default(""),
   note: z.string().trim().max(240).optional().default(""),
 }).refine((v) => {
   const date = new Date(v.date + "T00:00:00.000Z");
