@@ -125,20 +125,33 @@ export async function replyToSupportTicket(userId: string, role: Role, input: Su
 
 export async function updateSupportTicketStatus(userId: string, ticketId: string, status: TicketStatus): Promise<Result> {
   try {
-    const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId }, select: { id: true, requesterId: true, reference: true } });
-    if (!ticket) return { ok: false, error: "Support request not found." };
-    await prisma.$transaction(async (tx) => {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "SupportTicket" WHERE "id" = ${ticketId} FOR UPDATE`);
+      const ticket = await tx.supportTicket.findUnique({ where: { id: ticketId }, select: { id: true, requesterId: true, reference: true, status: true } });
+      if (!ticket) return { ok: false as const, error: "Support request not found." };
+      if (ticket.status === "CLOSED" && status !== "CLOSED") {
+        return { ok: false as const, error: "Closed support requests cannot be reopened. Ask the customer to create a new request." };
+      }
       await tx.supportTicket.update({
         where: { id: ticket.id },
         data: { status, assigneeId: userId, closedAt: status === "CLOSED" ? new Date() : null },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: userId,
+          action: "support.ticket.status_update",
+          entityType: "SupportTicket",
+          entityId: ticket.id,
+          metadata: { reference: ticket.reference, previousStatus: ticket.status, newStatus: status },
+        },
       });
       await createInAppNotification(tx, {
         userId: ticket.requesterId, type: "SUPPORT_UPDATE", title: "Support request status updated",
         body: `Request ${ticket.reference} is now ${status.replaceAll("_", " ").toLowerCase()}.`,
         link: `/support/${ticket.id}`,
       });
+      return { ok: true as const };
     });
-    return { ok: true };
   } catch (error) {
     console.error("[support] status update failed", error);
     return { ok: false, error: "We couldn't update this support request. Please try again." };
