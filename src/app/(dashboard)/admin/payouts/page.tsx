@@ -11,7 +11,7 @@ export default async function AdminPayoutsPage() {
     <DashboardHome
       roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"}
       heading="Partner payouts"
-      description="Review provider and agency payable balances, verified payout destinations and recorded payout history."
+      description="Review partner payables, reserve verified destinations and initiate payouts with two-person administrator approval."
       nextStepTitle="Payout control center"
       nextStepDescription={`${data.summary.readyCount} partner payable allocation(s) currently meet the read-only payout review checks.`}
     >
