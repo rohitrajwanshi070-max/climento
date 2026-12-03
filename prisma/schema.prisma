@@ -1161,7 +1161,8 @@ model PayoutAccount {
   agencyId            String?
   label               String
   accountHolderName   String
-  gatewayFundAccountId String?
+  gatewayFundAccountId String?   @unique
+  gatewayContactId     String?
   maskedDestination   String // e.g. "XXXX1234" or "ab***@upi"
   ifsc                String?
   isDefault           Boolean   @default(false)
