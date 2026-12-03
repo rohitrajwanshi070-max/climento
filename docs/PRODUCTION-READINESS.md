@@ -16,7 +16,7 @@ This document is the operational go/no-go checklist for deploying Climento. A gr
 | Uploads | Private storage for identity documents, file type/size validation, malware scanning, access control, retention/deletion policy and signed upload URLs | Portfolio media adapter exists; identity-document workflow remains gated |
 | Email/notifications | Production sender domain, SPF/DKIM/DMARC, delivery/bounce monitoring and retry/dead-letter handling | In-app notifications exist; production email operational checks remain |
 | Legal/support | Reviewed Terms, Privacy, cancellation/refund matrix, grievance officer/contact, business details, support escalation and tax/accounting review | Current policy pages are drafts; legal review is mandatory |
-| Reliability | Shared rate limiter, DB backups/restore drill, error monitoring, uptime alerts, log redaction, incident runbooks and tested rollback | In-memory rate limiter is process-local; production operations setup remains |
+| Reliability | Shared rate limiter, DB backups/restore drill, error monitoring, uptime alerts, log redaction, incident runbooks and tested rollback | Atomic Upstash Redis rate-limit adapter added; existing call sites still need migration to the async shared limiter and Redis credentials/operations must be configured. Monitoring, alerts and restore drill remain |
 | UX/accessibility | Real mobile-device checks, keyboard navigation, form errors, contrast, image optimization, empty/loading/error states and Core Web Vitals | Browser smoke suite exists; manual accessibility/performance audit remains |
 
 ## 2. Safe deployment sequence
@@ -94,3 +94,11 @@ The desktop/mobile browser suite also checks global COOP, Origin-Agent-Cluster a
 When Razorpay confirms a refund, the webhook transaction now reduces `Booking.amountPaid` by that exact amount alongside the Payment refund total and ledger reversal. The operation checks the locked booking balance and fails closed if the refund would underflow it. This is necessary because deposit/balance calculations use the booking aggregate. Validate this behavior in Razorpay test mode with partial, full, duplicate and concurrent refund webhooks before enabling live refunds.
 
 - The payment plan permits an exact deposit top-up after a verified partial refund reduces `Booking.amountPaid` below the agreed deposit. Recheck this path in gateway test mode.
+
+
+## 7. Shared rate-limit adapter (development addition)
+
+- Added `src/lib/shared-rate-limit.ts`, an atomic fixed-window limiter using the Upstash Redis REST API and a Lua script. Increment and expiry happen in one Redis operation, so concurrent application instances share a counter.
+- Added `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to the environment schema and `.env.example`.
+- The adapter fails closed when Redis is missing or unavailable; it never silently falls back to per-instance memory limits. Callers must catch store errors and return a safe service-unavailable response.
+- This is an adapter, not yet a completed rollout: existing synchronous `createMemoryRateLimiter` call sites must be migrated to await `consumeSharedRateLimit`, with privacy-safe stable keys, route-specific limits and regression tests. Do not claim multi-instance rate limiting is active until that migration is complete.
