@@ -371,7 +371,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
   try {
     const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string; currency?: string } } } };
     if (eventType.startsWith("payout.")) {
-      await reconcileRazorpayPayoutWebhook(eventId, eventType, root);
+      await reconcileRazorpayPayoutWebhook(eventId, eventType, root as unknown as Parameters<typeof reconcileRazorpayPayoutWebhook>[2]);
     }
     if (eventType === "payment.captured" || eventType === "payment.failed") {
       const entity = root.payload?.payment?.entity;
