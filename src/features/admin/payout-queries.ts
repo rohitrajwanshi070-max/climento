@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
  * explicitly initiated by an authorized administrator.
  */
 export async function getAdminPayoutOverview() {
-  const [commissions, payouts, pendingPayoutAccounts] = await Promise.all([
+  const [commissions, pendingPayoutAccounts, payouts] = await Promise.all([
     prisma.commission.findMany({
       where: {
         status: "ACCRUED",
