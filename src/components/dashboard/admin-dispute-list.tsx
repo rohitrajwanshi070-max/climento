@@ -42,7 +42,7 @@ function DisputeDecisionForm({ dispute }: { dispute: DisputeItem }) {
         <option value="CLOSED">Close without a decision</option>
       </select>
       <label className="block text-xs font-bold uppercase tracking-wide text-slate-500" htmlFor={`dispute-resolution-${dispute.id}`}>Resolution / admin note</label>
-      <textarea id={`dispute-resolution-${dispute.id}`} name="resolution" rows={3} maxLength={3000} defaultValue={dispute.resolution ?? ""} disabled={!isActive} placeholder="Explain the review outcome. A note of at least 10 characters is required for a resolution." className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2.5 text-sm text-midnight disabled:bg-slate-100" />
+      <textarea id={`dispute-resolution-${dispute.id}`} name="resolution" rows={3} maxLength={3000} defaultValue={dispute.resolution ?? ""} disabled={!isActive} placeholder="Explain the review outcome. A decision or closure note of at least 10 characters is required." className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2.5 text-sm text-midnight disabled:bg-slate-100" />
       {state.error ? <FormAlert tone="error">{state.error}</FormAlert> : null}
       {state.success ? <FormAlert tone="success">{state.success}</FormAlert> : null}
       {isActive ? <SubmitButton pendingLabel="Saving decision...">Save dispute decision</SubmitButton> : <p className="text-xs font-semibold text-slate-500">This dispute is no longer active.</p>}
