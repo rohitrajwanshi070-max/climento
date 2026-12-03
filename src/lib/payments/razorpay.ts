@@ -59,6 +59,37 @@ export function fetchRazorpayPayment(paymentId: string) {
   return razorpayRequest<RazorpayPaymentResponse>(`payments/${encodeURIComponent(paymentId)}`, { method: "GET" });
 }
 
+export function createRazorpayXPayout(input: {
+  idempotencyKey: string;
+  fundAccountId: string;
+  amountPaise: number;
+  referenceId: string;
+}) {
+  const accountNumber = requireEnv("RAZORPAYX_ACCOUNT_NUMBER");
+  return razorpayRequest<{
+    id: string;
+    status: string;
+    amount: number;
+    currency: string;
+    fund_account_id: string;
+    failure_reason?: string;
+  }>("payouts", {
+    method: "POST",
+    headers: { "X-Payout-Idempotency": input.idempotencyKey },
+    body: JSON.stringify({
+      account_number: accountNumber,
+      fund_account_id: input.fundAccountId,
+      amount: input.amountPaise,
+      currency: "INR",
+      mode: "IMPS",
+      purpose: "payouts",
+      queue_if_low_balance: true,
+      reference_id: input.referenceId.slice(0, 40),
+      narration: "Climento partner payout",
+    }),
+  });
+}
+
 export function createRazorpayRefund(paymentId: string, amount: number, reason: string) {
   return razorpayRequest<{ id: string; payment_id: string; amount: number; status: string }>(
     `payments/${encodeURIComponent(paymentId)}/refund`,
