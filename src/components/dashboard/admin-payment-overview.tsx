@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
 import { issueAdminRefundAction } from "@/features/payments/actions";
+import { parseRupees, toDecimalString } from "@/lib/money";
 
 type ReconciliationOverviewProps = { checked: number; issues: { paymentId: string; code: string }[] };
 
@@ -42,7 +43,7 @@ function RefundForm({ payment }: { payment: PaymentRow }) {
       {state.fieldErrors?.reason ? <p className="mt-1 text-xs text-rose-700">{state.fieldErrors.reason}</p> : null}
       {state.error ? <div className="mt-2"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
       {state.success ? <div className="mt-2"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
-      <SubmitButton pendingLabel="Sending refund...">Refund remaining {rupees(String(Number(payment.amount) - Number(payment.amountRefunded)))}</SubmitButton>
+      <SubmitButton pendingLabel="Sending refund...">Request refund (max {rupees(remaining)})</SubmitButton>
     </form>
   );
 }

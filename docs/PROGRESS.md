@@ -417,3 +417,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Booking checkout creation now refuses new deposit/balance orders while any booking refund is PENDING or PROCESSING; this prevents charging against a paid balance whose final net amount has not yet been reconciled by a signed gateway outcome.
 
 - Customer booking details now lists each refund beneath its original payment, including amount, reason, date and current gateway-backed status, so pending/failed/processed refund states are visible to the customer.
+
+
+### Admin partial-refund controls (3 Dec 2026)
+- Admins can now request an exact partial refund amount instead of being forced to refund the entire remaining captured payment.
+- The server parses INR as integer paise, locks Booking then Payment, subtracts already-processed refunds and active reservations, and rejects zero, invalid, or over-reserved amounts before creating a durable audit reservation.
+- The exact reserved amount is sent to Razorpay; the existing response-contract validation and signed webhook remain authoritative for processing and booking/ledger updates. The UI defaults to the remaining refundable amount but allows a smaller amount.
+- This does not create an automatic customer cancellation refund or bypass admin approval; a timeout remains a manual-review exception and must not be retried blindly.

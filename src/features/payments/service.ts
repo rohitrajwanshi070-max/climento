@@ -539,7 +539,10 @@ export async function getAdminPaymentOverview() {
   })));
 }
 
-export async function issueAdminRefund(adminId: string, paymentId: string, reason: string): Promise<Result<{ refundId: string }>> {
+export async function issueAdminRefund(adminId: string, paymentId: string, amountRupees: string, reason: string): Promise<Result<{ refundId: string }>> {
+  let requestedAmount: bigint;
+  try { requestedAmount = parseRupees(amountRupees); } catch { return { ok: false, error: "Enter a valid refund amount in INR with up to two decimal places." }; }
+  if (requestedAmount <= 0n) return { ok: false, error: "Refund amount must be greater than zero." };
   let reservation: { id: string; gatewayPaymentId: string; amount: Prisma.Decimal } | null = null;
   try {
     razorpayKeyId();
@@ -562,7 +565,9 @@ export async function issueAdminRefund(adminId: string, paymentId: string, reaso
       const reserved = payment.refunds.reduce((total, refund) => total.add(refund.amount), new Prisma.Decimal(0));
       const refundable = payment.amount.sub(payment.amountRefunded).sub(reserved);
       if (!refundable.greaterThan(0)) throw new Error("No refundable balance remains for this payment.");
-      const refund = await tx.refund.create({ data: { paymentId: payment.id, bookingId: payment.bookingId, amount: refundable, status: "PENDING", reason, requestedById: adminId } });
+      const requestedDecimal = new Prisma.Decimal(toDecimalString(requestedAmount));
+      if (requestedDecimal.greaterThan(refundable)) throw new Error("Refund amount exceeds the remaining refundable balance after pending refund reservations.");
+      const refund = await tx.refund.create({ data: { paymentId: payment.id, bookingId: payment.bookingId, amount: requestedDecimal, status: "PENDING", reason, requestedById: adminId } });
       // Record the admin decision atomically with the reserved refund. This
       // audit survives gateway timeouts and later manual exception handling.
       await tx.auditLog.create({
@@ -571,10 +576,10 @@ export async function issueAdminRefund(adminId: string, paymentId: string, reaso
           action: "payment.refund.reserved",
           entityType: "Payment",
           entityId: payment.id,
-          metadata: { refundId: refund.id, amount: refundable.toString(), reason },
+          metadata: { refundId: refund.id, amount: requestedDecimal.toString(), reason },
         },
       });
-      return { id: refund.id, gatewayPaymentId: payment.gatewayPaymentId, amount: refundable };
+      return { id: refund.id, gatewayPaymentId: payment.gatewayPaymentId, amount: requestedDecimal };
     });
     const refundAmountPaise = Number(parseRupees(reservation.amount.toString()));
     const response = await createRazorpayRefund(reservation.gatewayPaymentId, refundAmountPaise, reason);

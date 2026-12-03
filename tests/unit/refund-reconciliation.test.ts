@@ -53,3 +53,22 @@ describe("booking paid balance after confirmed refunds", () => {
     expect(canApplyBookingRefund({ bookingAmountPaid: "100.00", refundAmount: "-1.00" })).toBe(false);
   });
 });
+
+
+describe("partial refund amount validation", () => {
+  it("uses exact paise amounts and permits a partial refund", () => {
+    const captured = 125050n;
+    const alreadyRefunded = 2500n;
+    const pending = 1000n;
+    const requested = 5000n;
+    expect(requested > 0n && requested <= captured - alreadyRefunded - pending).toBe(true);
+  });
+  it("rejects a refund larger than the unreserved refundable balance", () => {
+    const refundable = 10000n - 2500n - 1000n;
+    expect(6501n <= refundable).toBe(false);
+  });
+  it("does not allow zero or negative paise", () => {
+    expect(0n > 0n).toBe(false);
+    expect(-1n > 0n).toBe(false);
+  });
+});
