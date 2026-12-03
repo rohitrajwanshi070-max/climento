@@ -1511,6 +1511,7 @@ model NotificationDelivery {
   error             String?
   attempts          Int                 @default(0)
   sentAt            DateTime?
+  processingAt      DateTime?
   createdAt         DateTime            @default(now())
 
   notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
