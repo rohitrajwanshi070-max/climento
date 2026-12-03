@@ -144,6 +144,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
         where: { id: reservation.id, gatewayPayoutId: null, status: "PROCESSING" },
         data: {
           gatewayPayoutId: gateway.id,
+          gatewayUtr: gateway.utr?.slice(0, 64) ?? undefined,
           status,
           processedAt: status === "PAID" ? new Date() : null,
           failureReason: status === "FAILED" ? (gateway.failure_reason?.slice(0, 500) || "RazorpayX reported payout failure.") : null,
