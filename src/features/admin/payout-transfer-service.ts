@@ -13,9 +13,10 @@ type TransferResult = { ok: true; status: string } | { ok: false; error: string 
 type RetryResult = { ok: true; payoutId: string } | { ok: false; error: string };
 
 /**
- * Create a fresh two-person-approved payout reservation after a gateway-confirmed
- * failure. Booking allocations move intact; the failed gateway attempt remains
- * in history and its idempotency key is never reused.
+ * Re-arm a gateway-confirmed failed payout for a fresh two-person-approved
+ * attempt. Keep its booking allocations attached to the same payout record;
+ * incrementing the persisted attempt counter creates a new gateway idempotency
+ * key while preserving the failed gateway reference in the audit trail.
  */
 export async function requeueFailedPartnerPayout(adminId: string, failedPayoutId: string): Promise<RetryResult> {
   try {
@@ -25,10 +26,8 @@ export async function requeueFailedPartnerPayout(adminId: string, failedPayoutId
         where: { id: failedPayoutId },
         select: {
           id: true, providerId: true, agencyId: true, payoutAccountId: true, amount: true,
-          currency: true, status: true, gatewayPayoutId: true, items: {
-            orderBy: { bookingId: "asc" },
-            select: { id: true, bookingId: true, grossAmount: true, commissionAmount: true, netAmount: true },
-          },
+          currency: true, status: true, gatewayPayoutId: true, gatewayAttempt: true,
+          items: { orderBy: { bookingId: "asc" }, select: { netAmount: true } },
           payoutAccount: { select: { verifiedAt: true, gatewayFundAccountId: true, providerId: true, agencyId: true } },
           provider: { select: { userId: true } },
           agency: { select: { ownerId: true } },
@@ -56,25 +55,19 @@ export async function requeueFailedPartnerPayout(adminId: string, failedPayoutId
         return { ok: false as const, error: "A payout ledger movement already exists. This payout cannot be retried automatically." };
       }
 
-      const replacement = await tx.payout.create({
+      const changed = await tx.payout.updateMany({
+        where: { id: failed.id, status: "FAILED", gatewayPayoutId: failed.gatewayPayoutId, gatewayAttempt: failed.gatewayAttempt },
         data: {
-          providerId: failed.providerId,
-          agencyId: failed.agencyId,
-          payoutAccountId: failed.payoutAccountId,
-          amount: failed.amount,
-          currency: failed.currency,
           status: "PENDING",
+          gatewayPayoutId: null,
+          gatewayUtr: null,
+          processedAt: null,
+          failureReason: null,
+          gatewayAttempt: { increment: 1 },
           reviewedById: adminId,
         },
-        select: { id: true },
       });
-      const moved = await tx.payoutItem.updateMany({
-        where: { payoutId: failed.id },
-        data: { payoutId: replacement.id },
-      });
-      if (moved.count !== failed.items.length) {
-        throw new Error("Payout booking allocations changed during retry reservation.");
-      }
+      if (changed.count !== 1) throw new Error("Payout changed during retry reservation.");
 
       const recipientId = failed.provider?.userId ?? failed.agency?.ownerId;
       await tx.auditLog.create({
@@ -82,10 +75,11 @@ export async function requeueFailedPartnerPayout(adminId: string, failedPayoutId
           actorId: adminId,
           action: "payout.failed_attempt_requeued",
           entityType: "Payout",
-          entityId: replacement.id,
+          entityId: failed.id,
           metadata: {
-            previousPayoutId: failed.id,
             previousGatewayPayoutId: failed.gatewayPayoutId,
+            previousAttempt: failed.gatewayAttempt,
+            nextAttempt: failed.gatewayAttempt + 1,
             bookingCount: failed.items.length,
             amount: failed.amount.toString(),
             requiresSecondAdmin: true,
@@ -97,11 +91,11 @@ export async function requeueFailedPartnerPayout(adminId: string, failedPayoutId
           userId: recipientId,
           type: "PAYOUT_UPDATE",
           title: "Failed payout queued for a new attempt",
-          body: "The previous bank transfer failed. Climento has created a fresh payout review; a different administrator must approve the next transfer.",
+          body: "The previous bank transfer failed. Climento has reopened the same reserved payout for a fresh review; a different administrator must initiate the next transfer.",
           link: "/notifications",
         });
       }
-      return { ok: true as const, payoutId: replacement.id };
+      return { ok: true as const, payoutId: failed.id };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   } catch (error) {
     console.error("[payouts] failed payout requeue failed", error);
@@ -109,12 +103,6 @@ export async function requeueFailedPartnerPayout(adminId: string, failedPayoutId
   }
 }
 
-
-/**
- * Initiates a reserved partner payout using a stable gateway idempotency key.
- * The database reservation is committed before the network call; uncertain
- * network outcomes remain PROCESSING and can only be retried with the same key.
- */
 export async function initiatePartnerPayout(adminId: string, payoutId: string): Promise<TransferResult> {
   try {
     requireEnv("RAZORPAYX_ACCOUNT_NUMBER");
@@ -123,7 +111,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       const payout = await tx.payout.findUnique({
         where: { id: payoutId },
         select: {
-          id: true, providerId: true, agencyId: true, amount: true, currency: true, status: true, gatewayPayoutId: true, reviewedById: true,
+          id: true, providerId: true, agencyId: true, amount: true, currency: true, status: true, gatewayPayoutId: true, gatewayAttempt: true, reviewedById: true,
           payoutAccount: { select: { id: true, providerId: true, agencyId: true, gatewayFundAccountId: true, verifiedAt: true } },
           items: {
             orderBy: { bookingId: "asc" },
@@ -234,6 +222,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
         alreadySent: false as const,
         id: payout.id,
         amountPaise: Number(amountPaise),
+        gatewayAttempt: payout.gatewayAttempt,
         fundAccountId: payout.payoutAccount.gatewayFundAccountId,
         recipientId: payout.provider?.userId ?? payout.agency?.ownerId ?? null,
       };
@@ -244,7 +233,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
     }
 
     const gateway = await createRazorpayXPayout({
-      idempotencyKey: reservation.id,
+      idempotencyKey: `${reservation.id}:${reservation.gatewayAttempt}`,
       fundAccountId: reservation.fundAccountId,
       amountPaise: reservation.amountPaise,
       referenceId: "CLM-" + reservation.id,
