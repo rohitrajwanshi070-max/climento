@@ -39,6 +39,9 @@ export default async function AdminDashboardPage() {
           ["Open disputes", metrics.operations.openDisputes],
           ["Open support tickets", metrics.operations.openTickets],
           ["Pending verification", metrics.operations.pendingVerifications],
+          ["Failed payments", metrics.payments.failed],
+          ["Pending refunds", metrics.finance.pendingRefunds],
+          ["Payouts awaiting action", metrics.finance.pendingPayouts],
         ].map(([label, value]) => (
           <article key={label} className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-[0_8px_28px_rgba(16,28,44,0.035)]">
             <p className="text-sm font-semibold text-slate-600">{label}</p>

@@ -16,6 +16,9 @@ export async function getAdminOperationsMetrics() {
     completedBookings,
     payments,
     capturedPayments,
+    failedPayments,
+    pendingRefunds,
+    pendingPayouts,
     openDisputes,
     openTickets,
     pendingVerifications,
@@ -30,6 +33,9 @@ export async function getAdminOperationsMetrics() {
     prisma.booking.count({ where: { status: "COMPLETED" } }),
     prisma.payment.count(),
     prisma.payment.count({ where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED"] } } }),
+    prisma.payment.count({ where: { status: "FAILED" } }),
+    prisma.refund.count({ where: { status: { in: ["PENDING", "PROCESSING"] } } }),
+    prisma.payout.count({ where: { status: { in: ["PENDING", "PROCESSING", "ON_HOLD"] } } }),
     prisma.dispute.count({ where: { status: { in: ["OPEN", "UNDER_REVIEW"] } } }),
     prisma.supportTicket.count({ where: { status: { in: ["OPEN", "IN_PROGRESS"] } } }),
     prisma.verificationRequest.count({ where: { status: "PENDING" } }),
@@ -40,8 +46,8 @@ export async function getAdminOperationsMetrics() {
   return {
     marketplace: { customers, providers, agencies },
     bookings: { total: bookings, pending: pendingBookings, completed: completedBookings },
-    payments: { total: payments, captured: capturedPayments },
+    payments: { total: payments, captured: capturedPayments, failed: failedPayments },
     operations: { openDisputes, openTickets, pendingVerifications },
-    finance: { payouts, ledgerTransactions },
+    finance: { payouts, ledgerTransactions, pendingRefunds, pendingPayouts },
   };
 }

@@ -39,6 +39,18 @@ export function BookingChat({ data, backHref }: { data: ChatData; backHref: stri
   }, [state, router]);
 
   useEffect(() => {
+    const refreshConversation = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    const interval = window.setInterval(refreshConversation, 15000);
+    document.addEventListener("visibilitychange", refreshConversation);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshConversation);
+    };
+  }, [router]);
+
+  useEffect(() => {
     setMessages(data.messages);
     setHasMore(data.hasMore);
   }, [data.messages, data.hasMore]);

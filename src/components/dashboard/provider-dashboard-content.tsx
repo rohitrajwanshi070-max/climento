@@ -4,6 +4,7 @@ import { formatINR, parseRupees } from "@/lib/money";
 import type { ProviderDashboardData } from "@/features/providers/queries";
 import { ProviderProfileForm } from "@/components/dashboard/provider-profile-form";
 import { BookingTrend } from "@/components/dashboard/booking-trend";
+import { RevenueTrend } from "@/components/dashboard/revenue-trend";
 
 const verificationCopy: Record<ProviderDashboardData["verificationStatus"], { label: string; detail: string; className: string }> = {
   UNVERIFIED: { label: "Not submitted", detail: "Complete your profile and prepare your verification documents.", className: "bg-amber-50 text-amber-800" },
@@ -79,6 +80,8 @@ export function ProviderDashboardContent({ data }: { data: ProviderDashboardData
         <StatCard label="Cancelled bookings" value={data.cancelledBookings} detail="Cancellations across your booking history" icon={Clock3} />
         <StatCard label="Starting price" value={data.startingPrice ? formatINR(parseRupees(data.startingPrice)) : "Not set"} detail="Based on your active service packages" icon={IndianRupee} />
       </section>
+
+      <div className="space-y-6"><BookingTrend points={data.bookingTrend} /><RevenueTrend points={data.revenueTrend} /></div>
 
       <section id="professional-profile" className="scroll-mt-8 rounded-[1.6rem] border border-midnight/10 bg-white p-6 shadow-[0_12px_36px_rgba(16,28,44,0.04)] sm:p-8">
         <div className="mb-6 max-w-2xl">
