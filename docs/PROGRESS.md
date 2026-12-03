@@ -449,6 +449,6 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 
 
 ### Partner payout bank onboarding
-- Added provider and agency-owner bank account registration from the earnings workspace. The server validates account number confirmation, IFSC format, verified mobile ownership and tenant ownership before creating a RazorpayX contact and bank fund account.
+- Added provider and agency-owner bank account registration from the earnings workspace. Database uniqueness constraints enforce one payout destination per provider/agency and prevent concurrent duplicate submissions. The server validates account number confirmation, IFSC format, verified mobile ownership and tenant ownership before creating a RazorpayX contact and bank fund account.
 - Full bank account number is sent directly to RazorpayX and is not stored in Climento. Climento stores only the gateway contact/fund-account references, holder name, IFSC and masked last four digits; fund account IDs are unique in the database.
 - New destinations remain unverified and cannot be selected for payout until an administrator checks the exact RazorpayX fund-account record and matching partner bank details, then confirms the review in the admin console. The approval is audit-logged. Account changes are intentionally locked after first submission to prevent silent destination swaps; support-assisted replacement is the next workflow.
