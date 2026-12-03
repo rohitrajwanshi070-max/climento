@@ -7,6 +7,8 @@ import { RateLimitedError } from "@/lib/errors";
 import type { FormState } from "@/features/auth/form-state";
 import { queuePartnerPayout } from "./payout-service";
 import { initiatePartnerPayout } from "./payout-transfer-service";
+import { createInAppNotification } from "@/features/notifications/service";
+import { prisma } from "@/lib/prisma";
 
 export async function queuePartnerPayoutAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
@@ -80,4 +82,56 @@ export async function verifyPayoutAccountAction(_state: FormState, formData: For
   revalidatePath("/provider/earnings");
   revalidatePath("/agency/earnings");
   return { success: "Payout destination verified and is now eligible for payout review." };
+}
+
+
+export async function rejectPayoutAccountAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  try { enforceRateLimit("account", user.id); }
+  catch (error) {
+    if (error instanceof RateLimitedError) return { error: "Too many payout review actions. Please wait and try again." };
+    throw error;
+  }
+
+  const payoutAccountId = String(formData.get("payoutAccountId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim().replace(/\\s+/g, " ");
+  if (!payoutAccountId || payoutAccountId.length > 64) return { error: "Invalid payout destination reference." };
+  if (reason.length < 10 || reason.length > 300) return { error: "Enter a clear rejection reason (10–300 characters)." };
+
+  const account = await prisma.payoutAccount.findFirst({
+    where: { id: payoutAccountId, verifiedAt: null, gatewayFundAccountId: { not: null } },
+    select: {
+      id: true, gatewayFundAccountId: true, maskedDestination: true, providerId: true, agencyId: true,
+      provider: { select: { userId: true } },
+      agency: { select: { ownerId: true } },
+    },
+  });
+  if (!account) return { error: "Pending payout destination not found or already reviewed." };
+  const recipientId = account.provider?.userId ?? account.agency?.ownerId;
+  if (!recipientId) return { error: "Payout destination has no active owner. Contact engineering support." };
+
+  await prisma.$transaction(async (tx) => {
+    const deleted = await tx.payoutAccount.deleteMany({
+      where: { id: account.id, verifiedAt: null, gatewayFundAccountId: account.gatewayFundAccountId, payouts: { none: {} } },
+    });
+    if (deleted.count !== 1) throw new Error("This destination is linked to a payout or changed during review. It cannot be rejected automatically; escalate for manual reconciliation.");
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id, action: "payout_account.rejected",
+        entityType: "PayoutAccount", entityId: account.id,
+        metadata: { gatewayFundAccountId: account.gatewayFundAccountId, maskedDestination: account.maskedDestination, providerId: account.providerId, agencyId: account.agencyId, reason },
+      },
+    });
+    await createInAppNotification(tx, {
+      userId: recipientId, type: "PAYOUT_UPDATE", title: "Payout bank account needs correction",
+      body: "Your submitted payout destination was not approved. Reason: " + reason + " You can submit corrected bank details from your earnings page.",
+      link: account.providerId ? "/provider/earnings" : "/agency/earnings",
+    });
+  });
+
+  revalidatePath("/admin/payouts");
+  revalidatePath("/provider/earnings");
+  revalidatePath("/agency/earnings");
+  revalidatePath("/notifications");
+  return { success: "Pending destination rejected. The partner has been notified and can submit corrected details." };
 }
