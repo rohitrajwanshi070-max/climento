@@ -16,7 +16,7 @@ This document is the operational go/no-go checklist for deploying Climento. A gr
 | Uploads | Private storage for identity documents, file type/size validation, malware scanning, access control, retention/deletion policy and signed upload URLs | Portfolio media adapter exists; identity-document workflow remains gated |
 | Email/notifications | Production sender domain, SPF/DKIM/DMARC, delivery/bounce monitoring and retry/dead-letter handling | In-app notifications exist; production email operational checks remain |
 | Legal/support | Reviewed Terms, Privacy, cancellation/refund matrix, grievance officer/contact, business details, support escalation and tax/accounting review | Current policy pages are drafts; legal review is mandatory |
-| Reliability | Shared rate limiter, DB backups/restore drill, error monitoring, uptime alerts, log redaction, incident runbooks and tested rollback | Atomic Upstash Redis rate-limit adapter added; existing call sites still need migration to the async shared limiter and Redis credentials/operations must be configured. Monitoring, alerts and restore drill remain |
+| Reliability | Shared rate limiter, DB backups/restore drill, error monitoring, uptime alerts, log redaction, incident runbooks and tested rollback | Production authentication actions now use atomic Upstash Redis limits and fail closed; other feature/action limiters still need migration. Redis credentials/operations, monitoring, alerts and restore drill remain |
 | UX/accessibility | Real mobile-device checks, keyboard navigation, form errors, contrast, image optimization, empty/loading/error states and Core Web Vitals | Browser smoke suite exists; manual accessibility/performance audit remains |
 
 ## 2. Safe deployment sequence
@@ -102,3 +102,12 @@ When Razorpay confirms a refund, the webhook transaction now reduces `Booking.am
 - Added `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to the environment schema and `.env.example`.
 - The adapter fails closed when Redis is missing or unavailable; it never silently falls back to per-instance memory limits. Callers must catch store errors and return a safe service-unavailable response.
 - This is an adapter, not yet a completed rollout: existing synchronous `createMemoryRateLimiter` call sites must be migrated to await `consumeSharedRateLimit`, with privacy-safe stable keys, route-specific limits and regression tests. Do not claim multi-instance rate limiting is active until that migration is complete.
+
+
+## 8. Authentication limiter rollout
+
+- Login IP, login email, registration, password reset, verification email and account mutation actions now await the shared limiter in production.
+- Redis keys contain SHA-256 digests of normalized identifiers; raw email addresses, IP addresses and user IDs are not sent as Redis key material.
+- Development without Redis keeps the existing bounded in-process limiter so local work remains possible.
+- Production without Redis credentials, or with an unavailable Redis service, rejects the protected action with a generic temporary-unavailability message. It does not fall back to an instance-local counter.
+- Message and other feature-specific rate-limit call sites still use the legacy synchronous limiter until their action boundaries are migrated. This is not a claim that every application route is globally rate-limited.
