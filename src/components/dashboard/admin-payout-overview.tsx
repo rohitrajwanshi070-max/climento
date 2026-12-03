@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { QueuePartnerPayoutForm } from "@/components/dashboard/queue-partner-payout-form";
 
 type PayoutOverview = Awaited<ReturnType<typeof import("@/features/admin/payout-queries").getAdminPayoutOverview>>;
 
@@ -84,6 +85,7 @@ export function AdminPayoutOverview({ data }: { data: PayoutOverview }) {
               </div>
             ) : null}
             {!item.eligible && item.reason ? <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">{item.reason}</p> : null}
+            {item.canQueuePayout ? <QueuePartnerPayoutForm commissionId={item.id} /> : item.eligible ? <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">A verified RazorpayX fund account is required before this payable can be queued.</p> : null}
           </article>
         )) : <div className="rounded-2xl border border-dashed border-midnight/20 bg-white p-8 text-sm text-slate-600">No accrued partner payable is waiting for payout review.</div>}
       </section>
@@ -114,7 +116,7 @@ export function AdminPayoutOverview({ data }: { data: PayoutOverview }) {
       </section>
 
       <div className="rounded-2xl border border-midnight/10 bg-ivory/70 p-5 text-sm leading-6 text-slate-600">
-        This is a read-only control center. “Ready for review” is not a bank transfer or payout approval. Payout creation, provider verification, duplicate protection, gateway webhooks and reconciliation will be enabled only after an approved marketplace payout integration is configured.
+        Eligible booking payables can now be reserved in a manual payout review queue after server-side rechecks, verified RazorpayX fund-account checks and a unique booking-level payout lock. Queueing does not initiate a transfer. A separately approved RazorpayX payout integration, signed payout webhooks and settlement reconciliation are still required before money can move.
         <p className="mt-3"><Link href="/admin/ledger" className="font-bold text-midnight underline underline-offset-4">Open the double-entry financial ledger</Link></p>
       </div>
     </div>
