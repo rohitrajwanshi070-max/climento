@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { moderateCatalogueServiceSchema } from "./catalogue-moderation-schemas";
 import { moderateCatalogueService } from "./service-catalog-service";
@@ -10,10 +10,11 @@ import { moderateCatalogueService } from "./service-catalog-service";
 export async function moderateCatalogueServiceAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
   try {
-    enforceRateLimit("account", user.id);
+    await enforceSharedRateLimit("account", user.id);
   } catch (error) {
     if (error instanceof RateLimitedError) throw new Error("Too many moderation actions. Please wait and try again.");
-    throw error;
+    console.error("[shared-rate-limit] Catalogue moderation blocked");
+    throw new Error("This action is temporarily unavailable. Please try again shortly.");
   }
   const parsed = moderateCatalogueServiceSchema.safeParse({
     serviceId: formData.get("serviceId"),
