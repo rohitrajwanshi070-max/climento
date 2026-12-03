@@ -6,6 +6,7 @@ import { sortDisputesForAdmin } from "@/lib/dispute-queue";
 import { Prisma, type DisputeStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
+import { detectOffPlatformContact } from "@/lib/off-platform-contact";
 import type { DisputeMessageInput, OpenDisputeInput, UpdateDisputeInput } from "./schemas";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -133,6 +134,19 @@ export async function addDisputeMessage(userId: string, role: string, input: Dis
         select: { id: true, booking: { select: { reference: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } }, assignedMember: { select: { userId: true } } } } },
       });
       if (!dispute) return { ok: false as const, error: "Active dispute not found in your account." };
+      const offPlatformSignals = detectOffPlatformContact(`${input.body} ${input.evidenceNotes || ""}`);
+      if (offPlatformSignals.length > 0) {
+        await tx.auditLog.create({
+          data: {
+            actorId: userId,
+            action: "dispute.off_platform_contact_blocked",
+            entityType: "Dispute",
+            entityId: dispute.id,
+            metadata: { bookingReference: dispute.booking.reference, signals: offPlatformSignals },
+          },
+        });
+        return { ok: false as const, error: "For payment safety, don't share phone numbers, email addresses, UPI IDs or request direct payments in dispute messages. Keep communication and payments on Climento." };
+      }
       const message = await tx.disputeMessage.create({
         data: { disputeId: dispute.id, authorId: userId, body: input.body, evidenceNotes: input.evidenceNotes || null },
         select: { id: true },
