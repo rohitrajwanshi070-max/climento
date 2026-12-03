@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
-import { updateDisputeAction } from "@/features/disputes/actions";
+import { addDisputeMessageAction, updateDisputeAction } from "@/features/disputes/actions";
 
 type DisputeItem = {
   id: string;
@@ -50,6 +50,22 @@ function DisputeDecisionForm({ dispute }: { dispute: DisputeItem }) {
   );
 }
 
+
+function AdminDisputeReply({ disputeId }: { disputeId: string }) {
+  const [state, action] = useActionState(addDisputeMessageAction, initialFormState);
+  return (
+    <form action={action} className="mt-4 space-y-3 rounded-xl border border-midnight/10 bg-white p-4">
+      <input type="hidden" name="disputeId" value={disputeId} />
+      <label htmlFor={`admin-dispute-reply-${disputeId}`} className="block text-xs font-bold uppercase tracking-wide text-slate-500">Official Climento response</label>
+      <textarea id={`admin-dispute-reply-${disputeId}`} name="body" rows={3} minLength={20} maxLength={4000} required placeholder="Ask for clarification, explain the review process or share an official update (20–4000 characters)." className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm text-midnight" />
+      <label htmlFor={`admin-dispute-evidence-${disputeId}`} className="block text-xs font-bold uppercase tracking-wide text-slate-500">Evidence / reference notes (optional)</label>
+      <textarea id={`admin-dispute-evidence-${disputeId}`} name="evidenceNotes" rows={2} maxLength={4000} placeholder="Record relevant timestamps, references or evidence context." className="w-full rounded-xl border border-midnight/15 px-3 py-2.5 text-sm text-midnight" />
+      {state.error ? <FormAlert tone="error">{state.error}</FormAlert> : null}
+      {state.success ? <FormAlert tone="success">{state.success}</FormAlert> : null}
+      <SubmitButton pendingLabel="Sending response...">Send official response</SubmitButton>
+    </form>
+  );
+}
 
 function attentionLabel(value: DisputeItem["attention"]) {
   if (value === "URGENT") return "Urgent · 72h+";
@@ -106,6 +122,7 @@ export function AdminDisputeList({ disputes }: { disputes: DisputeItem[] }) {
               ))}
             </section>
           ) : null}
+          {dispute.status === "OPEN" || dispute.status === "UNDER_REVIEW" ? <AdminDisputeReply disputeId={dispute.id} /> : null}
           <DisputeDecisionForm dispute={dispute} />
         </article>
       ))}
