@@ -36,9 +36,10 @@ export async function POST(request: Request) {
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = `climento/providers/${portfolio.providerId}/portfolio/${portfolio.id}`;
     const publicId = randomUUID();
-    const params = `folder=${folder}&public_id=${publicId}&timestamp=${timestamp}`;
+    const allowedFormats = resourceType === "image" ? "jpg,jpeg,png,webp" : "mp4,mov,webm";
+    const params = `allowed_formats=${allowedFormats}&folder=${folder}&public_id=${publicId}&timestamp=${timestamp}`;
     const signature = createHash("sha1").update(params + secret).digest("hex");
-    return NextResponse.json({ cloudName, apiKey, timestamp, folder, publicId, signature }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ cloudName, apiKey, timestamp, folder, publicId, signature, allowedFormats }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const status = error instanceof Error && error.message.includes("Missing required environment") ? 503 : 401;
     return NextResponse.json({ error: status === 503 ? "Media storage is not configured yet. Add Cloudinary credentials to the server environment." : "Please sign in with a professional account and try again." }, { status, headers: { "Cache-Control": "no-store" } });
