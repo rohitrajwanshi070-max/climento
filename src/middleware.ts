@@ -18,7 +18,7 @@ export function middleware(request: NextRequest) {
   requestHeaders.set("Content-Security-Policy", csp);
 
   const pathname = request.nextUrl.pathname;
-  const protectedPrefixes = ["/customer", "/provider", "/agency", "/admin", "/account"];
+  const protectedPrefixes = ["/customer", "/provider", "/agency", "/admin", "/account", "/messages", "/notifications", "/support"];
   const isProtectedPath = protectedPrefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
