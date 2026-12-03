@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { QueuePartnerPayoutForm } from "@/components/dashboard/queue-partner-payout-form";
+import { InitiatePartnerPayoutForm } from "@/components/dashboard/initiate-partner-payout-form";
 
 type PayoutOverview = Awaited<ReturnType<typeof import("@/features/admin/payout-queries").getAdminPayoutOverview>>;
 
@@ -93,7 +94,7 @@ export function AdminPayoutOverview({ data }: { data: PayoutOverview }) {
       <section className="space-y-4">
         <div>
           <h2 className="font-display text-xl font-extrabold text-midnight">Payout history</h2>
-          <p className="mt-1 text-sm text-slate-600">Latest 100 payout records from the database. Statuses are displayed as recorded; this page does not initiate transfers.</p>
+          <p className="mt-1 text-sm text-slate-600">Latest 100 payout records. Admins can initiate an approved transfer only after the payable has been reserved and a verified RazorpayX destination is linked.</p>
         </div>
         {data.payouts.length ? data.payouts.map((payout) => (
           <article key={payout.id} className="rounded-2xl border border-midnight/10 bg-white p-5">
@@ -111,12 +112,13 @@ export function AdminPayoutOverview({ data }: { data: PayoutOverview }) {
             </div>
             {payout.gatewayPayoutId ? <p className="mt-2 break-all font-mono text-xs text-slate-500">Gateway payout: {payout.gatewayPayoutId}</p> : null}
             {payout.failureReason ? <p className="mt-2 text-xs text-rose-700">Failure: {payout.failureReason}</p> : null}
+            {payout.canInitiate ? <InitiatePartnerPayoutForm payoutId={payout.id} /> : null}
           </article>
         )) : <div className="rounded-2xl border border-dashed border-midnight/20 bg-white p-8 text-sm text-slate-600">No payout records have been created.</div>}
       </section>
 
       <div className="rounded-2xl border border-midnight/10 bg-ivory/70 p-5 text-sm leading-6 text-slate-600">
-        Eligible booking payables can now be reserved in a manual payout review queue after server-side rechecks, verified RazorpayX fund-account checks and a unique booking-level payout lock. Queueing does not initiate a transfer. A separately approved RazorpayX payout integration, signed payout webhooks and settlement reconciliation are still required before money can move.
+        Eligible booking payables are reserved first, then an administrator can explicitly initiate a RazorpayX transfer. The server rechecks booking completion, refunds, disputes, exact allocation totals and the verified destination; the gateway request uses the payout ID as a stable idempotency key. Signed payout webhooks reconcile final status. Configure RAZORPAYX_ACCOUNT_NUMBER and RazorpayX credentials before enabling real transfers.
         <p className="mt-3"><Link href="/admin/ledger" className="font-bold text-midnight underline underline-offset-4">Open the double-entry financial ledger</Link></p>
       </div>
     </div>
