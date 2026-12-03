@@ -16,8 +16,9 @@ export async function addPartnerBankAccount(userId: string, ownerKind: OwnerKind
   if (holder.length < 2 || holder.length > 100) return { ok: false as const, error: "Enter the bank account holder name." };
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true, phone: true, phoneVerifiedAt: true } });
-  const phoneDigits = user.phone?.replace(/\\D/g, "").slice(-10) ?? "";
-  if (!user || !user.phone || !user.phoneVerifiedAt || !/^\\d{10}$/.test(phoneDigits)) return { ok: false as const, error: "Verify a valid 10-digit Indian mobile number in Climento before adding a payout bank account." };
+  if (!user) return { ok: false as const, error: "Your Climento account could not be found." };
+  const phoneDigits = user.phone?.replace(/\D/g, "").slice(-10) ?? "";
+  if (!user.phone || !user.phoneVerifiedAt || !/^\d{10}$/.test(phoneDigits)) return { ok: false as const, error: "Verify a valid 10-digit Indian mobile number in Climento before adding a payout bank account." };
 
   let owner: { id: string } | null = null;
   if (ownerKind === "PROVIDER") {
