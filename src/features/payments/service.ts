@@ -783,6 +783,7 @@ export async function issueAdminBookingInvoice(adminId: string, invoiceId: strin
       const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, number: true, status: true, total: true, taxTotal: true, bookingId: true, customerId: true, booking: { select: { reference: true, amountPaid: true, totalAmount: true } } } });
       if (!invoice) return { ok: false as const, error: "Invoice draft not found." };
       if (invoice.status !== "DRAFT") return { ok: false as const, error: "Only an unissued invoice draft can be issued." };
+      if (!invoice.billingName?.trim() || !invoice.billingAddress?.trim()) return { ok: false as const, error: "Customer billing name and address must be saved before issuance." };
       if (invoice.taxTotal.greaterThan(0)) return { ok: false as const, error: "This booking contains a tax amount. A qualified tax review is required before issuing any invoice." };
       if (invoice.booking.amountPaid.lessThan(invoice.booking.totalAmount) || invoice.total.greaterThan(invoice.booking.amountPaid)) return { ok: false as const, error: "The booking is not fully paid. The invoice cannot be issued." };
       const [refundCount, paymentTotals] = await Promise.all([
@@ -798,4 +799,25 @@ export async function issueAdminBookingInvoice(adminId: string, invoiceId: strin
       return { ok: true as const, data: { number: updated.number } };
     });
   } catch (error) { console.error("[payments] invoice issuance failed", error); return { ok: false, error: "Invoice issuance failed. Please review the booking and payment records." }; }
+}
+
+export async function saveCustomerInvoiceBillingDetails(userId: string, input: { invoiceId: string; billingName: string; billingAddress: string; billingGstin: string }): Promise<Result<null>> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRawUnsafe('SELECT "id" FROM "Invoice" WHERE "id" = $1 FOR UPDATE', input.invoiceId);
+      const invoice = await tx.invoice.findFirst({
+        where: { id: input.invoiceId, customer: { userId }, status: "DRAFT" },
+        select: { id: true, bookingId: true, billingName: true, billingAddress: true },
+      });
+      if (!invoice) return { ok: false as const, error: "Editable invoice draft not found in your account." };
+      await tx.invoice.update({ where: { id: invoice.id }, data: { billingName: input.billingName, billingAddress: input.billingAddress, billingGstin: input.billingGstin || null } });
+      await tx.auditLog.create({
+        data: { actorId: userId, action: "invoice.billing_details.update", entityType: "Invoice", entityId: invoice.id, metadata: { bookingId: invoice.bookingId, hasGstin: Boolean(input.billingGstin) } },
+      });
+      return { ok: true as const, data: null };
+    });
+  } catch (error) {
+    console.error("[payments] customer invoice billing details update failed", error);
+    return { ok: false, error: "Billing details could not be saved. Please try again." };
+  }
 }
