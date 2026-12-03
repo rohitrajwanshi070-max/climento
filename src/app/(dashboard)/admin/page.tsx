@@ -11,6 +11,7 @@ const adminLinks: Array<[string, string]> = [
   ["/admin/verification", "Review professional verification"],
   ["/admin/support", "Open support inbox"],
   ["/admin/disputes", "Manage booking disputes"],
+  ["/admin/fraud", "Review fraud & safety signals"],
   ["/admin/payments", "Review payments and refunds"],
   ["/admin/ledger", "Open financial ledger"],
   ["/admin/payouts", "Review partner payouts"],
