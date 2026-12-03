@@ -4,7 +4,7 @@ import { createMemoryRateLimiter, RATE_LIMIT_PRESETS, type RateLimiter } from "@
 import { getEnv } from "@/lib/env";
 import { consumeSharedRateLimit } from "@/lib/shared-rate-limit";
 
-export type LimiterName = "loginIp" | "loginEmail" | "register" | "passwordReset" | "verificationEmail" | "account" | "message" | "messageHistory";
+export type LimiterName = "loginIp" | "loginEmail" | "register" | "passwordReset" | "verificationEmail" | "account" | "message" | "messageHistory" | "messageRead";
 
 const CONFIG: Record<LimiterName, { limit: number; windowMs: number }> = {
   loginIp: { limit: 20, windowMs: 15 * 60 * 1000 },
@@ -15,6 +15,7 @@ const CONFIG: Record<LimiterName, { limit: number; windowMs: number }> = {
   account: { limit: 20, windowMs: 60 * 60 * 1000 },
   message: { limit: 60, windowMs: 10 * 60 * 1000 },
   messageHistory: { limit: 120, windowMs: 10 * 60 * 1000 },
+  messageRead: { limit: 90, windowMs: 10 * 60 * 1000 },
 };
 
 // Local counters are retained for development only. Production auth limits must
