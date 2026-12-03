@@ -562,6 +562,14 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
                 await tx.booking.update({ where: { id: booking.id }, data: { status: "REFUNDED", history: { create: { fromStatus: booking.status, toStatus: "REFUNDED", note: "All captured booking payments were refunded through Razorpay." } } } });
                 await createInAppNotification(tx, { userId: booking.customer.userId, type: "REFUND_UPDATE", title: "Refund completed", body: "Razorpay confirmed that all captured booking payments have been refunded. Check the original payment method for the credit.", link: "/customer/bookings/" + booking.id });
               }
+            }            else {
+              await createInAppNotification(tx, {
+                userId: lockedRefund.booking.customer.userId,
+                type: "REFUND_UPDATE",
+                title: "Partial refund processed",
+                body: "Razorpay confirmed a partial refund. Check the original payment method for the credit; any remaining eligible booking balance is unchanged.",
+                link: "/customer/bookings/" + lockedRefund.bookingId,
+              });
             }
           }
         });
