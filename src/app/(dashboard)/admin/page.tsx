@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth/guards";
 const adminLinks: Array<[string, string]> = [
   ["/admin/reports", "Operations reports"],
   ["/admin/promotions", "Manage promotions & campaigns"],
+  ["/admin/content", "Manage website content"],
   ["/admin/categories", "Manage service categories"],
   ["/admin/catalogue", "Moderate service catalogue"],
   ["/admin/reviews", "Moderate customer reviews"],
