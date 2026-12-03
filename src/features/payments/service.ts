@@ -4,7 +4,7 @@ import { createInAppNotification } from "@/features/notifications/service";
 import { prisma } from "@/lib/prisma";
 import { parseRupees, toDecimalString } from "@/lib/money";
 import { canCaptureBookingPayment, getBookingPaymentPlan } from "@/lib/booking-payment";
-import { isBookingFullyRefunded } from "@/lib/refund-reconciliation";
+import { canApplyBookingRefund, isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
 import { decideCaptureReplay } from "@/lib/payment-capture";
