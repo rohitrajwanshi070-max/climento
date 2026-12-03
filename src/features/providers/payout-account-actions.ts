@@ -1,16 +1,17 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import type { FormState } from "@/features/auth/form-state";
 import { addPartnerBankAccount } from "./payout-account-service";
 
 async function submit(userId: string, kind: "PROVIDER" | "AGENCY", formData: FormData): Promise<FormState> {
-  try { enforceRateLimit("account", userId); }
+  try { await enforceSharedRateLimit("account", userId); }
   catch (error) {
     if (error instanceof RateLimitedError) return { error: "Too many attempts. Please wait before trying again." };
-    throw error;
+    console.error("[shared-rate-limit] Payout account mutation blocked");
+    return { error: "This action is temporarily unavailable. Please try again shortly." };
   }
   const result = await addPartnerBankAccount(userId, kind, {
     accountHolderName: String(formData.get("accountHolderName") ?? ""),
