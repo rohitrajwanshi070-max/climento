@@ -9,6 +9,9 @@ type Result = { ok: true } | { ok: false; error: string };
 export async function submitBookingReview(userId: string, input: SubmitReviewInput): Promise<Result> {
   try {
     return await prisma.$transaction(async (tx) => {
+      // Serialize review creation on the booking row. The unique bookingId constraint
+      // remains the final guard, while this lock gives concurrent submissions a clear result.
+      await tx.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${input.bookingId} FOR UPDATE`;
       const booking = await tx.booking.findFirst({
         where: { id: input.bookingId, customer: { userId }, status: "COMPLETED" },
         select: {
@@ -24,7 +27,7 @@ export async function submitBookingReview(userId: string, input: SubmitReviewInp
       }
       const existing = await tx.review.findUnique({ where: { bookingId: booking.id }, select: { id: true } });
       if (existing) return { ok: false as const, error: "A review has already been submitted for this booking." };
-      await tx.review.create({
+      const review = await tx.review.create({
         data: {
           bookingId: booking.id,
           customerId: (await tx.customer.findUniqueOrThrow({ where: { userId }, select: { id: true } })).id,
@@ -34,6 +37,16 @@ export async function submitBookingReview(userId: string, input: SubmitReviewInp
           title: input.title || null,
           body: input.body,
           status: "PENDING",
+        },
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: userId,
+          action: "review.submit",
+          entityType: "Review",
+          entityId: review.id,
+          metadata: { bookingId: booking.id, rating: input.rating, moderationStatus: "PENDING" },
         },
       });
       const ownerId = booking.provider?.userId ?? booking.agency?.ownerId;
@@ -70,19 +83,31 @@ export async function getPendingReviews() {
 export async function moderateBookingReview(adminId: string, input: ModerateReviewInput): Promise<Result> {
   try {
     return await prisma.$transaction(async (tx) => {
+      // Ensure two admins cannot publish/reject the same pending review concurrently.
+      await tx.$queryRaw`SELECT "id" FROM "Review" WHERE "id" = ${input.reviewId} FOR UPDATE`;
       const review = await tx.review.findUnique({
         where: { id: input.reviewId },
         select: { id: true, status: true, customer: { select: { userId: true } }, providerId: true, agencyId: true },
       });
       if (!review || review.status !== "PENDING") return { ok: false as const, error: "This review is no longer awaiting moderation." };
       const published = input.decision === "PUBLISH";
-      await tx.review.update({
-        where: { id: review.id },
+      const changed = await tx.review.updateMany({
+        where: { id: review.id, status: "PENDING" },
         data: {
           status: published ? "PUBLISHED" : "REJECTED",
           publishedAt: published ? new Date() : null,
           moderatedById: adminId,
           moderationNote: input.moderationNote || null,
+        },
+      });
+      if (changed.count !== 1) return { ok: false as const, error: "This review was already moderated by another administrator." };
+      await tx.auditLog.create({
+        data: {
+          actorId: adminId,
+          action: published ? "review.publish" : "review.reject",
+          entityType: "Review",
+          entityId: review.id,
+          metadata: { previousStatus: review.status, decision: input.decision, note: input.moderationNote || null },
         },
       });
       if (published && review.providerId) {
