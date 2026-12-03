@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
-import { addDisputeMessageAction, updateDisputeAction } from "@/features/disputes/actions";
+import { addDisputeMessageAction, updateDisputeAction, reconcileDisputeFinancialsAction } from "@/features/disputes/actions";
 
 type DisputeItem = {
   id: string;
@@ -13,6 +13,9 @@ type DisputeItem = {
   attention: "ON_TRACK" | "OVERDUE" | "URGENT" | "RESOLVED";
   ageHours: number;
   resolution: string | null;
+  financialReconciledAt: Date | null;
+  financialReconciledById: string | null;
+  financialReconciliationNote: string | null;
   createdAt: Date;
   messages: { id: string; body: string; evidenceNotes: string | null; createdAt: Date; author: { name: string; role: string } }[];
   openedBy: { name: string; email: string };
@@ -67,6 +70,26 @@ function AdminDisputeReply({ disputeId }: { disputeId: string }) {
       {state.error ? <FormAlert tone="error">{state.error}</FormAlert> : null}
       {state.success ? <FormAlert tone="success">{state.success}</FormAlert> : null}
       <SubmitButton pendingLabel="Sending response...">Send official response</SubmitButton>
+    </form>
+  );
+}
+
+
+function FinancialReconciliationForm({ dispute }: { dispute: DisputeItem }) {
+  const [state, action] = useActionState(reconcileDisputeFinancialsAction, initialFormState);
+  if (dispute.status !== "RESOLVED_FOR_CUSTOMER") return null;
+  if (dispute.financialReconciledAt) {
+    return <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm"><p className="font-bold text-emerald-800">Financially reconciled</p><p className="mt-1 text-xs text-emerald-700">{dispute.financialReconciliationNote}</p><p className="mt-1 text-xs text-emerald-700">Payout checks still independently apply.</p></div>;
+  }
+  return (
+    <form action={action} className="mt-4 space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+      <input type="hidden" name="disputeId" value={dispute.id} />
+      <p className="text-sm font-extrabold text-midnight">Financial reconciliation before payout release</p>
+      <p className="text-xs leading-5 text-slate-600">This checks captured payments against confirmed gateway refunds and the booking balance. It does not issue a refund or initiate a payout.</p>
+      <textarea name="note" rows={3} minLength={20} maxLength={2000} required placeholder="Record what was checked, the gateway references reviewed and why the financial outcome is reconciled (20–2000 characters)." className="w-full rounded-xl border border-midnight/15 bg-white px-3 py-2.5 text-sm text-midnight" />
+      {state.error ? <FormAlert tone="error">{state.error}</FormAlert> : null}
+      {state.success ? <FormAlert tone="success">{state.success}</FormAlert> : null}
+      <SubmitButton pendingLabel="Reconciling records...">Reconcile financial records</SubmitButton>
     </form>
   );
 }
@@ -144,6 +167,7 @@ export function AdminDisputeList({ disputes }: { disputes: DisputeItem[] }) {
           ) : null}
           {dispute.status === "OPEN" || dispute.status === "UNDER_REVIEW" ? <AdminDisputeReply disputeId={dispute.id} /> : null}
           <DisputeDecisionForm dispute={dispute} />
+          <FinancialReconciliationForm dispute={dispute} />
         </article>
       ))}
     </div>
