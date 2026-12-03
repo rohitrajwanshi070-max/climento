@@ -525,3 +525,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - The admin landing page now shows live counts for customers, professionals, agencies, bookings, pending requests, open disputes, open support tickets and pending verification, using the existing read-only operations metrics service.
 - Added a direct Help & Support link to the public footer.
 - The 30-day completion metric uses the booking record's updatedAt timestamp; it is an operational activity count, not an earnings or payout figure. No payment, subscription, SMS/WhatsApp or external settlement credentials are fabricated by this UI work.
+
+
+### Admin featured listings and subscription plan catalogue (3 Dec 2026)
+- Added a protected featured-listings workspace for active, verified professionals and agencies. Administrators can feature/unfeature each listing; each mutation is audit logged and marketplace discovery is revalidated.
+- Added a protected subscription-plan catalogue with create, activate and pause controls, monthly/yearly INR prices, optional commission override and JSON feature lists. Plan creation and state changes are audit logged.
+- This is catalogue administration only. It does not start subscriptions, charge partners, alter existing booking commission snapshots or claim a live recurring-billing integration. Payment-provider subscription checkout and webhook lifecycle remain separate activation work.

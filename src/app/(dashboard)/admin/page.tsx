@@ -7,6 +7,8 @@ import { getAdminOperationsMetrics } from "@/features/admin/operations-metrics";
 const adminLinks: Array<[string, string]> = [
   ["/admin/reports", "Operations reports"],
   ["/admin/promotions", "Manage promotions & campaigns"],
+  ["/admin/featured", "Manage featured professionals"],
+  ["/admin/plans", "Manage subscription plans"],
   ["/admin/content", "Manage website content"],
   ["/admin/categories", "Manage service categories"],
   ["/admin/catalogue", "Moderate service catalogue"],
