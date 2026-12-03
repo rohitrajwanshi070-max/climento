@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireRole, requireUser } from "@/lib/auth/guards";
-import { enforceRateLimit, type LimiterName } from "@/lib/auth/limits";
+import { enforceSharedRateLimit, type LimiterName } from "@/lib/auth/limits";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getRequestMeta } from "@/lib/auth/request";
 import { createSession, destroyCurrentSession, revokeOtherSessions } from "@/lib/auth/session";
@@ -38,9 +38,9 @@ import {
 
 /* Every action here checks its own input, rate limit and permission. Page-level checks do not protect actions. */
 
-function limitMessage(checks: ReadonlyArray<readonly [LimiterName, string]>): string | null {
+async function limitMessage(checks: ReadonlyArray<readonly [LimiterName, string]>): string | null {
   try {
-    for (const [name, key] of checks) enforceRateLimit(name, key);
+    for (const [name, key] of checks) await enforceSharedRateLimit(name, key);
     return null;
   } catch (error) {
     if (error instanceof RateLimitedError) {
@@ -65,7 +65,7 @@ export async function loginAction(_previous: FormState, formData: FormData): Pro
 
   const { email, password, next } = parsed.data;
   const meta = await getRequestMeta();
-  const limited = limitMessage([
+  const limited = await limitMessage([
     ["loginIp", meta.ip],
     ["loginEmail", email],
   ]);
