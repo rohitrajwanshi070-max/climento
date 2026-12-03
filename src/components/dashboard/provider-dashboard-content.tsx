@@ -3,6 +3,7 @@ import { BadgeCheck, BriefcaseBusiness, CalendarDays, Clock3, ImageIcon, IndianR
 import { formatINR, parseRupees } from "@/lib/money";
 import type { ProviderDashboardData } from "@/features/providers/queries";
 import { ProviderProfileForm } from "@/components/dashboard/provider-profile-form";
+import { BookingTrend } from "@/components/dashboard/booking-trend";
 
 const verificationCopy: Record<ProviderDashboardData["verificationStatus"], { label: string; detail: string; className: string }> = {
   UNVERIFIED: { label: "Not submitted", detail: "Complete your profile and prepare your verification documents.", className: "bg-amber-50 text-amber-800" },
@@ -64,6 +65,8 @@ export function ProviderDashboardContent({ data }: { data: ProviderDashboardData
       </section>
 
       <div className="flex flex-wrap gap-3"><Link href="/provider/bookings" className="inline-flex h-11 items-center justify-center rounded-full bg-midnight px-6 text-sm font-semibold text-white transition hover:bg-midnight-raised">Booking requests ({data.pendingBookingRequests})</Link><Link href="/provider/earnings" className="inline-flex h-11 items-center justify-center rounded-full border border-midnight/20 px-6 text-sm font-semibold text-midnight transition hover:bg-ivory">Earnings & payouts</Link><Link href="/provider/availability" className="inline-flex h-11 items-center justify-center rounded-full border border-midnight/20 px-6 text-sm font-semibold text-midnight transition hover:bg-ivory">Availability calendar</Link><Link href="/provider/services" className="inline-flex h-11 items-center justify-center rounded-full bg-midnight px-6 text-sm font-semibold text-white transition hover:bg-midnight-raised">Manage services & packages</Link><Link href="/provider/portfolio" className="inline-flex h-11 items-center justify-center rounded-full border border-midnight/20 px-6 text-sm font-semibold text-midnight transition hover:bg-ivory">Manage portfolio</Link></div>
+
+      <BookingTrend points={data.bookingTrend} />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Professional account overview">
         <StatCard label="Total services" value={data.totalServices} detail={`${data.publishedServices} published · ${data.draftServices} drafts`} icon={BriefcaseBusiness} />

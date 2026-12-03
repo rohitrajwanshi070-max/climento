@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { getBookingTrend } from "@/features/analytics/booking-trends";
 
 export interface ProviderDashboardData {
   profileExists: boolean;
@@ -20,6 +21,7 @@ export interface ProviderDashboardData {
   completedLast30Days: number;
   cancelledBookings: number;
   startingPrice: string | null;
+  bookingTrend: Awaited<ReturnType<typeof getBookingTrend>>;
 }
 
 const EMPTY: ProviderDashboardData = {
@@ -41,6 +43,7 @@ const EMPTY: ProviderDashboardData = {
   completedLast30Days: 0,
   cancelledBookings: 0,
   startingPrice: null,
+  bookingTrend: [],
 };
 
 /** Loads dashboard metrics only for the authenticated professional. */
@@ -69,9 +72,10 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
 
   if (!provider) return EMPTY;
 
+  const bookingTrendPromise = getBookingTrend({ providerId: provider.id });
   const now = new Date();
   const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const [publishedServices, draftServices, upcomingBookings, pendingBookingRequests, availableSlots, completedLast30Days, cancelledBookings] = await Promise.all([
+  const [publishedServices, draftServices, upcomingBookings, pendingBookingRequests, availableSlots, completedLast30Days, cancelledBookings, bookingTrend] = await Promise.all([
     prisma.service.count({ where: { providerId: provider.id, status: "PUBLISHED" } }),
     prisma.service.count({ where: { providerId: provider.id, status: "DRAFT" } }),
     prisma.booking.count({
@@ -87,6 +91,7 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
     }),
     prisma.booking.count({ where: { providerId: provider.id, status: "COMPLETED", updatedAt: { gte: last30Days } } }),
     prisma.booking.count({ where: { providerId: provider.id, status: "CANCELLED" } }),
+    bookingTrendPromise,
   ]);
 
   return {
@@ -108,5 +113,6 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
     completedLast30Days,
     cancelledBookings,
     startingPrice: provider.startingPrice?.toString() ?? null,
+    bookingTrend,
   };
 }

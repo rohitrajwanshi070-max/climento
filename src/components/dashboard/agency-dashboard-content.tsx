@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BadgeCheck, BriefcaseBusiness, CalendarDays, ImageIcon, Users } from "lucide-react";
 import { AgencyProfileForm } from "@/components/dashboard/agency-profile-form";
 import { AgencyTeamManager } from "@/components/dashboard/agency-team-manager";
+import { BookingTrend } from "@/components/dashboard/booking-trend";
 import { formatINR, parseRupees } from "@/lib/money";
 
 type AgencyData = NonNullable<Awaited<ReturnType<typeof import("@/features/agencies/queries").getAgencyDashboardData>>>;

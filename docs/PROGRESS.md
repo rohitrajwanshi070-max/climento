@@ -545,3 +545,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added customer-safe save/remove actions with ownership checks, rate limiting, and route revalidation.
 - Added saved agencies to the customer shortlist page, including location, rating, starting price and profile links.
 - Added save/remove controls to verified agency profiles; signed-out visitors are directed to sign in before saving.
+
+
+## 2026-12-03 — Provider and agency booking analytics
+- Added a six-month monthly booking activity query for each authenticated provider and agency workspace.
+- Added dashboard visualizations comparing booking requests with completed bookings, including empty months.
+- The trend is based on request creation month and is scoped to the signed-in provider or their authorized agency.
