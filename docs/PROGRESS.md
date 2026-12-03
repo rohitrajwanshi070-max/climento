@@ -558,3 +558,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added a six-month monthly booking activity query for each authenticated provider and agency workspace.
 - Added dashboard visualizations comparing booking requests with completed bookings, including empty months.
 - The trend is based on request creation month and is scoped to the signed-in provider or their authorized agency.
+
+
+### Notification inbox maintenance (3 Dec 2026)
+- Added a Clear read action to the signed-in user's notification inbox.
+- The server deletes only rows owned by the current user where readAt is already set; unread items are never included. The action uses the same account rate limit and revalidates the inbox.
+- Booking chat's send control now disables during an in-flight server action and shows a Sending state to reduce accidental duplicate submissions.

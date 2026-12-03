@@ -23,7 +23,7 @@ function timeLabel(value: Date) {
 }
 
 export function BookingChat({ data, backHref }: { data: ChatData; backHref: string }) {
-  const [state, action] = useActionState(sendBookingMessageAction, initialFormState);
+  const [state, action, isSending] = useActionState(sendBookingMessageAction, initialFormState);
   const [messages, setMessages] = useState(data.messages);
   const [hasMore, setHasMore] = useState(data.hasMore);
   const [historyError, setHistoryError] = useState("");
@@ -116,7 +116,7 @@ export function BookingChat({ data, backHref }: { data: ChatData; backHref: stri
             <input type="hidden" name="bookingId" value={data.booking.id} />
             <label className="sr-only" htmlFor="booking-chat-message">Your message</label>
             <textarea id="booking-chat-message" name="body" required maxLength={4000} rows={2} placeholder="Write a message..." className="min-h-12 min-w-0 flex-1 resize-y rounded-2xl border border-midnight/15 bg-white px-4 py-3 text-sm text-midnight outline-none transition focus:border-peach-deep focus:ring-2 focus:ring-peach/30" />
-            <button type="submit" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-midnight px-5 text-sm font-bold text-white transition hover:bg-midnight/90"><Send className="mr-2 inline h-4 w-4" />Send</button>
+            <button type="submit" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-midnight px-5 text-sm font-bold text-white transition hover:bg-midnight/90 disabled:cursor-not-allowed disabled:opacity-50" disabled={isSending} aria-busy={isSending}><Send className="mr-2 inline h-4 w-4" />{isSending ? "Sending..." : "Send"}</button>
           </form>
           <p className="mt-2 text-[11px] text-slate-400">Maximum 4,000 characters per message.</p>
         </div>
