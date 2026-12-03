@@ -97,7 +97,7 @@ export async function getAdminDisputes() {
     orderBy: [{ status: "asc" }, { createdAt: "asc" }],
     take: 100,
     select: {
-      id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, updatedAt: true,
+      id: true, reason: true, description: true, status: true, resolution: true, financialReconciledAt: true, financialReconciledById: true, financialReconciliationNote: true, createdAt: true, updatedAt: true,
       messages: { orderBy: { createdAt: "asc" }, take: 50, select: { id: true, body: true, evidenceNotes: true, createdAt: true, author: { select: { name: true, role: true } } } },
       openedBy: { select: { name: true, email: true } },
       booking: {
