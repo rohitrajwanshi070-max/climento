@@ -2,20 +2,24 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
 import { disputeMessageSchema, openDisputeSchema, updateDisputeSchema } from "./schemas";
 import { addDisputeMessage, openBookingDispute, updateDisputeByAdmin } from "./service";
 
-function rateLimit(userId: string): FormState | null {
-  try { enforceRateLimit("account", userId); return null; }
-  catch (error) { if (error instanceof RateLimitedError) return { error: "Too many dispute updates. Please wait and try again." }; throw error; }
+async function rateLimit(userId: string): Promise<FormState | null> {
+  try { await enforceSharedRateLimit("account", userId); return null; }
+  catch (error) {
+    if (error instanceof RateLimitedError) return { error: "Too many dispute updates. Please wait and try again." };
+    console.error("[shared-rate-limit] Dispute mutation blocked");
+    return { error: "This action is temporarily unavailable. Please try again shortly." };
+  }
 }
 
 export async function openBookingDisputeAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["CUSTOMER"]);
-  const blocked = rateLimit(user.id); if (blocked) return blocked;
+  const blocked = await rateLimit(user.id); if (blocked) return blocked;
   const parsed = openDisputeSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const result = await openBookingDispute(user.id, parsed.data);
@@ -28,7 +32,7 @@ export async function openBookingDisputeAction(_state: FormState, formData: Form
 
 export async function updateDisputeAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  const blocked = rateLimit(user.id); if (blocked) return blocked;
+  const blocked = await rateLimit(user.id); if (blocked) return blocked;
   const parsed = updateDisputeSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), error: "Please check the dispute decision and resolution note." };
   const result = await updateDisputeByAdmin(user.id, parsed.data);
@@ -41,7 +45,7 @@ export async function updateDisputeAction(_state: FormState, formData: FormData)
 
 export async function addDisputeMessageAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER", "ADMIN", "SUPER_ADMIN"]);
-  const blocked = rateLimit(user.id); if (blocked) return blocked;
+  const blocked = await rateLimit(user.id); if (blocked) return blocked;
   const parsed = disputeMessageSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const result = await addDisputeMessage(user.id, user.role, parsed.data);
