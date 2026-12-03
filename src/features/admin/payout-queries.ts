@@ -189,7 +189,12 @@ export async function getAdminPayoutOverview() {
       readyAmount: toDecimalString(group.readyAmount),
       heldAmount: toDecimalString(group.heldAmount),
     }))
-    .sort((a, b) => parseRupees(b.readyAmount) > parseRupees(a.readyAmount) ? 1 : -1);
+    .sort((a, b) => {
+      const readyDifference = parseRupees(b.readyAmount) - parseRupees(a.readyAmount);
+      if (readyDifference !== 0n) return readyDifference > 0n ? 1 : -1;
+      const heldDifference = parseRupees(b.heldAmount) - parseRupees(a.heldAmount);
+      return heldDifference === 0n ? a.partnerName.localeCompare(b.partnerName) : heldDifference > 0n ? 1 : -1;
+    });
 
   return {
     summary: {
