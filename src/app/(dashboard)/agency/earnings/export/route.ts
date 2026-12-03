@@ -4,7 +4,7 @@ import { parseRupees, toDecimalString } from "@/lib/money";
 
 function csvCell(value: unknown): string {
   let text = value instanceof Date ? value.toISOString() : String(value ?? "");
-  if (/^[-=+@\\t\\r]/.test(text)) text = "'" + text;
+  if (/^[-=+@\t\r]/.test(text)) text = "'" + text;
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
