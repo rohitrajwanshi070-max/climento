@@ -510,3 +510,11 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Campaign usage is reserved atomically in the same database transaction that creates the booking, preventing concurrent requests from exceeding a finite usage limit. The booking snapshots original subtotal, discount, net total, reduced deposit and commission based on the discounted total.
 - Added optional promotion-code fields to both booking forms. The server remains authoritative; changing browser values cannot alter the discount calculation.
 - Added the public `/pages/[slug]` renderer for published CMS pages with SEO metadata. Draft pages remain private and return not found. Markdown rendering supports headings, paragraphs, lists, bold and inline code without rendering raw HTML.
+
+## Latest development batch — 3 December 2026
+
+- Booking chat now exposes participant read receipts for the latest message sent by the signed-in participant. Read status is derived from each authorised conversation participant's persisted `lastReadAt` cursor; it does not expose messages or read state outside the booking conversation.
+- Booking chat navigation now returns customers to their own booking detail and professionals/agency members to the relevant booking inbox.
+- Saved professional cards' comparison action markup was repaired so literal escaped newline characters are not rendered into the page.
+- Added unit coverage for message read-cursor boundaries (later, equal, earlier and missing cursor).
+- This is not realtime delivery: read receipts refresh when the conversation page is refreshed or revisited. Attachments, realtime sockets and external SMS/WhatsApp delivery remain separate work.
