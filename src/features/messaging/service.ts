@@ -214,6 +214,7 @@ export async function editBookingMessage(userId: string, messageId: string, body
         select: { id: true, body: true, createdAt: true, conversation: { select: { id: true, bookingId: true } } },
       });
       if (!message) return { ok: false as const, error: "Message not found or you cannot edit it." };
+      if (!message.conversation.bookingId) return { ok: false as const, error: "This message is not linked to an active booking conversation." };
       const access = await getBookingChatAccess(tx, userId, message.conversation.bookingId);
       if (!access || !access.participantIds.includes(userId)) return { ok: false as const, error: "You no longer have access to this booking conversation." };
       if (Date.now() - message.createdAt.getTime() > 15 * 60 * 1000) return { ok: false as const, error: "Messages can only be edited within 15 minutes of sending." };
@@ -240,6 +241,7 @@ export async function deleteBookingMessage(userId: string, messageId: string): P
         select: { id: true, createdAt: true, conversation: { select: { id: true, bookingId: true } } },
       });
       if (!message) return { ok: false as const, error: "Message not found or you cannot delete it." };
+      if (!message.conversation.bookingId) return { ok: false as const, error: "This message is not linked to an active booking conversation." };
       const access = await getBookingChatAccess(tx, userId, message.conversation.bookingId);
       if (!access || !access.participantIds.includes(userId)) return { ok: false as const, error: "You no longer have access to this booking conversation." };
       if (Date.now() - message.createdAt.getTime() > 15 * 60 * 1000) return { ok: false as const, error: "Messages can only be deleted within 15 minutes of sending." };
