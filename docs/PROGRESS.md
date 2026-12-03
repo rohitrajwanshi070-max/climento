@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Scheduled subscription expiry lifecycle endpoint added; it expires ended periods only and never simulates a renewal charge.
+Last updated: Shared Redis rate limiting expanded to admin CMS, featured listings, payout operations, platform settings, promotions, subscription plans and user management; production launch remains gated on operational setup and remaining action/API coverage.
 
 ## Phases
 
@@ -33,7 +33,7 @@ Last updated: Scheduled subscription expiry lifecycle endpoint added; it expires
 - Cloudinary completion checks now validate the resource type, expected account URL, safe public-ID segments, supported format, ownership and byte-size ceiling before storing an asset.
 - PostgreSQL custom-format backup and guarded restore scripts are available through `npm run db:backup` and `npm run db:restore`; see `docs/PRODUCTION-READINESS.md` for recovery and launch procedures.
 - GitHub CodeQL analysis and weekly Dependabot update proposals are configured. These are automated safeguards, not a substitute for manual security review.
-- **Known blocker:** in-process rate limits are per server instance. A shared atomic limiter, production monitoring/alerts, independent security review and a verified off-host restore drill are still required before public launch.
+- **Known blocker:** a shared atomic Redis limiter is now integrated into authentication, booking creation/updates, messaging, support, notifications, refund actions and the listed admin mutation actions. Remaining feature actions and API routes still require a complete coverage audit; Redis credentials, monitoring/alerts, independent security review and a verified off-host restore drill are still required before public launch.
 
 ### Authentication foundation
 - Customer registration at `/register`.
