@@ -60,11 +60,15 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
       const conflict = await tx.booking.findFirst({ where: { id: { not: booking.id }, providerId: booking.providerId, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: lockedSlot.endsAt }, endAt: { gt: lockedSlot.startsAt } }, select: { id: true } });
       if (conflict) return { ok: false as const, error: "That time is already reserved. Please choose another slot." };
 
-      await tx.rescheduleRequest.create({ data: {
+      const request = await tx.rescheduleRequest.create({ data: {
         bookingId: booking.id, requestedById: userId, proposedAvailabilityId: lockedSlot.id,
         previousStartAt: booking.startAt, previousEndAt: booking.endAt,
         proposedStartAt: lockedSlot.startsAt, proposedEndAt: lockedSlot.endsAt,
         message: input.message || null,
+      }, select: { id: true } });
+      await tx.auditLog.create({ data: {
+        actorId: userId, action: "booking.reschedule.request", entityType: "Booking", entityId: booking.id,
+        metadata: { requestId: request.id, previousStartAt: booking.startAt.toISOString(), previousEndAt: booking.endAt.toISOString(), proposedStartAt: lockedSlot.startsAt.toISOString(), proposedEndAt: lockedSlot.endsAt.toISOString() },
       } });
       await createInAppNotification(tx, { userId: booking.provider.userId, type: "BOOKING_RESCHEDULED", title: "Reschedule request received", body: `The customer has requested a new time for booking ${booking.reference}.`, link: "/provider/bookings" });
       return { ok: true as const };
@@ -137,6 +141,10 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
           body: "The professional could not approve the requested new time. Your original booking time remains unchanged.",
           link: `/customer/bookings/${current.booking.id}`,
         });
+        await tx.auditLog.create({ data: {
+          actorId: userId, action: "booking.reschedule.reject", entityType: "Booking", entityId: current.booking.id,
+          metadata: { requestId: current.id, previousStartAt: current.previousStartAt.toISOString(), proposedStartAt: current.proposedStartAt.toISOString() },
+        } });
         return { ok: true as const };
       }
 
@@ -207,6 +215,10 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
         body: "The professional approved your new event time. Your booking details now show the updated schedule.",
         link: `/customer/bookings/${current.booking.id}`,
       });
+      await tx.auditLog.create({ data: {
+        actorId: userId, action: "booking.reschedule.approve", entityType: "Booking", entityId: current.booking.id,
+        metadata: { requestId: current.id, previousStartAt: current.previousStartAt.toISOString(), previousEndAt: current.previousEndAt.toISOString(), newStartAt: current.proposedStartAt.toISOString(), newEndAt: current.proposedEndAt.toISOString() },
+      } });
       return { ok: true as const };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   } catch (error) {
