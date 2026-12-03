@@ -424,3 +424,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - The server parses INR as integer paise, locks Booking then Payment, subtracts already-processed refunds and active reservations, and rejects zero, invalid, or over-reserved amounts before creating a durable audit reservation.
 - The exact reserved amount is sent to Razorpay; the existing response-contract validation and signed webhook remain authoritative for processing and booking/ledger updates. The UI defaults to the remaining refundable amount but allows a smaller amount.
 - This does not create an automatic customer cancellation refund or bypass admin approval; a timeout remains a manual-review exception and must not be retried blindly.
+## Booking fraud and off-platform safety v1
+- Booking requests now block self-booking, duplicate overlapping requests by the same customer to the same professional, and bursts of eight or more unresolved pending requests within 24 hours. Block decisions are written to the immutable audit log.
+- Booking chat now blocks Indian mobile numbers, email addresses, UPI-style IDs and common direct-payment solicitation phrases. Block attempts are recorded for admin review; legitimate booking discussion and payment remain on-platform.
+- Checkout is paused while a booking has an active dispute, and five or more failed checkout attempts within one hour trigger a booking-level cooldown and audit event.
+- Added /admin/fraud, a protected read-only fraud and safety signal inbox linked from the admin dashboard. It displays actor, event, timestamp and recorded signal metadata.
+- These are heuristic v1 controls, not a guarantee that all collusion or contact-sharing can be detected. Detection patterns need ongoing tuning and review. No automated account suspension is performed.
+- Local typecheck, lint, unit tests and production build have not been run for these changes.
