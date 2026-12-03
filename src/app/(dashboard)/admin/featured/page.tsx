@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
@@ -33,7 +34,7 @@ export default async function AdminFeaturedPage() {
                 <div className="min-w-0">
                   <p className="font-bold text-midnight">{item.displayName}</p>
                   <p className="mt-1 text-xs text-slate-500">{item.type.replaceAll("_", " ")} · {item.baseDistrict ? `${item.baseDistrict.name}, ${item.baseDistrict.state.name}` : "Location not listed"} · {item.ratingCount ? `${item.ratingAvg.toString()} / 5` : "No reviews yet"}</p>
-                  <a href={`/providers/${item.slug}`} className="mt-1 inline-flex text-xs font-semibold text-peach-deep hover:underline">Open public profile</a>
+                  <Link href={`/providers/${item.slug}`} className="mt-1 inline-flex text-xs font-semibold text-peach-deep hover:underline">Open public profile</Link>
                 </div>
                 <form action={toggleFeaturedListingAction}>
                   <input type="hidden" name="targetType" value="provider" />
@@ -53,7 +54,7 @@ export default async function AdminFeaturedPage() {
                 <div className="min-w-0">
                   <p className="font-bold text-midnight">{item.name}</p>
                   <p className="mt-1 text-xs text-slate-500">{item.baseDistrict ? `${item.baseDistrict.name}, ${item.baseDistrict.state.name}` : "Location not listed"} · {item.ratingCount ? `${item.ratingAvg.toString()} / 5` : "No reviews yet"}</p>
-                  <a href={`/agencies/${item.slug}`} className="mt-1 inline-flex text-xs font-semibold text-peach-deep hover:underline">Open public profile</a>
+                  <Link href={`/agencies/${item.slug}`} className="mt-1 inline-flex text-xs font-semibold text-peach-deep hover:underline">Open public profile</Link>
                 </div>
                 <form action={toggleFeaturedListingAction}>
                   <input type="hidden" name="targetType" value="agency" />
