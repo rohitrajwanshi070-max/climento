@@ -1187,6 +1187,7 @@ model Payout {
   currency        String       @default("INR")
   status          PayoutStatus @default(PENDING)
   gatewayPayoutId String?      @unique
+  gatewayAttempt  Int          @default(0)
   gatewayUtr      String?
   reviewedById    String? // admin who reserved/reviewed the payout; initiator must be different
   periodStart     DateTime?
