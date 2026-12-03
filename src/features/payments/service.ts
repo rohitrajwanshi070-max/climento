@@ -4,7 +4,7 @@ import { createInAppNotification } from "@/features/notifications/service";
 import { prisma } from "@/lib/prisma";
 import { parseRupees, toDecimalString } from "@/lib/money";
 import { canCaptureBookingPayment, getBookingPaymentPlan } from "@/lib/booking-payment";
-import { canApplyBookingRefund, isBookingFullyRefunded } from "@/lib/refund-reconciliation";
+import { canApplyBookingRefund, canReserveRefundAmount, isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
 import { decideCaptureReplay } from "@/lib/payment-capture";
@@ -566,7 +566,7 @@ export async function issueAdminRefund(adminId: string, paymentId: string, amoun
       const refundable = payment.amount.sub(payment.amountRefunded).sub(reserved);
       if (!refundable.greaterThan(0)) throw new Error("No refundable balance remains for this payment.");
       const requestedDecimal = new Prisma.Decimal(toDecimalString(requestedAmount));
-      if (requestedDecimal.greaterThan(refundable)) throw new Error("Refund amount exceeds the remaining refundable balance after pending refund reservations.");
+      if (!canReserveRefundAmount({ capturedAmount: payment.amount.toString(), amountRefunded: payment.amountRefunded.toString(), reservedAmount: reserved.toString(), requestedAmount: toDecimalString(requestedAmount) })) throw new Error("Refund amount exceeds the remaining refundable balance after pending refund reservations.");
       const refund = await tx.refund.create({ data: { paymentId: payment.id, bookingId: payment.bookingId, amount: requestedDecimal, status: "PENDING", reason, requestedById: adminId } });
       // Record the admin decision atomically with the reserved refund. This
       // audit survives gateway timeouts and later manual exception handling.

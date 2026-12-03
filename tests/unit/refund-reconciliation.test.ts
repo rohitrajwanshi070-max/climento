@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canApplyBookingRefund, isBookingFullyRefunded } from "@/lib/refund-reconciliation";
+import { canApplyBookingRefund, canReserveRefundAmount, isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 
 describe("isBookingFullyRefunded", () => {
   it("requires every captured deposit and balance payment to be fully refunded", () => {
@@ -55,20 +55,15 @@ describe("booking paid balance after confirmed refunds", () => {
 });
 
 
+
 describe("partial refund amount validation", () => {
-  it("uses exact paise amounts and permits a partial refund", () => {
-    const captured = 125050n;
-    const alreadyRefunded = 2500n;
-    const pending = 1000n;
-    const requested = 5000n;
-    expect(requested > 0n && requested <= captured - alreadyRefunded - pending).toBe(true);
-  });
-  it("rejects a refund larger than the unreserved refundable balance", () => {
-    const refundable = 10000n - 2500n - 1000n;
-    expect(6501n <= refundable).toBe(false);
-  });
-  it("does not allow zero or negative paise", () => {
-    expect(0n > 0n).toBe(false);
-    expect(-1n > 0n).toBe(false);
+  const base = { capturedAmount: "1250.50", amountRefunded: "25.00", reservedAmount: "10.00" };
+  it("permits a partial refund within the exact unreserved balance", () => expect(canReserveRefundAmount({ ...base, requestedAmount: "500.25" })).toBe(true));
+  it("permits an exact refund of the remaining available amount", () => expect(canReserveRefundAmount({ ...base, requestedAmount: "1215.50" })).toBe(true));
+  it("rejects an amount exceeding the remaining balance by one paisa", () => expect(canReserveRefundAmount({ ...base, requestedAmount: "1215.51" })).toBe(false));
+  it("rejects zero, negative and malformed amounts", () => {
+    expect(canReserveRefundAmount({ ...base, requestedAmount: "0.00" })).toBe(false);
+    expect(canReserveRefundAmount({ ...base, requestedAmount: "-1.00" })).toBe(false);
+    expect(canReserveRefundAmount({ ...base, requestedAmount: "1.001" })).toBe(false);
   });
 });

@@ -22,3 +22,16 @@ export function isBookingFullyRefunded(input: {
     (payment) => payment.amount > 0n && payment.amountRefunded >= 0n && payment.amountRefunded === payment.amount,
   );
 }
+
+
+/** Exact-paise guard for partial refunds, including active refund reservations. */
+export function canReserveRefundAmount(input: { capturedAmount: string; amountRefunded: string; reservedAmount: string; requestedAmount: string }): boolean {
+  try {
+    const captured = parseRupees(input.capturedAmount);
+    const refunded = parseRupees(input.amountRefunded);
+    const reserved = parseRupees(input.reservedAmount);
+    const requested = parseRupees(input.requestedAmount);
+    const available = captured - refunded - reserved;
+    return requested > 0n && available > 0n && requested <= available;
+  } catch { return false; }
+}

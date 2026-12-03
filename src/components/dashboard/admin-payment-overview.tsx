@@ -35,10 +35,14 @@ function rupees(value: string) {
 
 function RefundForm({ payment }: { payment: PaymentRow }) {
   const [state, action] = useActionState(issueAdminRefundAction, initialFormState);
+  const remaining = toDecimalString(parseRupees(payment.amount) - parseRupees(payment.amountRefunded));
   return (
     <form action={action} className="mt-3 rounded-xl border border-rose-100 bg-rose-50/50 p-3">
       <input type="hidden" name="paymentId" value={payment.id} />
-      <label className="block text-xs font-bold text-midnight" htmlFor={`refund-${payment.id}`}>Reason for full remaining refund</label>
+      <label className="block text-xs font-bold text-midnight" htmlFor={`refund-amount-${payment.id}`}>Refund amount (INR)</label>
+      <input id={`refund-amount-${payment.id}`} name="amount" type="number" inputMode="decimal" min="0.01" max={remaining} step="0.01" defaultValue={remaining} required className="mt-2 w-full rounded-lg border border-midnight/15 bg-white px-3 py-2 text-sm text-midnight" />
+      {state.fieldErrors?.amount ? <p className="mt-1 text-xs text-rose-700">{state.fieldErrors.amount}</p> : null}
+      <label className="mt-3 block text-xs font-bold text-midnight" htmlFor={`refund-${payment.id}`}>Reason for this refund</label>
       <input id={`refund-${payment.id}`} name="reason" required minLength={10} maxLength={200} placeholder="Explain why this refund is approved" className="mt-2 w-full rounded-lg border border-midnight/15 bg-white px-3 py-2 text-sm text-midnight" />
       {state.fieldErrors?.reason ? <p className="mt-1 text-xs text-rose-700">{state.fieldErrors.reason}</p> : null}
       {state.error ? <div className="mt-2"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
@@ -47,7 +51,6 @@ function RefundForm({ payment }: { payment: PaymentRow }) {
     </form>
   );
 }
-
 
 type RefundExceptionRow = {
   id: string;
