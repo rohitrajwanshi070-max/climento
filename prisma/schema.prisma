@@ -1184,7 +1184,7 @@ model Payout {
   amount          Decimal      @db.Decimal(12, 2)
   currency        String       @default("INR")
   status          PayoutStatus @default(PENDING)
-  gatewayPayoutId String?
+  gatewayPayoutId String?      @unique
   periodStart     DateTime?
   periodEnd       DateTime?
   scheduledFor    DateTime?
