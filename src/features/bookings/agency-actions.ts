@@ -44,7 +44,7 @@ export async function assignAgencyBookingAction(_state: FormState, formData: For
   if (!parsed.success) return { error: "Choose a valid team member." };
   const result = await assignAgencyBooking(user.id, parsed.data.bookingId, parsed.data.memberId);
   if (!result.ok) return { error: result.error };
-  revalidatePath("/agency"); revalidatePath("/agency/bookings"); revalidatePath("/notifications");
+  revalidatePath("/agency"); revalidatePath("/agency/bookings"); revalidatePath(`/customer/bookings/${parsed.data.bookingId}`); revalidatePath("/notifications");
   return { success: "Booking assigned to the selected team member." };
 }
 
