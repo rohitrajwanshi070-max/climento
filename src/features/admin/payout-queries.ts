@@ -232,6 +232,7 @@ export async function getAdminPayoutOverview() {
       destination: payout.payoutAccount?.maskedDestination ?? payout.payoutAccount?.label ?? "Not assigned",
       itemCount: payout._count.items,
       canInitiate: ["PENDING", "PROCESSING"].includes(payout.status) && !payout.gatewayPayoutId && Boolean(payout.payoutAccount?.verifiedAt && payout.payoutAccount.gatewayFundAccountId),
+      canRetry: payout.status === "FAILED" && Boolean(payout.gatewayPayoutId) && payout._count.items > 0 && Boolean(payout.payoutAccount?.verifiedAt && payout.payoutAccount.gatewayFundAccountId),
     })),
   };
 }
