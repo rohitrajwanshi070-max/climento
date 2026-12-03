@@ -582,7 +582,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
 }
 
 export async function getAdminLedgerOverview() {
-  const [transactions, accountTotals] = await Promise.all([
+  const [transactions, accountTotals, directionTotals] = await Promise.all([
     prisma.ledgerTransaction.findMany({
       orderBy: { postedAt: "desc" },
       take: 100,
@@ -593,7 +593,14 @@ export async function getAdminLedgerOverview() {
       _sum: { amount: true },
       _count: { _all: true },
     }),
+    prisma.ledgerEntry.groupBy({
+      by: ["direction"],
+      _sum: { amount: true },
+      _count: { _all: true },
+    }),
   ]);
+  const debit = directionTotals.find((row) => row.direction === "DEBIT")?._sum.amount ?? new Prisma.Decimal(0);
+  const credit = directionTotals.find((row) => row.direction === "CREDIT")?._sum.amount ?? new Prisma.Decimal(0);
 
   return {
     transactions: transactions.map((transaction) => ({
@@ -606,6 +613,12 @@ export async function getAdminLedgerOverview() {
       amount: row._sum.amount?.toString() ?? "0.00",
       count: row._count._all,
     })),
+    directionTotals: {
+      debit: debit.toString(),
+      credit: credit.toString(),
+      difference: debit.sub(credit).abs().toString(),
+      balanced: debit.equals(credit),
+    },
   };
 }
 
