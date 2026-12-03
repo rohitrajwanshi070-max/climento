@@ -780,7 +780,7 @@ export async function issueAdminBookingInvoice(adminId: string, invoiceId: strin
       if (!initial) return { ok: false as const, error: "Invoice draft not found." };
       await tx.$queryRawUnsafe('SELECT "id" FROM "Booking" WHERE "id" = $1 FOR UPDATE', initial.bookingId);
       await tx.$queryRawUnsafe('SELECT "id" FROM "Invoice" WHERE "id" = $1 FOR UPDATE', invoiceId);
-      const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, number: true, status: true, total: true, taxTotal: true, bookingId: true, customerId: true, booking: { select: { reference: true, amountPaid: true, totalAmount: true } } } });
+      const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, number: true, status: true, total: true, taxTotal: true, bookingId: true, customerId: true, billingName: true, billingAddress: true, booking: { select: { reference: true, amountPaid: true, totalAmount: true } } } });
       if (!invoice) return { ok: false as const, error: "Invoice draft not found." };
       if (invoice.status !== "DRAFT") return { ok: false as const, error: "Only an unissued invoice draft can be issued." };
       if (!invoice.billingName?.trim() || !invoice.billingAddress?.trim()) return { ok: false as const, error: "Customer billing name and address must be saved before issuance." };
