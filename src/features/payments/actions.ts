@@ -15,7 +15,7 @@ export async function issueAdminRefundAction(_previous: FormState, formData: For
   const reason = String(formData.get("reason") ?? "").trim();
   const amount = String(formData.get("amount") ?? "").trim();
   if (!paymentId || paymentId.length > 100) return { error: "Invalid payment reference." };
-  if (!/^(?:0|[1-9]\d{0,9})(?:\.\\d{1,2})?$/.test(amount) || Number(amount) <= 0) return { fieldErrors: { amount: "Enter a valid INR amount greater than zero (maximum two decimal places)." } };
+  if (!/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) return { fieldErrors: { amount: "Enter a valid INR amount greater than zero (maximum two decimal places)." } };
   if (reason.length < 10 || reason.length > 200) return { fieldErrors: { reason: "Enter a reason between 10 and 200 characters." } };
   const result = await issueAdminRefund(user.id, paymentId, amount, reason);
   if (!result.ok) return { error: result.error };
