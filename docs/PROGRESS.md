@@ -413,3 +413,5 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 ### Confirmed-booking deposit top-up UI
 - Customer booking details now exposes the deposit checkout for both ACCEPTED bookings and CONFIRMED bookings whose net paid amount has fallen below the deposit after a verified refund.
 - The server remains authoritative: payment order creation recalculates the exact due amount under the booking lock, and capture revalidates the current booking balance before recording funds.
+
+- Booking checkout creation now refuses new deposit/balance orders while any booking refund is PENDING or PROCESSING; this prevents charging against a paid balance whose final net amount has not yet been reconciled by a signed gateway outcome.

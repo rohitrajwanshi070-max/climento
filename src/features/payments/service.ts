@@ -71,6 +71,16 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
       });
       if (!booking) return { ok: false as const, error: "Booking not found." };
 
+      // A refund reservation means the net paid balance is not final yet.
+      // Do not create another checkout order until the signed gateway outcome
+      // has reconciled the booking amountPaid and payment ledger.
+      const pendingRefundCount = await tx.refund.count({
+        where: { bookingId: booking.id, status: { in: ["PENDING", "PROCESSING"] } },
+      });
+      if (pendingRefundCount > 0) {
+        return { ok: false as const, error: "A refund is still being processed for this booking. Please wait for its confirmed status before making another payment." };
+      }
+
       const plan = getBookingPaymentPlan({
         status: booking.status,
         totalAmount: parseRupees(booking.totalAmount.toString()),
