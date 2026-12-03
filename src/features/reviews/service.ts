@@ -20,10 +20,18 @@ export async function submitBookingReview(userId: string, input: SubmitReviewInp
           agencyId: true,
           provider: { select: { userId: true, displayName: true } },
           agency: { select: { ownerId: true, name: true } },
+          disputes: { where: { status: { in: ["OPEN", "UNDER_REVIEW"] } }, select: { id: true } },
+          refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { id: true } },
         },
       });
       if (!booking || (!booking.providerId && !booking.agencyId)) {
         return { ok: false as const, error: "Only a completed booking can be reviewed." };
+      }
+      if (booking.disputes.length) {
+        return { ok: false as const, error: "A review can be submitted after the active booking dispute has been resolved." };
+      }
+      if (booking.refunds.length) {
+        return { ok: false as const, error: "Please wait until the booking refund is fully processed before submitting a review." };
       }
       const existing = await tx.review.findUnique({ where: { bookingId: booking.id }, select: { id: true } });
       if (existing) return { ok: false as const, error: "A review has already been submitted for this booking." };
