@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Team-member availability blocks and customer-visible dispute threads added.
+Last updated: Scheduled subscription expiry lifecycle endpoint added; it expires ended periods only and never simulates a renewal charge.
 
 ## Phases
 
