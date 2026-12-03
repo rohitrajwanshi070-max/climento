@@ -124,22 +124,26 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       || gateway.fund_account_id !== reservation.fundAccountId
       || !status
     ) {
-      await prisma.payout.update({
-        where: { id: reservation.id },
-        data: {
-          gatewayPayoutId: gateway.id || null,
-          status: "ON_HOLD",
-          failureReason: "RazorpayX returned a payout response that failed identity, amount, destination or status validation. Manual reconciliation is required.",
-        },
-      });
-      await prisma.auditLog.create({
-        data: {
-          actorId: adminId,
-          action: "payout.gateway_response_mismatch",
-          entityType: "Payout",
-          entityId: reservation.id,
-          metadata: { gatewayPayoutId: gateway.id ?? null, gatewayStatus: gateway.status ?? null },
-        },
+      await prisma.$transaction(async (tx) => {
+        const held = await tx.payout.updateMany({
+          where: { id: reservation.id, status: "PROCESSING", gatewayPayoutId: null },
+          data: {
+            gatewayPayoutId: gateway.id || null,
+            status: "ON_HOLD",
+            failureReason: "RazorpayX returned a payout response that failed identity, amount, destination or status validation. Manual reconciliation is required.",
+          },
+        });
+        if (held.count === 1) {
+          await tx.auditLog.create({
+            data: {
+              actorId: adminId,
+              action: "payout.gateway_response_mismatch",
+              entityType: "Payout",
+              entityId: reservation.id,
+              metadata: { gatewayPayoutId: gateway.id ?? null, gatewayStatus: gateway.status ?? null },
+            },
+          });
+        }
       });
       return { ok: false, error: "RazorpayX response did not match the reserved payout. The payout is on hold for manual reconciliation." };
     }
