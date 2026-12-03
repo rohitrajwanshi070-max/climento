@@ -564,3 +564,11 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added a Clear read action to the signed-in user's notification inbox.
 - The server deletes only rows owned by the current user where readAt is already set; unread items are never included. The action uses the same account rate limit and revalidates the inbox.
 - Booking chat's send control now disables during an in-flight server action and shows a Sending state to reduce accidental duplicate submissions.
+
+
+## Shared multi-instance rate limiting — adapter added
+
+- Added an atomic Upstash Redis REST/Lua fixed-window limiter in `src/lib/shared-rate-limit.ts`.
+- Added server-side environment validation and `.env.example` entries for `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+- The shared adapter fails closed if Redis is missing or unavailable; it does not pretend an in-memory per-instance counter is globally shared.
+- **Not yet rollout-complete:** current synchronous in-memory limiter call sites still need to be migrated to the async adapter and covered with route-level concurrency/failure tests. Configure Redis only in local/CI/hosting secret stores; never commit credentials.
