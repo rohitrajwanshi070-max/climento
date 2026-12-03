@@ -452,3 +452,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added provider and agency-owner bank account registration from the earnings workspace. Database uniqueness constraints enforce one payout destination per provider/agency and prevent concurrent duplicate submissions. The server validates account number confirmation, IFSC format, verified mobile ownership and tenant ownership before creating a RazorpayX contact and bank fund account.
 - Full bank account number is sent directly to RazorpayX and is not stored in Climento. Climento stores only the gateway contact/fund-account references, holder name, IFSC and masked last four digits; fund account IDs are unique in the database.
 - New destinations remain unverified and cannot be selected for payout until an administrator checks the exact RazorpayX fund-account record and matching partner bank details, then confirms the review in the admin console. The approval is audit-logged. Account changes are intentionally locked after first submission to prevent silent destination swaps; support-assisted replacement is the next workflow.
+
+
+### Payout receipts and bank reconciliation references
+- Persist the RazorpayX UTR on the payout record when returned by a signed payout webhook or synchronous payout response. Keep the gateway payout ID and UTR visible in provider/agency payout history for bank-side follow-up.
+- Partner earnings pages distinguish accrued accounting balances from actual processed payouts and display the gateway reference, UTR and failure reason when available.
+- The UTR is a reconciliation reference, not independent proof of a bank credit; the gateway's signed status event remains the source for Climento payout status.
