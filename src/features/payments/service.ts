@@ -81,6 +81,32 @@ export async function createBookingPaymentOrder(userId: string, bookingId: strin
         return { ok: false as const, error: "A refund is still being processed for this booking. Please wait for its confirmed status before making another payment." };
       }
 
+      const [activeDisputeCount, recentFailedPaymentCount] = await Promise.all([
+        tx.dispute.count({ where: { bookingId: booking.id, status: { in: ["OPEN", "UNDER_REVIEW"] } } }),
+        tx.payment.count({
+          where: {
+            bookingId: booking.id,
+            status: "FAILED",
+            createdAt: { gte: new Date(Date.now() - 60 * 60 * 1000) },
+          },
+        }),
+      ]);
+      if (activeDisputeCount > 0) {
+        return { ok: false as const, error: "A dispute is being reviewed for this booking. Payment is paused until Climento support resolves it." };
+      }
+      if (recentFailedPaymentCount >= 5) {
+        await tx.auditLog.create({
+          data: {
+            actorId: userId,
+            action: "payment.checkout_rate_limited",
+            entityType: "Booking",
+            entityId: booking.id,
+            metadata: { bookingReference: booking.reference, failedAttemptsInLastHour: recentFailedPaymentCount },
+          },
+        });
+        return { ok: false as const, error: "Too many unsuccessful payment attempts for this booking. Please contact Climento support before trying again." };
+      }
+
       const plan = getBookingPaymentPlan({
         status: booking.status,
         totalAmount: parseRupees(booking.totalAmount.toString()),
