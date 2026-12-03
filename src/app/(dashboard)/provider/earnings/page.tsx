@@ -91,14 +91,14 @@ export default async function ProviderEarningsPage() {
             <div><h2 className="font-display text-xl font-extrabold text-midnight">Payout history</h2><p className="mt-1 text-sm text-slate-600">Payout records are displayed for transparency. This page cannot request or trigger a transfer.</p></div>
             {data.payouts.length ? data.payouts.map((payout) => (
               <article key={payout.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-midnight/10 bg-white p-5">
-                <div><p className="font-semibold text-midnight">{money(payout.amount)}</p><p className="mt-1 text-xs text-slate-500">{payout.destination ?? "Destination not recorded"} · {payout.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p>{payout.failureReason ? <p className="mt-2 text-xs text-rose-700">{payout.failureReason}</p> : null}</div>
+                <div><p className="font-semibold text-midnight">{money(payout.amount)}</p><p className="mt-1 text-xs text-slate-500">{payout.destination ?? "Destination not recorded"} · {payout.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p>{payout.gatewayPayoutId ? <p className="mt-1 text-xs text-slate-500">Gateway reference: {payout.gatewayPayoutId}</p> : null}{payout.gatewayUtr ? <p className="mt-1 text-xs text-slate-500">Bank UTR: <span className="font-mono font-semibold">{payout.gatewayUtr}</span></p> : null}{payout.failureReason ? <p className="mt-2 text-xs text-rose-700">{payout.failureReason}</p> : null}</div>
                 <span className="rounded-full bg-ivory px-3 py-1.5 text-xs font-bold text-midnight">{statusLabel(payout.status)}</span>
               </article>
             )) : <div className="rounded-2xl border border-dashed border-midnight/20 bg-white p-6 text-sm text-slate-600">No payout records yet.</div>}
           </section>
 
           <p className="rounded-xl bg-ivory p-4 text-xs leading-5 text-slate-600">
-            Climento currently records booking earnings and payout status only. Actual bank/UPI transfers are not enabled until the platform&apos;s approved payout integration, provider verification and payout controls are completed. Do not treat accrued amounts as funds already transferred.
+            Climento shows the RazorpayX payout reference and bank UTR when supplied by the gateway. A PAID status means RazorpayX marked the transfer processed; check the UTR with your bank if the credit is not visible.
           </p>
         </div>
       )}
