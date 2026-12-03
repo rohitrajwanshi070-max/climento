@@ -1,6 +1,7 @@
 import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
+import { IssueInvoiceForm } from "@/components/dashboard/issue-invoice-form";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +25,10 @@ export default async function AdminInvoicesPage() {
   return (
     <DashboardHome
       roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"}
-      heading="Invoice drafts"
-      description="Review booking-level invoice drafts created automatically after full payment capture."
+      heading="Invoice management"
+      description="Review and issue paid commercial booking invoices after payment and refund reconciliation."
       nextStepTitle="Review before issuing"
-      nextStepDescription="Drafts are not GST tax invoices. Verify the billing identity, GST treatment and required business details before any formal issuance."
+      nextStepDescription="Issuance is blocked when tax is recorded, a refund exists, or captured payments do not cover the booking total. Issued documents are commercial booking invoices, never GST tax invoices."
     >
       <section className="mt-8 rounded-2xl border border-midnight/10 bg-white p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -44,6 +45,7 @@ export default async function AdminInvoicesPage() {
                 </div>
                 <p className="mt-1 text-sm text-slate-700">{invoice.customer.user.name} · {invoice.customer.user.email}</p>
                 <p className="mt-1 text-xs text-slate-500">Booking {invoice.booking.reference} · {invoice.booking.status.replaceAll("_", " ")} · {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(invoice.createdAt)}</p>
+                {invoice.status === "DRAFT" ? <IssueInvoiceForm invoiceId={invoice.id} /> : <p className="mt-2 text-xs font-semibold text-emerald-700">Issued {invoice.status.toLowerCase()}</p>}
               </div>
               <dl className="grid grid-cols-3 gap-4 text-right text-xs sm:min-w-64">
                 <div><dt className="text-slate-500">Subtotal</dt><dd className="mt-1 font-semibold text-midnight">{inr(invoice.subtotal)}</dd></div>
