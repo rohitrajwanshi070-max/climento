@@ -115,3 +115,13 @@ When Razorpay confirms a refund, the webhook transaction now reduces `Booking.am
 ### Recent engineering additions
 - Full booking payment capture creates a single invoice draft in the same database transaction; admin review is available at `/admin/invoices`, and customers can view draft status on the payment receipt. Drafts are not GST tax invoices and must not be represented as issued tax documents.
 - Authenticated calendar downloads and public location autocomplete are protected by the shared rate limiter. Location search returns explicit rate-limit and infrastructure-unavailable responses.
+
+
+## 9. Messaging, dispute and support abuse controls (development addition)
+
+- Booking-chat edit/delete operations are limited to the original sender and a 15-minute window; delete is a soft delete so the conversation timeline retains a tombstone. Mutations recheck booking access and are audit logged.
+- Dispute descriptions/replies and support ticket descriptions/replies reject detected off-platform contact and direct-payment signals. Blocked attempts are audit logged where the audit store is available.
+- Support reply and administrative status/priority changes lock the ticket row before checking state, preventing a concurrent close/reply race. Administrative changes are audit logged.
+- Admin support triage now supports LOW/NORMAL/HIGH/URGENT priority, notifies the requester of changes and orders high-priority work first.
+- These text filters are not a substitute for moderation: they cannot reliably detect phone numbers embedded in images, deliberate obfuscation or contact exchanged outside Climento. Do not market them as fraud-proof.
+- Before production, add adversarial tests for Unicode/spacing obfuscation, concurrent ticket transitions, unauthorized cross-account access, and message retention/legal policy. No production deployment or live payment activation is implied.
