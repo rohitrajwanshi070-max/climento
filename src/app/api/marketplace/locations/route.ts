@@ -6,6 +6,14 @@ import { RateLimitedError } from "@/lib/errors";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const clientKey = request.headers.get("x-real-ip")?.trim() || forwarded || "unknown-client";
+  try {
+    await enforceSharedRateLimit("message", `location-search:${clientKey}`);
+  } catch (error) {
+    if (error instanceof RateLimitedError) return NextResponse.json({ error: "Too many location searches. Please wait and try again." }, { status: 429, headers: { "Retry-After": String(error.retryAfterSeconds) } });
+    return NextResponse.json({ error: "Location search is temporarily unavailable." }, { status: 503 });
+  }
   const q = request.nextUrl.searchParams.get("q")?.trim().slice(0, 50) ?? "";
   if (q.length < 2) return NextResponse.json({ locations: [] });
 
