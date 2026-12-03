@@ -451,13 +451,17 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
             where: { id: lockedRefund.paymentId },
             select: { gatewayPaymentId: true, currency: true },
           });
+          const expectedRefundAmountPaise = parseRupees(lockedRefund.amount.toString());
+          if (expectedRefundAmountPaise <= 0n || expectedRefundAmountPaise > BigInt(Number.MAX_SAFE_INTEGER)) {
+            throw new Error("Recorded refund amount exceeds the safe gateway integer range. Manual financial review is required.");
+          }
           if (!matchesRefundWebhook({
             gatewayPaymentId: linkedPayment.gatewayPaymentId,
             paymentCurrency: linkedPayment.currency,
             incomingPaymentId: entity.payment_id,
             incomingCurrency: entity.currency,
             incomingAmount: entity.amount,
-            expectedAmountPaise: Number(parseRupees(lockedRefund.amount.toString())),
+            expectedAmountPaise: Number(expectedRefundAmountPaise),
           })) {
             throw new Error("Razorpay refund payment, amount or currency does not match the recorded refund.");
           }
