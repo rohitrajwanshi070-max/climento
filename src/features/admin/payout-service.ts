@@ -28,7 +28,7 @@ export async function queuePartnerPayout(adminId: string, commissionId: string):
             select: {
               id: true, reference: true, status: true, totalAmount: true, payoutItem: { select: { id: true } },
               payments: { where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } }, select: { amount: true, amountRefunded: true } },
-              disputes: { where: { status: { in: ["OPEN", "UNDER_REVIEW"] } }, select: { id: true } },
+              disputes: { where: { status: { in: ["OPEN", "UNDER_REVIEW", "RESOLVED_FOR_CUSTOMER"] } }, select: { id: true } },
               refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { id: true } },
             },
           },
