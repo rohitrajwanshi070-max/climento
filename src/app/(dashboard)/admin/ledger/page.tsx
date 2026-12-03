@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { DashboardHome } from "@/components/dashboard/dashboard-home";
-import { getAdminLedgerOverview } from "@/features/payments/service";
+import { getAdminLedgerOverview, getAdminPaymentLedgerReconciliation } from "@/features/payments/service";
 import { requireRole } from "@/lib/auth/guards";
 
 function rupees(value: string) {
@@ -9,7 +9,7 @@ function rupees(value: string) {
 
 export default async function AdminLedgerPage() {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  const ledger = await getAdminLedgerOverview();
+  const [ledger, paymentReconciliation] = await Promise.all([getAdminLedgerOverview(), getAdminPaymentLedgerReconciliation()]);
 
   return (
     <DashboardHome
@@ -58,6 +58,30 @@ export default async function AdminLedgerPage() {
             <p className="mt-1 text-xs text-slate-500">{account.count} ledger entr{account.count === 1 ? "y" : "ies"}</p>
           </article>
         ))}
+      </section>
+
+      <section className="mt-8 rounded-2xl border border-midnight/10 bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-extrabold text-midnight">Payment-to-ledger checks</h2>
+            <p className="mt-1 text-sm text-slate-600">Read-only checks for the latest {paymentReconciliation.checked} captured payments and their processed refunds.</p>
+          </div>
+          <span className={paymentReconciliation.issues.length === 0 ? "rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700" : "rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700"}>
+            {paymentReconciliation.issues.length === 0 ? "No mismatches found" : paymentReconciliation.issues.length + " issue(s) found"}
+          </span>
+        </div>
+        {paymentReconciliation.issues.length ? (
+          <div className="mt-4 space-y-2">
+            {paymentReconciliation.issues.map((issue, index) => (
+              <div key={issue.paymentId + issue.code + index} className="rounded-xl border border-red-200 bg-red-50/60 p-3">
+                <p className="text-sm font-bold text-red-800">{issue.code.replaceAll("_", " ")}</p>
+                <p className="mt-1 break-all text-xs text-red-700">Payment ID: {issue.paymentId}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-slate-600">No capture/refund ledger mismatch was detected in this check window. This does not verify gateway bank settlement.</p>
+        )}
       </section>
 
       <section className="mt-8 space-y-4">
