@@ -214,9 +214,14 @@ export async function editBookingMessage(userId: string, messageId: string, body
         select: { id: true, body: true, createdAt: true, conversation: { select: { id: true, bookingId: true } } },
       });
       if (!message) return { ok: false as const, error: "Message not found or you cannot edit it." };
+      const access = await getBookingChatAccess(tx, userId, message.conversation.bookingId);
+      if (!access || !access.participantIds.includes(userId)) return { ok: false as const, error: "You no longer have access to this booking conversation." };
       if (Date.now() - message.createdAt.getTime() > 15 * 60 * 1000) return { ok: false as const, error: "Messages can only be edited within 15 minutes of sending." };
       const signals = detectOffPlatformContact(clean);
-      if (signals.length) return { ok: false as const, error: "Contact details and direct-payment requests are not allowed in booking chat." };
+      if (signals.length) {
+        await tx.auditLog.create({ data: { actorId: userId, action: "messaging.off_platform_edit_blocked", entityType: "Message", entityId: message.id, metadata: { bookingId: message.conversation.bookingId, signals } } });
+        return { ok: false as const, error: "Contact details and direct-payment requests are not allowed in booking chat." };
+      }
       await tx.message.update({ where: { id: message.id }, data: { body: clean, editedAt: new Date() } });
       await tx.auditLog.create({ data: { actorId: userId, action: "messaging.message_edited", entityType: "Message", entityId: message.id, metadata: { bookingId: message.conversation.bookingId } } });
       return { ok: true as const };
@@ -235,6 +240,8 @@ export async function deleteBookingMessage(userId: string, messageId: string): P
         select: { id: true, createdAt: true, conversation: { select: { id: true, bookingId: true } } },
       });
       if (!message) return { ok: false as const, error: "Message not found or you cannot delete it." };
+      const access = await getBookingChatAccess(tx, userId, message.conversation.bookingId);
+      if (!access || !access.participantIds.includes(userId)) return { ok: false as const, error: "You no longer have access to this booking conversation." };
       if (Date.now() - message.createdAt.getTime() > 15 * 60 * 1000) return { ok: false as const, error: "Messages can only be deleted within 15 minutes of sending." };
       await tx.message.update({ where: { id: message.id }, data: { body: "This message was deleted.", deletedAt: new Date() } });
       await tx.auditLog.create({ data: { actorId: userId, action: "messaging.message_deleted", entityType: "Message", entityId: message.id, metadata: { bookingId: message.conversation.bookingId } } });
