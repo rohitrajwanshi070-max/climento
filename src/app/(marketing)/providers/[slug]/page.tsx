@@ -140,8 +140,25 @@ export default async function ProviderProfilePage({ params }: Props) {
     !provider.bookings.some((booking) => booking.startAt < slot.endsAt && booking.endAt > slot.startsAt),
   );
 
+  const profileUrl = `${SITE.url}/providers/${(await params).slug}`;
+  const structuredProfile = {
+    "@context": "https://schema.org",
+    "@type": "ProfessionalService",
+    name: provider.displayName,
+    description: provider.headline ?? provider.bio ?? `Verified ${PROVIDER_TYPE_LABELS[provider.type]} on Climento`,
+    url: profileUrl,
+    image: provider.coverImageUrl ?? undefined,
+    areaServed: provider.serviceAreas.map((area) => ({
+      "@type": "AdministrativeArea",
+      name: [area.city?.name, area.district?.name, area.state.name].filter(Boolean).join(", "),
+    })),
+    ...(provider.ratingCount > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: Number(provider.ratingAvg), reviewCount: provider.ratingCount, bestRating: 5, worstRating: 1 } } : {}),
+    ...(provider.startingPrice ? { priceRange: `INR ${Number(provider.startingPrice)}+` } : {}),
+    provider: { "@type": "Organization", name: SITE.name, url: SITE.url },
+  };
+
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-ivory">\n      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredProfile).replace(/</g, "\\\\u003c") }} />
       <section className="relative overflow-hidden bg-midnight-deep text-white">
         {provider.coverImageUrl ? (
           <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: `url("${provider.coverImageUrl}")` }} />
