@@ -20,7 +20,7 @@ export async function getSupportTickets(userId: string, role: Role) {
       id: true, reference: true, subject: true, status: true, priority: true, createdAt: true, updatedAt: true,
       requester: { select: { name: true, email: true } },
       booking: { select: { reference: true } },
-      _count: { select: { messages: true } },
+      _count: { select: { messages: isStaff(role) ? true : { where: { isInternal: false } } } },
     },
   });
 }
