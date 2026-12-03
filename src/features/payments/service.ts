@@ -206,7 +206,13 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
 
     const booking = await tx.booking.findUnique({
       where: { id: lockedPayment.bookingId },
-      select: { id: true, status: true, amountPaid: true, depositAmount: true, totalAmount: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } },
+      select: {
+        id: true, reference: true, status: true, amountPaid: true, depositAmount: true,
+        totalAmount: true, subtotal: true, addOnsTotal: true, discountTotal: true, taxTotal: true,
+        customer: { select: { id: true, userId: true, user: { select: { name: true } } } },
+        service: { select: { title: true } }, servicePackage: { select: { name: true } },
+        provider: { select: { userId: true } }, agency: { select: { ownerId: true } },
+      },
     });
     if (!booking) throw new Error("Booking not found for payment.");
     const captureAllowed = canCaptureBookingPayment({
@@ -261,6 +267,36 @@ async function recordCapturedPayment(input: { orderId: string; paymentId: string
       body: payment.kind === "BALANCE" ? "Your remaining booking balance has been received and recorded." : "Your Climento booking deposit has been received and recorded.",
       link: `/customer/bookings/${booking.id}`,
     });
+    // Prepare a booking-level invoice draft only after the full booking amount is
+    // captured. The draft is deliberately not labelled a GST tax invoice: tax
+    // registration and billing-address review must happen before issuance.
+    if (updatedBooking.amountPaid.greaterThanOrEqualTo(booking.totalAmount)) {
+      const existingInvoice = await tx.invoice.findFirst({
+        where: { bookingId: booking.id },
+        select: { id: true },
+      });
+      if (!existingInvoice) {
+        const invoiceYear = new Date().getFullYear();
+        const invoiceSubtotal = booking.subtotal.plus(booking.addOnsTotal).minus(booking.discountTotal);
+        await tx.invoice.create({
+          data: {
+            number: `CLM-DRAFT-${invoiceYear}-${booking.reference}`,
+            bookingId: booking.id,
+            customerId: booking.customer.id,
+            status: "DRAFT",
+            currency: "INR",
+            subtotal: invoiceSubtotal,
+            taxTotal: booking.taxTotal,
+            total: booking.totalAmount,
+            billingName: booking.customer.user.name,
+            lineItems: [
+              { description: booking.service.title + " — " + booking.servicePackage.name, amount: invoiceSubtotal.toString() },
+              ...(booking.taxTotal.greaterThan(0) ? [{ description: "Tax recorded on booking (requires review)", amount: booking.taxTotal.toString() }] : []),
+            ],
+          },
+        });
+      }
+    }
     const professionalUserId = booking.provider?.userId ?? booking.agency?.ownerId;
     if (professionalUserId) await createInAppNotification(tx, {
       userId: professionalUserId,
