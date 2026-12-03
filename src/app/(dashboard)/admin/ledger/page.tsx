@@ -23,6 +23,33 @@ export default async function AdminLedgerPage() {
         <Link href="/admin/payments" className="inline-flex min-h-10 items-center rounded-full border border-midnight/15 px-4 text-sm font-bold text-midnight hover:bg-ivory">Back to payments</Link>
       </div>
 
+      <section className="mt-6 rounded-2xl border border-midnight/10 bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-extrabold text-midnight">Ledger-wide reconciliation</h2>
+            <p className="mt-1 text-sm text-slate-600">All posted debit and credit entries across the ledger.</p>
+          </div>
+          <span className={ledger.directionTotals.balanced ? "rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700" : "rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700"}>
+            {ledger.directionTotals.balanced ? "Debits = credits" : "Reconciliation difference"}
+          </span>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-ivory/70 p-3">
+            <p className="text-xs font-bold text-slate-500">Total debits</p>
+            <p className="mt-1 font-display text-xl font-extrabold text-midnight">{rupees(ledger.directionTotals.debit)}</p>
+          </div>
+          <div className="rounded-xl bg-ivory/70 p-3">
+            <p className="text-xs font-bold text-slate-500">Total credits</p>
+            <p className="mt-1 font-display text-xl font-extrabold text-midnight">{rupees(ledger.directionTotals.credit)}</p>
+          </div>
+          <div className="rounded-xl bg-ivory/70 p-3">
+            <p className="text-xs font-bold text-slate-500">Absolute difference</p>
+            <p className="mt-1 font-display text-xl font-extrabold text-midnight">{rupees(ledger.directionTotals.difference)}</p>
+          </div>
+        </div>
+        {!ledger.directionTotals.balanced ? <p className="mt-3 text-sm font-semibold text-red-700">Ledger totals do not balance. Pause manual payout decisions and investigate the underlying postings.</p> : null}
+      </section>
+
       <section className="mt-6 grid gap-3 sm:grid-cols-2">
         {ledger.accountTotals.map((account) => (
           <article key={account.accountCode + account.direction} className="rounded-2xl border border-midnight/10 bg-white p-5">
