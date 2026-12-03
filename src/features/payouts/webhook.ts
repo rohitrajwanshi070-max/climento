@@ -79,7 +79,7 @@ export async function reconcileRazorpayPayoutWebhook(
     if (!payout) throw new Error("Climento payout reservation disappeared during reconciliation.");
     if (
       payout.currency !== entity.currency
-      || parseRupees(payout.amount.toString()) !== BigInt(entity.amount)
+      || parseRupees(payout.amount.toString()) !== BigInt(entity.amount ?? 0)
       || payout.payoutAccount?.gatewayFundAccountId !== entity.fund_account_id
     ) {
       throw new Error("RazorpayX payout amount, currency or destination does not match the reserved Climento payout.");
