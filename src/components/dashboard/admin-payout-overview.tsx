@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { QueuePartnerPayoutForm } from "@/components/dashboard/queue-partner-payout-form";
 import { InitiatePartnerPayoutForm } from "@/components/dashboard/initiate-partner-payout-form";
+import { RetryFailedPayoutForm } from "@/components/dashboard/retry-failed-payout-form";
 import { VerifyPayoutAccountForm } from "@/components/dashboard/verify-payout-account-form";
 import { RejectPayoutAccountForm } from "@/components/dashboard/reject-payout-account-form";
 
@@ -120,6 +121,7 @@ export function AdminPayoutOverview({ data }: { data: PayoutOverview }) {
             {payout.gatewayPayoutId ? <p className="mt-2 break-all font-mono text-xs text-slate-500">Gateway payout: {payout.gatewayPayoutId}</p> : null}
             {payout.failureReason ? <p className="mt-2 text-xs text-rose-700">Failure: {payout.failureReason}</p> : null}
             {payout.canInitiate ? <InitiatePartnerPayoutForm payoutId={payout.id} /> : null}
+            {payout.canRetry ? <RetryFailedPayoutForm payoutId={payout.id} /> : null}
           </article>
         )) : <div className="rounded-2xl border border-dashed border-midnight/20 bg-white p-8 text-sm text-slate-600">No payout records have been created.</div>}
       </section>
