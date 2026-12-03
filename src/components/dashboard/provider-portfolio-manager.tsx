@@ -67,7 +67,7 @@ export function ProviderPortfolioManager({ projects }: { projects: Project[] }) 
         if (!signed.ok) throw new Error(signature.error || "Could not prepare secure upload.");
         const body = new FormData();
         body.append("file", file); body.append("api_key", signature.apiKey); body.append("timestamp", String(signature.timestamp));
-        body.append("folder", signature.folder); body.append("public_id", signature.publicId); body.append("signature", signature.signature);
+        body.append("folder", signature.folder); body.append("public_id", signature.publicId); body.append("allowed_formats", signature.allowedFormats); body.append("signature", signature.signature);
         const uploaded = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/${kind}/upload`, { method: "POST", body });
         const result = await uploaded.json();
         if (!uploaded.ok) throw new Error(result.error?.message || "Media upload failed.");
