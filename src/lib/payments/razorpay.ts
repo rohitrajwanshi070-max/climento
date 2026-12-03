@@ -82,7 +82,7 @@ export function createRazorpayXPayout(input: {
       amount: input.amountPaise,
       currency: "INR",
       mode: "IMPS",
-      purpose: "payouts",
+      purpose: "payout",
       queue_if_low_balance: true,
       reference_id: input.referenceId.slice(0, 40),
       narration: "Climento partner payout",
