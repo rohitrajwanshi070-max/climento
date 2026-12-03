@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
 import {
@@ -14,13 +14,14 @@ import {
   deactivateProviderAddOn, deactivateProviderPackage, setProviderServicePublished,
 } from "./service-catalog-service";
 
-function enforceAccountLimit(userId: string): FormState | null {
+async function enforceAccountLimit(userId: string): Promise<FormState | null> {
   try {
-    enforceRateLimit("account", userId);
+    await enforceSharedRateLimit("account", userId);
     return null;
   } catch (error) {
     if (error instanceof RateLimitedError) return { error: "Too many changes. Please wait a little and try again." };
-    throw error;
+    console.error("[shared-rate-limit] Provider catalogue mutation blocked");
+    return { error: "This action is temporarily unavailable. Please try again shortly." };
   }
 }
 
@@ -31,7 +32,7 @@ function refresh() {
 
 export async function createProviderServiceAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["PROVIDER"]);
-  const limited = enforceAccountLimit(user.id);
+  const limited = await enforceAccountLimit(user.id);
   if (limited) return limited;
   const parsed = providerServiceSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
@@ -43,7 +44,7 @@ export async function createProviderServiceAction(_previous: FormState, formData
 
 export async function createProviderPackageAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["PROVIDER"]);
-  const limited = enforceAccountLimit(user.id);
+  const limited = await enforceAccountLimit(user.id);
   if (limited) return limited;
   const parsed = providerPackageSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
@@ -55,7 +56,7 @@ export async function createProviderPackageAction(_previous: FormState, formData
 
 export async function createProviderPackageAddOnAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["PROVIDER"]);
-  const limited = enforceAccountLimit(user.id);
+  const limited = await enforceAccountLimit(user.id);
   if (limited) return limited;
   const parsed = packageAddOnSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
@@ -67,7 +68,7 @@ export async function createProviderPackageAddOnAction(_previous: FormState, for
 
 export async function toggleProviderServicePublishedAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["PROVIDER"]);
-  const limited = enforceAccountLimit(user.id);
+  const limited = await enforceAccountLimit(user.id);
   if (limited) throw new Error(limited.error);
   const id = providerServiceIdSchema.parse(formData.get("id"));
   const publish = formData.get("publish") === "true";
@@ -78,7 +79,7 @@ export async function toggleProviderServicePublishedAction(formData: FormData): 
 
 export async function archiveProviderServiceAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["PROVIDER"]);
-  const limited = enforceAccountLimit(user.id);
+  const limited = await enforceAccountLimit(user.id);
   if (limited) throw new Error(limited.error);
   const id = providerServiceIdSchema.parse(formData.get("id"));
   const result = await archiveProviderService(user.id, id);
@@ -88,7 +89,7 @@ export async function archiveProviderServiceAction(formData: FormData): Promise<
 
 export async function deactivateProviderPackageAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["PROVIDER"]);
-  const limited = enforceAccountLimit(user.id);
+  const limited = await enforceAccountLimit(user.id);
   if (limited) throw new Error(limited.error);
   const id = packageIdSchema.parse(formData.get("id"));
   const result = await deactivateProviderPackage(user.id, id);
@@ -98,7 +99,7 @@ export async function deactivateProviderPackageAction(formData: FormData): Promi
 
 export async function deactivateProviderAddOnAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["PROVIDER"]);
-  const limited = enforceAccountLimit(user.id);
+  const limited = await enforceAccountLimit(user.id);
   if (limited) throw new Error(limited.error);
   const id = packageAddOnIdSchema.parse(formData.get("id"));
   const result = await deactivateProviderAddOn(user.id, id);
