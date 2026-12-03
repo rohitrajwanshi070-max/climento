@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
 import { loadOlderMessagesSchema, sendBookingMessageSchema } from "./schemas";
@@ -13,10 +13,11 @@ const CHAT_ROLES = ["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER"] as 
 export async function sendBookingMessageAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(CHAT_ROLES);
   try {
-    enforceRateLimit("message", user.id);
+    await enforceSharedRateLimit("message", user.id);
   } catch (error) {
     if (error instanceof RateLimitedError) return { error: "You're sending messages too quickly. Please wait a moment." };
-    throw error;
+    console.error("[messaging] shared rate-limit service unavailable");
+    return { error: "Messaging security checks are temporarily unavailable. Please try again shortly." };
   }
   const parsed = sendBookingMessageSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
