@@ -28,6 +28,19 @@ export async function openBookingDispute(userId: string, input: OpenDisputeInput
       if (!["ACCEPTED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "REFUNDED", "REFUND_PENDING"].includes(booking.status)) {
         return { ok: false as const, error: "A dispute can be opened after the professional accepts the booking." };
       }
+      const openingSignals = detectOffPlatformContact(input.description);
+      if (openingSignals.length > 0) {
+        await tx.auditLog.create({
+          data: {
+            actorId: userId,
+            action: "dispute.off_platform_contact_blocked",
+            entityType: "Booking",
+            entityId: booking.id,
+            metadata: { bookingReference: booking.reference, signals: openingSignals, stage: "OPEN_DISPUTE" },
+          },
+        });
+        return { ok: false as const, error: "Please remove phone numbers, email addresses, UPI IDs or direct-payment requests. Keep dispute communication and payments on Climento." };
+      }
       const existing = await tx.dispute.findFirst({
         where: { bookingId: booking.id, status: { in: ACTIVE_DISPUTE_STATUSES } },
         select: { id: true },
