@@ -25,6 +25,7 @@ export async function saveCustomerInvoiceBillingDetailsAction(_previous: FormSta
   if (billingGstin && !/^[0-9A-Z]{15}$/.test(billingGstin)) return { fieldErrors: { billingGstin: "Enter a 15-character GSTIN or leave it blank." } };
   const result = await saveCustomerInvoiceBillingDetails(user.id, { invoiceId, billingName, billingAddress, billingGstin });
   if (!result.ok) return { error: result.error };
-  revalidatePath("/customer/bookings");
+  revalidatePath("/customer/bookings/[id]/receipt", "page");
+  revalidatePath("/customer/bookings/[id]", "page");
   return { success: "Billing details saved. Climento can now review the invoice draft." };
 }
