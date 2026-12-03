@@ -14,7 +14,7 @@ Last updated: Agency service catalogue management added.
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Razorpay deposit and balance checkout, server-side signature verification, signed/idempotent webhook processing, admin payment/refund review and a safe pending-webhook monitor (failed/stale deliveries without exposing gateway payloads) implemented. Provider/agency split settlement, actual payouts and invoice automation remain. |
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Booking-scoped customer/professional messaging v1 and in-app notifications implemented; Resend email adapter implemented; production API key, verified sender domain and delivery monitoring must be configured before launch. SMS/WhatsApp delivery and real-time push remain |
 | 8 | Reviews, disputes, support tickets and verification workflows | Customer reviews, admin moderation, provider rating aggregates, booking disputes and support ticket workflows v1 implemented; verification workflows remain |
-| 9 | Admin dashboard: users, verification, catalogue, bookings, payments, refunds, promotions, subscriptions, CMS, reports and audit log | Protected admin landing page, verification queue, support, reviews, disputes, Razorpay payment/refund overview, catalogue moderation, payout operations v1, audit log and database-backed operations reports with CSV export implemented. Promotions, subscriptions and CMS remain. |
+| 9 | Admin dashboard: users, verification, catalogue, bookings, payments, refunds, promotions, subscriptions, CMS, reports and audit log | Protected admin landing page, verification queue, support, reviews, disputes, Razorpay payment/refund overview, catalogue moderation, payout operations v1 (atomic booking-level reservation into a manual review queue with verified RazorpayX fund-account checks and duplicate prevention; no transfer is initiated), audit log and database-backed operations reports with CSV export implemented. Promotions, subscriptions and CMS remain. |
 | 10 | Hardening and release: CSP, SEO/structured data per page, caching, end-to-end tests, production deployment | Baseline HTTP security headers plus nonce-based CSP on auth, dashboard, account, messaging and support routes implemented; sitemap now includes active, verified public provider/agency profiles and published services, with a database-outage fallback. Public SEO-route CSP, broader E2E coverage, monitoring and release verification remain |
 
 ## What is currently in the repository
@@ -99,6 +99,13 @@ Then start the app with `npm run dev` and manually test customer, professional a
 
 Keep deployment manual. Do not connect the GitHub repository to Netlify or enable automatic deployments. Pushing to GitHub must not publish the site.
 
+
+## Partner payout reservation v1
+- Admins can reserve an individually eligible completed-booking payable from `/admin/payouts` into a `PENDING` manual review payout record.
+- The server locks the booking and rechecks the accrued commission, completed booking status, exact completion ledger allocation, captured funds after processed refunds, active disputes, pending refunds and a verified RazorpayX fund account before creating the payout and its unique booking item.
+- The unique `PayoutItem.bookingId` constraint prevents a booking from being reserved for payout twice. The reservation, audit entry and partner notification are committed in one serializable transaction.
+- Queueing is not approval or a bank transfer. No RazorpayX transfer API is called, no payout is marked paid, and no payable ledger balance is released. Actual transfers still require a separately reviewed integration, signed payout webhooks, idempotency and settlement reconciliation.
+- A partner must have a verified payout account with a gateway fund-account reference before the admin queue action is enabled. Raw bank details are not displayed or stored by this workflow.
 
 ## Professional verification v1
 - Professional accounts and agency owners can submit business identity details and a public website/portfolio reference from their dashboard.
