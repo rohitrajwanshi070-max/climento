@@ -110,7 +110,7 @@ export async function getAdminDisputes() {
 
 export async function addDisputeMessage(userId: string, role: string, input: DisputeMessageInput): Promise<Result> {
   try {
-    if (!["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER"].includes(role)) {
+    if (!["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER", "ADMIN", "SUPER_ADMIN"].includes(role)) {
       return { ok: false, error: "Your account cannot reply to this dispute." };
     }
     return await prisma.$transaction(async (tx) => {
@@ -119,14 +119,16 @@ export async function addDisputeMessage(userId: string, role: string, input: Dis
         where: {
           id: input.disputeId,
           status: { in: ACTIVE_DISPUTE_STATUSES },
-          booking: {
-            OR: [
-              { customer: { userId } },
-              { provider: { userId } },
-              { agency: { ownerId: userId } },
-              { agency: { members: { some: { userId, status: "ACTIVE", permissions: { has: "agency.bookings.view" } } } } },
-            ],
-          },
+          ...(role === "ADMIN" || role === "SUPER_ADMIN" ? {} : {
+            booking: {
+              OR: [
+                { customer: { userId } },
+                { provider: { userId } },
+                { agency: { ownerId: userId } },
+                { agency: { members: { some: { userId, status: "ACTIVE", permissions: { has: "agency.bookings.view" } } } } },
+              ],
+            },
+          }),
         },
         select: { id: true, booking: { select: { reference: true, customer: { select: { userId: true } }, provider: { select: { userId: true } }, agency: { select: { ownerId: true } }, assignedMember: { select: { userId: true } } } } },
       });
