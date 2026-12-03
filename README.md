@@ -4,7 +4,7 @@
 
 An India-wide multi-vendor marketplace for photographers, videographers, cinematographers, editors, studios, agencies, camera operators, drone services and equipment rental. Built to help customers discover creative professionals across states, districts and cities.
 
-> **Status: Phase 2 foundation (authentication and protected dashboard entry points).** See [docs/PROGRESS.md](docs/PROGRESS.md) for exactly what is built,
+> **Status: Marketplace, booking, payment, admin and operations foundations are under active development.** See [docs/PROGRESS.md](docs/PROGRESS.md) for exactly what is built,
 > what has been verified, and what is still to come. Features not listed as done there do not exist yet.
 
 ## Stack

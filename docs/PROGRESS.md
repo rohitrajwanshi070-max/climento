@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Shared Redis rate limiting has been rolled through the authenticated mutation actions across auth, bookings, agencies, providers, customer favourites, disputes, reviews, verification, admin operations, support, messaging, notifications and payments; payment and portfolio mutation APIs also use it. Production launch remains gated on operational setup and final verification.
+Last updated: Subscription expiry now handles scheduled end-of-period cancellations, uses row-level skip-locked claims to prevent duplicate concurrent processing, and atomically records audit events plus in-app/email-queue notifications. Gateway-backed recurring billing is still not enabled.
 
 ## Phases
 
@@ -600,3 +600,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Invoice issuance remains a manual finance action. Billing identity/GST review and a qualified accounting/legal review are still required before any GST document workflow is enabled.
 
 - Customers can now enter and update their billing name, postal address and optional GSTIN on their own unpaid invoice draft. The server enforces ownership, draft-only edits, input bounds and an audit event; issuance requires a saved billing name and address.
+
+
+### Subscription expiry and scheduled cancellation integrity (3 Dec 2026)
+- Hardened the protected subscription-expiry cron with PostgreSQL row claims using `FOR UPDATE SKIP LOCKED`; overlapping scheduler runs cannot process the same subscription or emit duplicate expiry notifications.
+- Subscriptions marked `cancelAtPeriodEnd` now expire at the end of their paid period with a distinct audit action and customer-facing message; ordinary expiry is recorded separately.
+- The status transition, audit event and in-app notification/email queue insertion are committed in one transaction for the owning professional or agency owner.
+- The endpoint remains maintenance-only: it does not charge, auto-renew, create gateway subscriptions or extend billing periods. A verified gateway renewal event must be implemented before recurring billing can be enabled.
