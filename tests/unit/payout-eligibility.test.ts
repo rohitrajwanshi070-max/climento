@@ -7,6 +7,8 @@ const valid = {
   capturedNetAmount: "25000.00",
   hasVerifiedDestination: true,
   hasValidCompletionAllocation: true,
+  hasOpenDispute: false,
+  hasPendingRefund: false,
 };
 
 describe("evaluatePayoutEligibility", () => {
@@ -22,6 +24,20 @@ describe("evaluatePayoutEligibility", () => {
     expect(evaluatePayoutEligibility({ ...valid, capturedNetAmount: "24999.99" })).toMatchObject({
       eligible: false,
       reason: "Full booking payment is not currently captured after refunds.",
+    });
+  });
+
+  it("blocks partner payable while a booking dispute is active", () => {
+    expect(evaluatePayoutEligibility({ ...valid, hasOpenDispute: true })).toMatchObject({
+      eligible: false,
+      reason: "An active booking dispute places this partner payable on hold.",
+    });
+  });
+
+  it("blocks partner payable while a refund is pending or processing", () => {
+    expect(evaluatePayoutEligibility({ ...valid, hasPendingRefund: true })).toMatchObject({
+      eligible: false,
+      reason: "A pending or processing refund places this partner payable on hold.",
     });
   });
 
