@@ -464,3 +464,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Provider and agency earnings pages now show RazorpayX payout IDs, bank UTRs and failure reasons when available. Admin payout history shows the same references for finance follow-up.
 - UTR values are persisted from both the synchronous RazorpayX payout response and signed payout webhooks. A UTR is a bank reconciliation reference, not standalone proof of credit; signed gateway status remains authoritative in Climento.
 - Live operation still depends on RazorpayX account activation, approved credentials, webhook configuration and manual bank statement reconciliation procedures.
+
+
+### Bank destination rejection and correction loop
+- Admins can reject a pending RazorpayX bank destination with a mandatory, recorded reason. The partner receives an in-app notification with a direct earnings-page link so corrected details can be submitted.
+- Rejection deletes only an unverified destination that has no payout records attached. If the destination is already linked to any payout, the operation fails closed and requires manual financial reconciliation; no payout history is deleted.
+- Rejection and notification are committed in one database transaction and the audit record retains the masked destination, gateway fund-account reference, owner and reason. No full bank account number is stored by Climento.
