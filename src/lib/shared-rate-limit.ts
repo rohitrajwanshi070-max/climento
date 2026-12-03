@@ -1,6 +1,6 @@
 import "server-only";
 
-import { requireEnv, getEnv } from "@/lib/env";
+import { getEnv } from "@/lib/env";
 
 export interface SharedRateLimitResult {
   allowed: boolean;
