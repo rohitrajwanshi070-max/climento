@@ -10,8 +10,12 @@ import { assignAgencyBooking, createAgencyBookingRequest, decideAgencyBooking } 
 import { updateAgencyBookingProgress } from "./lifecycle-service";
 
 async function limit(userId: string): Promise<FormState | null> {
-  try { enforceRateLimit("account", userId); return null; }
-  catch (error) { if (error instanceof RateLimitedError) return { error: "Too many booking updates. Please wait and try again." }; throw error; }
+  try { await enforceSharedRateLimit("account", userId); return null; }
+  catch (error) {
+    if (error instanceof RateLimitedError) return { error: "Too many booking updates. Please wait and try again." };
+    console.error("[shared-rate-limit] Agency booking mutation blocked");
+    return { error: "This action is temporarily unavailable. Please try again shortly." };
+  }
 }
 export async function createAgencyBookingRequestAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["CUSTOMER"]);
