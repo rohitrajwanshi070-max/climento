@@ -2,6 +2,8 @@ import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { getProviderEarnings } from "@/features/providers/earnings-queries";
 import { requireRole } from "@/lib/auth/guards";
 import { formatINR, parseRupees } from "@/lib/money";
+import { PayoutBankAccountForm } from "@/components/dashboard/payout-bank-account-form";
+import { getPartnerPayoutAccounts } from "@/features/providers/payout-account-service";
 
 function money(value: string) {
   return formatINR(parseRupees(value));
@@ -13,7 +15,7 @@ function statusLabel(status: string) {
 
 export default async function ProviderEarningsPage() {
   const { user } = await requireRole(["PROVIDER"]);
-  const data = await getProviderEarnings(user.id);
+  const [data, payoutAccounts] = await Promise.all([getProviderEarnings(user.id), getPartnerPayoutAccounts(user.id, "PROVIDER")]);
 
   return (
     <DashboardHome
@@ -50,6 +52,11 @@ export default async function ProviderEarningsPage() {
               {money(data.accrued.net)} across {data.accrued.bookings} completed booking(s) is recorded as accrued partner payable.
               This is an accounting balance, not a promise that a bank transfer has been initiated.
             </p>
+          </section>
+
+          <section className="rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
+            <h2 className="font-display text-xl font-extrabold text-midnight">Payout bank account</h2>
+            {payoutAccounts.length ? <div className="mt-4 rounded-xl bg-ivory p-4"><p className="font-semibold text-midnight">{payoutAccounts[0].maskedDestination}</p><p className="mt-1 text-xs text-slate-600">IFSC: {payoutAccounts[0].ifsc ?? "Not available"} · {payoutAccounts[0].verifiedAt ? "Verified for payouts" : "Pending Climento verification"}</p></div> : <><p className="mt-2 text-sm text-slate-600">Add the bank account where Climento partner payouts should be sent. You must have a verified mobile number.</p><PayoutBankAccountForm ownerKind="PROVIDER" /></>}
           </section>
 
           <section className="space-y-4">
