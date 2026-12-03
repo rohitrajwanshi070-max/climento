@@ -11,6 +11,10 @@ export const reviewVerificationSchema = z.object({
  requestId: z.string().trim().min(1).max(64),
  decision: z.enum(["APPROVE", "REJECT"]),
  adminNote: z.string().trim().max(1000).optional().default(""),
-}).superRefine((v, ctx) => { if (v.decision === "REJECT" && v.adminNote.length < 10) ctx.addIssue({code:"custom",path:["adminNote"],message:"Add a rejection reason of at least 10 characters."}); });
+ evidenceReviewed: z.preprocess((value) => value === "true", z.boolean()).default(false),
+}).superRefine((v, ctx) => {
+ if (v.decision === "REJECT" && v.adminNote.length < 10) ctx.addIssue({code:"custom",path:["adminNote"],message:"Add a rejection reason of at least 10 characters."});
+ if (v.decision === "APPROVE" && !v.evidenceReviewed) ctx.addIssue({code:"custom",path:["evidenceReviewed"],message:"Confirm that the submitted business evidence was reviewed before approval."});
+});
 export type SubmitVerificationInput = z.infer<typeof submitVerificationSchema>;
 export type ReviewVerificationInput = z.infer<typeof reviewVerificationSchema>;
