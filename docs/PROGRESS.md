@@ -380,3 +380,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - The same browser scenarios run in desktop Chromium and Pixel 7 mobile emulation, checking the responsive application surface without requiring seeded customer/provider accounts or live payment credentials.
 - CI now installs Playwright Chromium and runs the end-to-end suite after the production build, in addition to Prisma migration, TypeScript, ESLint and unit-test checks. CI timeout is raised to accommodate browser dependencies and the full release gate.
 - These are smoke/integration checks for public and anonymous access paths. Authenticated booking/payment lifecycle tests with isolated test accounts and gateway simulation remain a separate next-stage test suite; no live money movement is used in CI.
+
+
+### Private-workspace browser access release gate (3 Dec 2026)
+- Expanded desktop and mobile Playwright coverage across customer, provider, agency, admin, account, notification, booking-message and support route prefixes.
+- Each anonymous private-route request must return a redirect to login with a non-cacheable response and nonce-based CSP; a customer deep-link check verifies the intended destination is retained.
+- These checks validate the unauthenticated boundary only. They do not replace database-backed role/tenant authorization tests for authenticated users, which must continue to be enforced in server pages, server actions and service functions.

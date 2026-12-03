@@ -46,9 +46,28 @@ test.describe("authentication and private route boundaries", () => {
     expect(response?.headers()["content-security-policy"]).toContain("nonce-");
   });
 
-  test("anonymous visitors are redirected away from customer dashboards", async ({ page }) => {
-    await page.goto("/customer");
-    await expect(page).toHaveURL(/\/login\?next=/);
+  for (const route of [
+    "/customer",
+    "/provider",
+    "/agency",
+    "/admin",
+    "/account",
+    "/notifications",
+    "/messages/booking-test-id",
+    "/support",
+  ]) {
+    test(`anonymous access to ${route} is redirected and never cacheable`, async ({ request }) => {
+      const response = await request.get(route, { maxRedirects: 0 });
+      expect(response.status(), route).toBe(307);
+      expect(response.headers().location).toContain("/login?next=");
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      expect(response.headers()["content-security-policy"]).toContain("nonce-");
+    });
+  }
+
+  test("redirect preserves a safe requested dashboard path", async ({ page }) => {
+    await page.goto("/customer/bookings");
+    await expect(page).toHaveURL(/\/login\?next=%2Fcustomer%2Fbookings/);
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   });
 });
