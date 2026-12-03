@@ -38,7 +38,7 @@ import {
 
 /* Every action here checks its own input, rate limit and permission. Page-level checks do not protect actions. */
 
-async function limitMessage(checks: ReadonlyArray<readonly [LimiterName, string]>): string | null {
+async function limitMessage(checks: ReadonlyArray<readonly [LimiterName, string]>): Promise<string | null> {
   try {
     for (const [name, key] of checks) await enforceSharedRateLimit(name, key);
     return null;
