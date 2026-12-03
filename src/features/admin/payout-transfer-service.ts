@@ -162,12 +162,14 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
           metadata: { gatewayPayoutId: gateway.id, status, amountPaise: reservation.amountPaise },
         },
       });
-      if (status === "PAID" && reservation.recipientId) {
+      if (reservation.recipientId && (status === "PAID" || status === "FAILED")) {
         await createInAppNotification(tx, {
           userId: reservation.recipientId,
           type: "PAYOUT_UPDATE",
-          title: "Payout completed",
-          body: "RazorpayX confirmed your Climento payout. Check your bank account for the credit.",
+          title: status === "PAID" ? "Payout completed" : "Payout failed",
+          body: status === "PAID"
+            ? "RazorpayX confirmed your Climento payout. Check your bank account for the credit."
+            : "RazorpayX reported that your payout could not be completed. Climento will review the failure before another attempt.",
           link: "/notifications",
         });
       }
