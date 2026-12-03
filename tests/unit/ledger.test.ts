@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
+import { describe, expect, it, vi } from "vitest";
+import { assertLedgerBalanced, buildBalancedLedgerLines, persistBalancedLedgerMovement } from "@/lib/ledger";
 
 describe("double-entry ledger helpers", () => {
   it("builds equal debit and credit entries in integer paise", () => {
@@ -33,4 +33,49 @@ describe("double-entry ledger helpers", () => {
       { accountCode: "A", direction: "DEBIT", amount: 100n },
     ])).toThrow(/at least two/i);
   });
+  it("persists payout movements as exact balanced INR journal entries", async () => {
+    const create = vi.fn().mockResolvedValue({ id: "ledger-1" });
+    const tx = { ledgerTransaction: { create } } as never;
+
+    await persistBalancedLedgerMovement(tx, {
+      sourceType: "PAYOUT_PROCESSED",
+      sourceId: "payout-123",
+      description: "Partner payout confirmed",
+      amount: 125050n,
+      debitAccount: "SERVICE_PARTNER_PAYABLE",
+      creditAccount: "RAZORPAY_CLEARING",
+    });
+
+    expect(create).toHaveBeenCalledWith({
+      data: {
+        sourceType: "PAYOUT_PROCESSED",
+        sourceId: "payout-123",
+        description: "Partner payout confirmed",
+        currency: "INR",
+        entries: {
+          create: [
+            { accountCode: "SERVICE_PARTNER_PAYABLE", direction: "DEBIT", amount: "1250.50", currency: "INR" },
+            { accountCode: "RAZORPAY_CLEARING", direction: "CREDIT", amount: "1250.50", currency: "INR" },
+          ],
+        },
+      },
+    });
+  });
+
+  it("does not write a ledger transaction for an invalid payout amount", async () => {
+    const create = vi.fn();
+    const tx = { ledgerTransaction: { create } } as never;
+
+    await expect(persistBalancedLedgerMovement(tx, {
+      sourceType: "PAYOUT_PROCESSED",
+      sourceId: "payout-invalid",
+      description: "Invalid payout",
+      amount: 0n,
+      debitAccount: "SERVICE_PARTNER_PAYABLE",
+      creditAccount: "RAZORPAY_CLEARING",
+    })).rejects.toThrow(/positive amount/i);
+
+    expect(create).not.toHaveBeenCalled();
+  });
+
 });
