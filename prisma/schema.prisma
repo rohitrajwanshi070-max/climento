@@ -296,6 +296,7 @@ enum NotificationChannel {
 
 enum DeliveryStatus {
   QUEUED
+  PROCESSING
   SENT
   FAILED
   SKIPPED
