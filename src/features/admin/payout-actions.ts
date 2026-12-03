@@ -26,13 +26,6 @@ export async function queuePartnerPayoutAction(_state: FormState, formData: Form
   return { success: "Payable reserved in the manual payout review queue. No bank transfer was initiated." };
 }
 
-import { revalidatePath } from "next/cache";
-import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
-import { RateLimitedError } from "@/lib/errors";
-import type { FormState } from "@/features/auth/form-state";
-import { initiatePartnerPayout } from "./payout-transfer-service";
-
 export async function initiatePartnerPayoutAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
   try { enforceRateLimit("account", user.id); }
