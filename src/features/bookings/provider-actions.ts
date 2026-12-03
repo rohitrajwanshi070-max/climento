@@ -27,6 +27,8 @@ export async function decideProviderBookingAction(_previous: FormState, formData
   revalidatePath("/provider");
   revalidatePath("/provider/bookings");
   revalidatePath("/customer");
+  revalidatePath(`/customer/bookings/${parsed.data.bookingId}`);
+  revalidatePath("/notifications");
   revalidatePath("/providers/[slug]", "page");
   return {
     success: parsed.data.decision === "ACCEPT"
