@@ -622,6 +622,7 @@ export async function issueAdminRefund(adminId: string, paymentId: string, amoun
   let requestedAmount: bigint;
   try { requestedAmount = parseRupees(amountRupees); } catch { return { ok: false, error: "Enter a valid refund amount in INR with up to two decimal places." }; }
   if (requestedAmount <= 0n) return { ok: false, error: "Refund amount must be greater than zero." };
+  if (requestedAmount > BigInt(Number.MAX_SAFE_INTEGER)) return { ok: false, error: "Refund amount exceeds the safe gateway integer range. Contact financial support." };
   let reservation: { id: string; gatewayPaymentId: string; amount: Prisma.Decimal } | null = null;
   try {
     razorpayKeyId();
@@ -660,7 +661,11 @@ export async function issueAdminRefund(adminId: string, paymentId: string, amoun
       });
       return { id: refund.id, gatewayPaymentId: payment.gatewayPaymentId, amount: requestedDecimal };
     });
-    const refundAmountPaise = Number(parseRupees(reservation.amount.toString()));
+    const refundAmountPaiseBigInt = parseRupees(reservation.amount.toString());
+    if (refundAmountPaiseBigInt <= 0n || refundAmountPaiseBigInt > BigInt(Number.MAX_SAFE_INTEGER)) {
+      throw new Error("Reserved refund amount exceeds the safe gateway integer range. Manual financial review is required.");
+    }
+    const refundAmountPaise = Number(refundAmountPaiseBigInt);
     const response = await createRazorpayRefund(reservation.gatewayPaymentId, refundAmountPaise, reason);
     if (!isValidRazorpayRefundResponse(response, { paymentId: reservation.gatewayPaymentId, amountPaise: refundAmountPaise })) {
       throw new Error("Razorpay returned a refund with an unexpected ID, payment, amount or state. Manual gateway review is required.");
