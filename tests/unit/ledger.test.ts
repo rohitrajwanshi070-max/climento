@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { assertLedgerBalanced, buildBalancedLedgerLines, persistBalancedLedgerMovement } from "@/lib/ledger";
+import { payoutAttemptIdempotencyKey } from "@/lib/payout-attempt";
 
 describe("double-entry ledger helpers", () => {
   it("builds equal debit and credit entries in integer paise", () => {
@@ -78,4 +79,18 @@ describe("double-entry ledger helpers", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+});
+
+describe("payout gateway attempt identity", () => {
+  it("uses a distinct stable idempotency key for each retry attempt", () => {
+    expect(payoutAttemptIdempotencyKey("payout-123", 0)).toBe("payout-123:0");
+    expect(payoutAttemptIdempotencyKey("payout-123", 1)).toBe("payout-123:1");
+    expect(payoutAttemptIdempotencyKey("payout-123", 1)).toBe(payoutAttemptIdempotencyKey("payout-123", 1));
+  });
+
+  it("rejects invalid payout IDs and attempt counters", () => {
+    expect(() => payoutAttemptIdempotencyKey("", 0)).toThrow(/payout ID/i);
+    expect(() => payoutAttemptIdempotencyKey("payout-123", -1)).toThrow(/attempt/i);
+    expect(() => payoutAttemptIdempotencyKey("payout-123", 1.5)).toThrow(/attempt/i);
+  });
 });
