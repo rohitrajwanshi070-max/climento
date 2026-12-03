@@ -18,3 +18,5 @@ export const supportStatusSchema = z.object({
 
 export type CreateSupportTicketInput = z.infer<typeof createSupportTicketSchema>;
 export type SupportMessageInput = z.infer<typeof supportMessageSchema>;
+
+export const supportPrioritySchema = z.object({ ticketId: z.string().trim().min(1).max(64), priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]) });
