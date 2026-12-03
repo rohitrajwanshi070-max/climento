@@ -31,6 +31,32 @@ export function AdminPayoutOverview({ data }: { data: PayoutOverview }) {
       </section>
 
       <section className="space-y-4">
+        <div>
+          <h2 className="font-display text-xl font-extrabold text-midnight">Partner-wise payable summary</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-600">Consolidated balances across completed bookings, separated into payout-ready and held amounts. A partner may have both.</p>
+        </div>
+        {data.partnerBalances.length ? (
+          <div className="grid gap-3 lg:grid-cols-2">
+            {data.partnerBalances.map((partner) => (
+              <article key={partner.partnerType + partner.partnerId} className="rounded-2xl border border-midnight/10 bg-white p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-extrabold uppercase tracking-wide text-peach-deep">{partner.partnerType}</p>
+                    <h3 className="mt-1 font-display text-lg font-extrabold text-midnight">{partner.partnerName}</h3>
+                    <p className="mt-1 text-xs text-slate-500">{partner.bookingCount} booking allocation(s) · {partner.readyCount} ready · {partner.heldCount} held</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-midnight/10 pt-4">
+                  <div><p className="text-xs text-slate-500">Ready for review</p><p className="mt-1 font-bold text-emerald-800">{rupees(partner.readyAmount)}</p></div>
+                  <div><p className="text-xs text-slate-500">On review hold</p><p className="mt-1 font-bold text-amber-800">{rupees(partner.heldAmount)}</p></div>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : <div className="rounded-2xl border border-dashed border-midnight/20 bg-white p-6 text-sm text-slate-600">Partner balances will appear when completed bookings accrue commissions.</div>}
+      </section>
+
+      <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><h2 className="font-display text-xl font-extrabold text-midnight">Accrued partner payable</h2><p className="mt-1 text-sm leading-6 text-slate-600">Completed bookings with an accrued commission allocation and no payout item. Active disputes, pending refunds and missing checks remain visible as payout holds.</p></div>
           <Link href="/admin/payouts/export" className="rounded-xl border border-midnight/15 bg-white px-4 py-2 text-sm font-bold text-midnight underline-offset-4 hover:bg-ivory">Export review CSV</Link>
