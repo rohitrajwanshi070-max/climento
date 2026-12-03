@@ -1,9 +1,10 @@
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
+import { parseRupees, toDecimalString } from "@/lib/money";
 
 function csvCell(value: unknown): string {
   let text = value instanceof Date ? value.toISOString() : String(value ?? "");
-  if (/^[=+@\\-\\t\\r]/.test(text)) text = "'" + text;
+  if (/^[-=+@\\t\\r]/.test(text)) text = "'" + text;
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
@@ -23,7 +24,7 @@ export async function GET() {
   const header = ["Booking reference", "Event date", "Allocated at", "Booking value INR", "Commission rate percent", "Commission INR", "Partner net INR", "Commission status", "Payout status", "Gateway payout reference", "Bank UTR"];
   const lines = [header, ...rows.map((row) => [
     row.booking.reference, row.booking.startAt, row.createdAt, row.baseAmount.toString(), row.rate.toString(),
-    row.amount.toString(), (row.baseAmount.toNumber() - row.amount.toNumber()).toFixed(2), row.status,
+    row.amount.toString(), toDecimalString(parseRupees(row.baseAmount.toString()) - parseRupees(row.amount.toString())), row.status,
     row.booking.payoutItem?.payout.status ?? "NOT_SCHEDULED",
     row.booking.payoutItem?.payout.gatewayPayoutId ?? "", row.booking.payoutItem?.payout.gatewayUtr ?? "",
   ])];
