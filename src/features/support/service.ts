@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { Prisma, type Role, type TicketStatus } from "@prisma/client";
+import { Prisma, type Role, type TicketPriority, type TicketStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import { detectOffPlatformContact } from "@/lib/off-platform-contact";
@@ -191,5 +191,28 @@ export async function updateSupportTicketStatus(userId: string, ticketId: string
   } catch (error) {
     console.error("[support] status update failed", error);
     return { ok: false, error: "We couldn't update this support request. Please try again." };
+  }
+}
+
+export async function updateSupportTicketPriority(userId: string, ticketId: string, priority: TicketPriority): Promise<Result> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "SupportTicket" WHERE "id" = ${ticketId} FOR UPDATE`);
+      const ticket = await tx.supportTicket.findUnique({ where: { id: ticketId }, select: { id: true, requesterId: true, reference: true, priority: true } });
+      if (!ticket) return { ok: false as const, error: "Support request not found." };
+      if (ticket.priority === priority) return { ok: true as const };
+      await tx.supportTicket.update({ where: { id: ticket.id }, data: { priority, assigneeId: userId } });
+      await tx.auditLog.create({
+        data: { actorId: userId, action: "support.ticket.priority_update", entityType: "SupportTicket", entityId: ticket.id, metadata: { reference: ticket.reference, previousPriority: ticket.priority, newPriority: priority } },
+      });
+      await createInAppNotification(tx, {
+        userId: ticket.requesterId, type: "SUPPORT_UPDATE", title: "Support request priority updated",
+        body: `Request ${ticket.reference} has been marked ${priority.toLowerCase()} priority.`, link: `/support/${ticket.id}`,
+      });
+      return { ok: true as const };
+    });
+  } catch (error) {
+    console.error("[support] priority update failed", error);
+    return { ok: false, error: "We couldn't update this priority. Please try again." };
   }
 }
