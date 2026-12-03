@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
 import { createSupportTicketSchema, supportMessageSchema, supportStatusSchema } from "./schemas";
@@ -18,7 +18,7 @@ function rateLimit(userId: string): FormState | null {
 
 export async function createSupportTicketAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(ACCOUNT_ROLES);
-  const blocked = rateLimit(user.id); if (blocked) return blocked;
+  const blocked = await rateLimit(user.id); if (blocked) return blocked;
   const parsed = createSupportTicketSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const result = await createSupportTicket(user.id, user.role, parsed.data);
@@ -30,7 +30,7 @@ export async function createSupportTicketAction(_state: FormState, formData: For
 
 export async function replyToSupportTicketAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(ACCOUNT_ROLES);
-  const blocked = rateLimit(user.id); if (blocked) return blocked;
+  const blocked = await rateLimit(user.id); if (blocked) return blocked;
   const parsed = supportMessageSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const result = await replyToSupportTicket(user.id, user.role, parsed.data);
@@ -43,7 +43,7 @@ export async function replyToSupportTicketAction(_state: FormState, formData: Fo
 
 export async function updateSupportTicketStatusAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  const blocked = rateLimit(user.id); if (blocked) return blocked;
+  const blocked = await rateLimit(user.id); if (blocked) return blocked;
   const parsed = supportStatusSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { error: "Choose a valid support status." };
   const result = await updateSupportTicketStatus(user.id, parsed.data.ticketId, parsed.data.status);
