@@ -772,3 +772,30 @@ export async function getAdminPaymentLedgerReconciliation() {
   );
   return { checked: payments.length, issues };
 }
+/** Issue a paid booking invoice only after finance checks. This is a commercial booking invoice, not a GST tax invoice. */
+export async function issueAdminBookingInvoice(adminId: string, invoiceId: string): Promise<Result<{ number: string }>> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const initial = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, bookingId: true } });
+      if (!initial) return { ok: false as const, error: "Invoice draft not found." };
+      await tx.$queryRawUnsafe('SELECT "id" FROM "Booking" WHERE "id" = $1 FOR UPDATE', initial.bookingId);
+      await tx.$queryRawUnsafe('SELECT "id" FROM "Invoice" WHERE "id" = $1 FOR UPDATE', invoiceId);
+      const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { id: true, number: true, status: true, total: true, taxTotal: true, bookingId: true, customerId: true, booking: { select: { reference: true, amountPaid: true, totalAmount: true } } } });
+      if (!invoice) return { ok: false as const, error: "Invoice draft not found." };
+      if (invoice.status !== "DRAFT") return { ok: false as const, error: "Only an unissued invoice draft can be issued." };
+      if (invoice.taxTotal.greaterThan(0)) return { ok: false as const, error: "This booking contains a tax amount. A qualified tax review is required before issuing any invoice." };
+      if (invoice.booking.amountPaid.lessThan(invoice.booking.totalAmount) || invoice.total.greaterThan(invoice.booking.amountPaid)) return { ok: false as const, error: "The booking is not fully paid. The invoice cannot be issued." };
+      const [refundCount, paymentTotals] = await Promise.all([
+        tx.refund.count({ where: { bookingId: invoice.bookingId } }),
+        tx.payment.aggregate({ where: { bookingId: invoice.bookingId, status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } }, _sum: { amount: true } }),
+      ]);
+      if (refundCount > 0) return { ok: false as const, error: "A refund exists for this booking. Finance reconciliation is required before invoice issuance." };
+      if (!paymentTotals._sum.amount || paymentTotals._sum.amount.lessThan(invoice.total)) return { ok: false as const, error: "Captured gateway payments do not cover the invoice total." };
+      const number = "CLM-INV-" + new Date().getFullYear() + "-" + invoice.booking.reference;
+      const updated = await tx.invoice.update({ where: { id: invoice.id }, data: { number, status: "PAID", issuedAt: new Date(), paidAt: new Date() }, select: { number: true } });
+      await tx.auditLog.create({ data: { actorId: adminId, action: "invoice.issue", entityType: "Invoice", entityId: invoice.id, metadata: { number: updated.number, bookingReference: invoice.booking.reference, total: invoice.total.toString(), documentType: "COMMERCIAL_BOOKING_INVOICE_NOT_GST" } } });
+      await createInAppNotification(tx, { userId: invoice.customerId, type: "PAYMENT_RECEIVED", title: "Your booking invoice is ready", body: "Invoice " + updated.number + " has been issued for your fully paid booking.", link: "/customer/bookings/" + invoice.bookingId + "/invoice" });
+      return { ok: true as const, data: { number: updated.number } };
+    });
+  } catch (error) { console.error("[payments] invoice issuance failed", error); return { ok: false, error: "Invoice issuance failed. Please review the booking and payment records." }; }
+}
