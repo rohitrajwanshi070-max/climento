@@ -50,3 +50,43 @@ export async function removeProviderAction(formData: FormData): Promise<void> {
   revalidatePath("/customer");
   revalidatePath("/customer/saved");
 }
+
+
+export async function saveAgencyAction(formData: FormData): Promise<void> {
+  const { user } = await requireRole(["CUSTOMER"]);
+  try { enforceRateLimit("account", user.id); }
+  catch (error) {
+    if (error instanceof RateLimitedError) return;
+    throw error;
+  }
+  const parsed = providerIdSchema.safeParse(formData.get("agencyId"));
+  if (!parsed.success) return;
+  const agency = await prisma.agency.findFirst({
+    where: { id: parsed.data, isActive: true, verificationStatus: "VERIFIED", owner: { status: "ACTIVE" } },
+    select: { id: true },
+  });
+  if (!agency) return;
+  await prisma.favourite.upsert({
+    where: { userId_agencyId: { userId: user.id, agencyId: agency.id } },
+    update: {},
+    create: { userId: user.id, agencyId: agency.id },
+  });
+  revalidatePath("/agencies");
+  revalidatePath("/customer");
+  revalidatePath("/customer/saved");
+}
+
+export async function removeAgencyAction(formData: FormData): Promise<void> {
+  const { user } = await requireRole(["CUSTOMER"]);
+  try { enforceRateLimit("account", user.id); }
+  catch (error) {
+    if (error instanceof RateLimitedError) return;
+    throw error;
+  }
+  const parsed = providerIdSchema.safeParse(formData.get("agencyId"));
+  if (!parsed.success) return;
+  await prisma.favourite.deleteMany({ where: { userId: user.id, agencyId: parsed.data } });
+  revalidatePath("/agencies");
+  revalidatePath("/customer");
+  revalidatePath("/customer/saved");
+}

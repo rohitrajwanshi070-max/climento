@@ -538,3 +538,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Administrators can suspend eligible non-admin accounts or reactivate suspended accounts with a mandatory reason recorded in the audit log.
 - Suspending an account revokes its existing server-side sessions. Privileged administrator accounts and deleted accounts are excluded from this workflow.
 - Account status changes do not delete customer data, bookings, payment records or financial history.
+
+
+## 2026-12-03 — Customer agency shortlists
+- Extended customer favourites to support verified agencies as well as individual providers.
+- Added customer-safe save/remove actions with ownership checks, rate limiting, and route revalidation.
+- Added saved agencies to the customer shortlist page, including location, rating, starting price and profile links.
+- Added save/remove controls to verified agency profiles; signed-out visitors are directed to sign in before saving.

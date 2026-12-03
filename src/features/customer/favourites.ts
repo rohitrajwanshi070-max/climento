@@ -64,3 +64,35 @@ export async function getSavedProviders(userId: string): Promise<ProviderCardDat
   });
   return rows.flatMap((row) => row.provider ? [toCard(row.provider)] : []);
 }
+
+
+export async function getSavedAgencies(userId: string) {
+  const rows = await prisma.favourite.findMany({
+    where: {
+      userId,
+      agencyId: { not: null },
+      agency: { isActive: true, verificationStatus: "VERIFIED", owner: { status: "ACTIVE" } },
+    },
+    orderBy: { createdAt: "desc" },
+    select: {
+      agency: {
+        select: {
+          id: true, slug: true, name: true, tagline: true, coverImageUrl: true,
+          ratingAvg: true, ratingCount: true, startingPrice: true,
+          baseDistrict: { select: { name: true, state: { select: { name: true } } } },
+          baseCity: { select: { name: true, district: { select: { name: true, state: { select: { name: true } } } } } },
+        },
+      },
+    },
+  });
+  return rows.flatMap(({ agency }) => agency ? [{
+    ...agency,
+    ratingAvg: Number(agency.ratingAvg.toString()),
+    startingPriceLabel: agency.startingPrice
+      ? formatINR(parseRupees(agency.startingPrice.toFixed(2)))
+      : null,
+    locationLabel: agency.baseCity
+      ? `${agency.baseCity.name}, ${agency.baseCity.district.name}, ${agency.baseCity.district.state.name}`
+      : agency.baseDistrict ? `${agency.baseDistrict.name}, ${agency.baseDistrict.state.name}` : null,
+  }] : []);
+}
