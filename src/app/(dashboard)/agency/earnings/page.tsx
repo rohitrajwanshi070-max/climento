@@ -4,6 +4,8 @@ import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { formatINR, parseRupees, toDecimalString } from "@/lib/money";
+import { PayoutBankAccountForm } from "@/components/dashboard/payout-bank-account-form";
+import { getPartnerPayoutAccounts } from "@/features/providers/payout-account-service";
 
 const money = (value: string) => formatINR(parseRupees(value));
 const label = (value: string) => value.toLowerCase().replaceAll("_", " ");
@@ -29,6 +31,8 @@ export default async function AgencyEarningsPage() {
     prisma.payout.findMany({ where: { agencyId: agency.id }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, amount: true, status: true, createdAt: true, failureReason: true, payoutAccount: { select: { maskedDestination: true, label: true } } } }),
   ]) : [null, null, null, [], []];
 
+  const payoutAccounts = agency && user.role === "AGENCY_OWNER" ? await getPartnerPayoutAccounts(user.id, "AGENCY") : [];
+
   const net = (base: { toString(): string } | null, fee: { toString(): string } | null) =>
     toDecimalString(parseRupees(base?.toString() ?? "0") - parseRupees(fee?.toString() ?? "0"));
 
@@ -43,6 +47,7 @@ export default async function AgencyEarningsPage() {
         ].map(([title, value, detail]) => <article key={title} className="rounded-2xl border border-midnight/10 bg-white p-5"><p className="text-sm font-semibold text-slate-600">{title}</p><p className="mt-3 font-display text-2xl font-extrabold text-midnight">{value}</p><p className="mt-2 text-xs text-slate-500">{detail}</p></article>)}
       </div>
       <section className="rounded-2xl border border-midnight/10 bg-white p-5"><h2 className="font-display text-xl font-extrabold text-midnight">Awaiting payout allocation</h2><p className="mt-2 text-sm text-slate-600">{money(net(accrued?._sum.baseAmount ?? null, accrued?._sum.amount ?? null))} across {accrued?._count._all ?? 0} completed booking(s) is accrued agency payable, not a bank transfer.</p></section>
+      <section className="rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6"><h2 className="font-display text-xl font-extrabold text-midnight">Payout bank account</h2>{user.role !== "AGENCY_OWNER" ? <p className="mt-2 text-sm text-slate-600">Only the agency owner can manage payout bank details.</p> : payoutAccounts.length ? <div className="mt-4 rounded-xl bg-ivory p-4"><p className="font-semibold text-midnight">{payoutAccounts[0].maskedDestination}</p><p className="mt-1 text-xs text-slate-600">IFSC: {payoutAccounts[0].ifsc ?? "Not available"} · {payoutAccounts[0].verifiedAt ? "Verified for payouts" : "Pending Climento verification"}</p></div> : <><p className="mt-2 text-sm text-slate-600">Add the agency bank account for future payouts. The owner mobile number must be verified.</p><PayoutBankAccountForm ownerKind="AGENCY" /></>}</section>
       <section className="space-y-4"><div><h2 className="font-display text-xl font-extrabold text-midnight">Completed booking earnings</h2><p className="mt-1 text-sm text-slate-600">Latest 50 allocations, using each booking&apos;s saved commission rate.</p></div>
         {rows.length ? rows.map((item) => <article key={item.id} className="rounded-2xl border border-midnight/10 bg-white p-5"><div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs font-extrabold text-peach-deep">{item.booking.reference}</p><p className="mt-1 text-xs text-slate-500">Event: {item.booking.startAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })} · Allocated: {item.createdAt.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p></div><span className="rounded-full bg-ivory px-3 py-1.5 text-xs font-bold">{label(item.booking.payoutItem?.payout.status ?? item.status)}</span></div><div className="mt-4 grid gap-3 text-sm sm:grid-cols-4"><div><p className="text-xs text-slate-500">Booking value</p><p className="font-semibold">{money(item.baseAmount.toString())}</p></div><div><p className="text-xs text-slate-500">Commission ({item.rate.toString()}%)</p><p className="font-semibold">{money(item.amount.toString())}</p></div><div><p className="text-xs text-slate-500">Agency net</p><p className="font-semibold">{money(net(item.baseAmount, item.amount))}</p></div><div><p className="text-xs text-slate-500">Payout status</p><p className="font-semibold">{label(item.booking.payoutItem?.payout.status ?? "NOT_SCHEDULED")}</p></div></div></article>) : <div className="rounded-2xl border border-dashed border-midnight/20 bg-white p-7 text-sm text-slate-600">No completed agency booking allocations yet.</div>}
       </section>
