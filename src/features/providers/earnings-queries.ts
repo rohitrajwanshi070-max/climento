@@ -99,6 +99,8 @@ export async function getProviderEarnings(userId: string) {
       createdAt: payout.createdAt,
       processedAt: payout.processedAt,
       failureReason: payout.failureReason,
+      gatewayPayoutId: payout.gatewayPayoutId,
+      gatewayUtr: payout.gatewayUtr,
       destination: payout.payoutAccount?.maskedDestination ?? payout.payoutAccount?.label ?? null,
     })),
   };
