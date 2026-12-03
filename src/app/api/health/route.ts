@@ -11,7 +11,7 @@ export async function GET(): Promise<Response> {
   try {
     await prisma.$queryRaw`SELECT 1`;
     return Response.json({ status: "ok", database: "up" }, { headers });
-  } catch (error) {
+  } catch {
     // Do not log raw driver errors here: they may contain internal host or
     // connection details. Detailed diagnostics belong in a redacted logger.
     console.error("[health] database readiness check failed");
