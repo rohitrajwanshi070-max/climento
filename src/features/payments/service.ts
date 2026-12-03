@@ -446,7 +446,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
           // deciding that a multi-payment booking is fully refunded too early.
           await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${refund.bookingId} FOR UPDATE`);
           await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Payment" WHERE "id" = ${refund.paymentId} FOR UPDATE`);
-          const lockedRefund = await tx.refund.findUniqueOrThrow({ where: { id: refund.id }, select: { id: true, paymentId: true, bookingId: true, amount: true, status: true } });
+          const lockedRefund = await tx.refund.findUniqueOrThrow({ where: { id: refund.id }, select: { id: true, paymentId: true, bookingId: true, amount: true, status: true, booking: { select: { customer: { select: { userId: true } } } } } });
           const linkedPayment = await tx.payment.findUniqueOrThrow({
             where: { id: lockedRefund.paymentId },
             select: { gatewayPaymentId: true, currency: true },
@@ -492,6 +492,15 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
               },
             },
           });
+          if (!processed) {
+            await createInAppNotification(tx, {
+              userId: lockedRefund.booking.customer.userId,
+              type: "REFUND_UPDATE",
+              title: "Refund could not be completed",
+              body: "Razorpay reported that the refund could not be completed. The refunded balance has not been reduced. Contact Climento Support if you need help.",
+              link: "/customer/bookings/" + lockedRefund.bookingId,
+            });
+          }
           if (processed) {
             // Keep the booking aggregate aligned with net captured funds.
             // Booking is locked above; this guarded decrement is atomic with the
