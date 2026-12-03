@@ -35,7 +35,7 @@ export async function getAdminPayoutOverview() {
               where: { verifiedAt: { not: null } },
               orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
               take: 3,
-              select: { label: true, maskedDestination: true, verifiedAt: true, isDefault: true },
+              select: { label: true, maskedDestination: true, verifiedAt: true, isDefault: true, gatewayFundAccountId: true },
             },
           },
         },
@@ -157,6 +157,7 @@ export async function getAdminPayoutOverview() {
         isDefault: account.isDefault,
         verifiedAt: account.verifiedAt,
       })),
+      canQueuePayout: eligibility.eligible && accounts.some((account) => Boolean(account.gatewayFundAccountId)),
       createdAt: commission.createdAt,
     };
   });
