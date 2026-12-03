@@ -73,7 +73,7 @@ export async function getBookingDisputesForCustomer(userId: string, bookingId: s
     where: { bookingId, booking: { customer: { userId } } },
     orderBy: { createdAt: "desc" },
     take: 5,
-    select: { id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, updatedAt: true },
+    select: { id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, updatedAt: true, messages: { orderBy: { createdAt: "asc" }, take: 50, select: { id: true, body: true, evidenceNotes: true, createdAt: true, author: { select: { name: true, role: true } } } } },
   });
 }
 

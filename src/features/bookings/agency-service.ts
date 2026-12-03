@@ -190,6 +190,8 @@ export async function assignAgencyBooking(userId: string, bookingId: string, mem
           id: true,
           status: true,
           assignedMemberId: true,
+          startAt: true,
+          endAt: true,
           customer: { select: { userId: true } },
           service: { select: { title: true } },
         },
@@ -198,6 +200,35 @@ export async function assignAgencyBooking(userId: string, bookingId: string, mem
 
       // A repeated submit for the same assignee is an idempotent no-op.
       if (booking.assignedMemberId === member.id) return { ok: true as const };
+
+      // Respect a team member's explicitly blocked personal calendar before
+      // assigning or reassigning a live project. Agency-wide availability is
+      // separate: this check prevents a coordinator from double-booking a person.
+      const memberBlock = await tx.availability.findFirst({
+        where: {
+          memberId: member.id,
+          status: "BLOCKED",
+          startsAt: { lt: booking.endAt },
+          endsAt: { gt: booking.startAt },
+        },
+        select: { id: true },
+      });
+      if (memberBlock) {
+        return { ok: false as const, error: "This team member is marked unavailable during the booking time. Choose another member or update their personal calendar." };
+      }
+      const otherAssignment = await tx.booking.findFirst({
+        where: {
+          id: { not: booking.id },
+          assignedMemberId: member.id,
+          status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
+          startAt: { lt: booking.endAt },
+          endAt: { gt: booking.startAt },
+        },
+        select: { id: true },
+      });
+      if (otherAssignment) {
+        return { ok: false as const, error: "This team member already has an overlapping active project. Choose another member." };
+      }
 
       await tx.booking.update({
         where: { id: booking.id },
