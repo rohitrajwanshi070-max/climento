@@ -476,3 +476,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added a side-by-side comparison page for up to four active, verified professionals, with rating, starting price, experience, base location, published services, service coverage and portfolio count.
 - Added a Compare entry point to marketplace professional cards. Comparison is read-only and uses public verified profile data; booking still happens through each professional's Climento profile and booking flow.
 - Customers can add up to four profile slugs to the comparison URL; unverified, inactive or unavailable profiles are never exposed by the comparison query.
+
+
+### Customer booking payment receipts
+- Added an ownership-protected receipt view for each customer's own booking. It summarizes the saved booking price, add-ons, discounts, tax amount, captured payment transactions, processed refunds and net paid amount using the database's recorded values.
+- Added a browser print / Save as PDF action and a receipt link on booking details only when a successful payment exists. The receipt explicitly identifies itself as a booking payment receipt, not a GST tax invoice, to avoid misrepresenting the document's legal status.
