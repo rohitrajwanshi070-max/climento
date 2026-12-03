@@ -5,8 +5,8 @@ import { parseRupees, toDecimalString } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 
 /**
- * Payout operations view. Eligible items can be reserved for manual review;
- * no bank transfer is initiated by this workflow.
+ * Payout operations view. Eligible items can be reserved for review and
+ * explicitly initiated by an authorized administrator.
  */
 export async function getAdminPayoutOverview() {
   const [commissions, payouts] = await Promise.all([
