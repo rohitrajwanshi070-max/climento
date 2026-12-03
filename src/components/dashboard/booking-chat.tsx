@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState } from "react";
+import { ArrowLeft, MessageCircle, Send } from "lucide-react";
+import { FormAlert } from "@/components/auth/form-controls";
+import { initialFormState } from "@/features/auth/form-state";
+import { sendBookingMessageAction, loadOlderBookingMessagesAction } from "@/features/messaging/actions";
+
+type ChatMessage = { id: string; body: string; createdAt: Date; senderId: string; sender: { name: string } };
+type ChatData = {
+  booking: { id: string; reference: string; eventName: string | null; serviceTitle: string; customerName: string; professionalName: string };
+  currentUserId: string;
+  messages: ChatMessage[];
+  hasMore: boolean;
+};
+
+function timeLabel(value: Date) {
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(value));
+}
+
+export function BookingChat({ data }: { data: ChatData }) {
+  const [state, action] = useActionState(sendBookingMessageAction, initialFormState);
+  const [messages, setMessages] = useState(data.messages);
+  const [hasMore, setHasMore] = useState(data.hasMore);
+  const [historyError, setHistoryError] = useState("");
+  const [loadingOlder, startLoadingOlder] = useTransition();
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (state.success) {
+      formRef.current?.reset();
+      router.refresh();
+    }
+  }, [state, router]);
+
+  useEffect(() => {
+    setMessages(data.messages);
+    setHasMore(data.hasMore);
+  }, [data.messages, data.hasMore]);
+
+  async function loadOlder() {
+    const oldest = messages[0];
+    if (!oldest) return;
+    setHistoryError("");
+    startLoadingOlder(async () => {
+      const result = await loadOlderBookingMessagesAction(data.booking.id, oldest.id);
+      if ("error" in result && result.error) {
+        setHistoryError(result.error);
+        return;
+      }
+      setMessages((current) => [...result.messages, ...current]);
+      setHasMore(result.hasMore);
+    });
+  }
+
+  return (
+    <div className="mt-8 space-y-5">
+      <Link href="/" className="inline-flex items-center gap-2 text-sm font-bold text-midnight hover:text-peach-deep">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to Climento
+      </Link>
+      <section className="overflow-hidden rounded-[1.6rem] border border-midnight/10 bg-white shadow-[0_12px_36px_rgba(16,28,44,0.04)]">
+        <header className="border-b border-midnight/10 bg-ivory/70 p-5 sm:p-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-peach-deep"><MessageCircle className="h-5 w-5" /></span>
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-peach-deep">Booking {data.booking.reference}</p>
+              <h2 className="mt-1 truncate font-display text-lg font-extrabold text-midnight">{data.booking.eventName || data.booking.serviceTitle}</h2>
+              <p className="mt-1 text-xs text-slate-600">{data.booking.customerName} · {data.booking.professionalName}</p>
+            </div>
+          </div>
+          <p className="mt-3 text-sm text-slate-600">Use this private conversation to coordinate details for this booking. Only the customer and the assigned professional or agency contacts can access it.</p>
+        </header>
+
+        <div className="max-h-[58vh] min-h-64 space-y-3 overflow-y-auto bg-slate-50/70 p-4 sm:p-6">
+          {hasMore ? <div className="text-center"><button type="button" onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-midnight/15 bg-white px-4 py-2 text-xs font-bold text-midnight disabled:opacity-50">{loadingOlder ? "Loading..." : "Load older messages"}</button></div> : null}
+          {historyError ? <p className="text-center text-xs text-rose-700">{historyError}</p> : null}
+          {messages.length ? messages.map((message) => {
+            const own = message.senderId === data.currentUserId;
+            return (
+              <div key={message.id} className={`flex ${own ? "justify-end" : "justify-start"}`}>
+                <article className={`max-w-[88%] rounded-2xl px-4 py-3 shadow-sm sm:max-w-[75%] ${own ? "rounded-br-md bg-midnight text-white" : "rounded-bl-md border border-midnight/10 bg-white text-midnight"}`}>
+                  <p className={`text-[11px] font-bold ${own ? "text-white/70" : "text-peach-deep"}`}>{own ? "You" : message.sender.name}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+                  <p className={`mt-2 text-right text-[10px] ${own ? "text-white/60" : "text-slate-400"}`}>{timeLabel(message.createdAt)}</p>
+                </article>
+              </div>
+            );
+          }) : <div className="flex min-h-52 flex-col items-center justify-center text-center"><MessageCircle className="h-8 w-8 text-slate-300" /><p className="mt-3 text-sm font-semibold text-midnight">Start the conversation</p><p className="mt-1 text-xs text-slate-500">Send a message about your booking details.</p></div>}
+        </div>
+
+        <div className="border-t border-midnight/10 bg-white p-4 sm:p-5">
+          {state.error ? <div className="mb-3"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
+          {state.fieldErrors?.body ? <p className="mb-2 text-xs text-rose-700">{state.fieldErrors.body}</p> : null}
+          <form ref={formRef} action={action} className="flex items-end gap-2">
+            <input type="hidden" name="bookingId" value={data.booking.id} />
+            <label className="sr-only" htmlFor="booking-chat-message">Your message</label>
+            <textarea id="booking-chat-message" name="body" required maxLength={4000} rows={2} placeholder="Write a message..." className="min-h-12 min-w-0 flex-1 resize-y rounded-2xl border border-midnight/15 bg-white px-4 py-3 text-sm text-midnight outline-none transition focus:border-peach-deep focus:ring-2 focus:ring-peach/30" />
+            <button type="submit" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-midnight px-5 text-sm font-bold text-white transition hover:bg-midnight/90"><Send className="mr-2 inline h-4 w-4" />Send</button>
+          </form>
+          <p className="mt-2 text-[11px] text-slate-400">Maximum 4,000 characters per message.</p>
+        </div>
+      </section>
+    </div>
+  );
+}

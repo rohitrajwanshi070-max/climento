@@ -1,0 +1,112 @@
+import "server-only";
+import { verifyCheckoutSignatureWithSecret, verifyWebhookSignatureWithSecret } from "@/lib/payments/signatures";
+import { requireEnv } from "@/lib/env";
+
+type RazorpayOrderResponse = { id: string; amount: number; currency: string; receipt: string; status: string };
+type RazorpayPaymentResponse = { id: string; order_id: string; amount: number; currency: string; status: string; method?: string };
+
+function credentials() {
+  const keyId = requireEnv("RAZORPAY_KEY_ID");
+  const keySecret = requireEnv("RAZORPAY_KEY_SECRET");
+  return { keyId, authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}` };
+}
+
+async function razorpayRequest<T>(path: string, init: RequestInit): Promise<T> {
+  const { authorization } = credentials();
+  const response = await fetch(`https://api.razorpay.com/v1/${path}`, {
+    ...init,
+    headers: {
+      Authorization: authorization,
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+  const payload = await response.json().catch(() => ({})) as { error?: { description?: string; reason?: string } };
+  if (!response.ok) {
+    throw new Error(payload.error?.description || payload.error?.reason || `Razorpay request failed (${response.status}).`);
+  }
+  return payload as T;
+}
+
+export function razorpayKeyId() {
+  return credentials().keyId;
+}
+
+export function verifyRazorpayCheckoutSignature(orderId: string, paymentId: string, signature: string): boolean {
+  const secret = requireEnv("RAZORPAY_KEY_SECRET");
+  return verifyCheckoutSignatureWithSecret(orderId, paymentId, signature, secret);
+}
+
+export function verifyRazorpayWebhookSignature(rawBody: string, signature: string): boolean {
+  const secret = requireEnv("RAZORPAY_WEBHOOK_SECRET");
+  return verifyWebhookSignatureWithSecret(rawBody, signature, secret);
+}
+
+export function createRazorpayOrder(input: { amount: number; receipt: string; bookingId: string }) {
+  return razorpayRequest<RazorpayOrderResponse>("orders", {
+    method: "POST",
+    body: JSON.stringify({
+      amount: input.amount,
+      currency: "INR",
+      receipt: input.receipt.slice(0, 40),
+      notes: { climento_booking_id: input.bookingId },
+    }),
+  });
+}
+
+export function fetchRazorpayPayment(paymentId: string) {
+  return razorpayRequest<RazorpayPaymentResponse>(`payments/${encodeURIComponent(paymentId)}`, { method: "GET" });
+}
+
+export function createRazorpayContact(input: { name: string; email: string; contact: string; referenceId: string }) {
+  return razorpayRequest<{ id: string }>("contacts", {
+    method: "POST",
+    body: JSON.stringify({ name: input.name.slice(0, 100), email: input.email, contact: input.contact, type: "vendor", reference_id: input.referenceId.slice(0, 40), notes: { platform: "Climento" } }),
+  });
+}
+
+export function createRazorpayBankFundAccount(input: { contactId: string; name: string; ifsc: string; accountNumber: string }) {
+  return razorpayRequest<{ id: string; entity: string; contact_id: string; account_type: string }>("fund_accounts", {
+    method: "POST",
+    body: JSON.stringify({ contact_id: input.contactId, account_type: "bank_account", bank_account: { name: input.name.slice(0, 100), ifsc: input.ifsc.toUpperCase(), account_number: input.accountNumber } }),
+  });
+}
+
+export function createRazorpayXPayout(input: {
+  idempotencyKey: string;
+  fundAccountId: string;
+  amountPaise: number;
+  referenceId: string;
+}) {
+  const accountNumber = requireEnv("RAZORPAYX_ACCOUNT_NUMBER");
+  return razorpayRequest<{
+    id: string;
+    status: string;
+    amount: number;
+    currency: string;
+    fund_account_id: string;
+    failure_reason?: string;
+  }>("payouts", {
+    method: "POST",
+    headers: { "X-Payout-Idempotency": input.idempotencyKey },
+    body: JSON.stringify({
+      account_number: accountNumber,
+      fund_account_id: input.fundAccountId,
+      amount: input.amountPaise,
+      currency: "INR",
+      mode: "IMPS",
+      purpose: "payout",
+      queue_if_low_balance: true,
+      reference_id: input.referenceId.slice(0, 40),
+      narration: "Climento partner payout",
+    }),
+  });
+}
+
+export function createRazorpayRefund(paymentId: string, amount: number, reason: string) {
+  return razorpayRequest<{ id: string; payment_id: string; amount: number; status: string }>(
+    `payments/${encodeURIComponent(paymentId)}/refund`,
+    { method: "POST", body: JSON.stringify({ amount, notes: { climento_reason: reason.slice(0, 200) } }) },
+  );
+}

@@ -1,0 +1,40 @@
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { DashboardHome } from "@/components/dashboard/dashboard-home";
+import { requireRole } from "@/lib/auth/guards";
+
+const adminLinks: Array<[string, string]> = [
+  ["/admin/reports", "Operations reports"],
+  ["/admin/promotions", "Manage promotions & campaigns"],
+  ["/admin/content", "Manage website content"],
+  ["/admin/categories", "Manage service categories"],
+  ["/admin/catalogue", "Moderate service catalogue"],
+  ["/admin/reviews", "Moderate customer reviews"],
+  ["/admin/verification", "Review professional verification"],
+  ["/admin/support", "Open support inbox"],
+  ["/admin/disputes", "Manage booking disputes"],
+  ["/admin/fraud", "Review fraud & safety signals"],
+  ["/admin/payments", "Review payments and refunds"],
+  ["/admin/ledger", "Open financial ledger"],
+  ["/admin/payouts", "Review partner payouts"],
+  ["/admin/audit", "View audit log"],
+];
+
+export default async function AdminDashboardPage() {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  return (
+    <DashboardHome roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"} heading={`Welcome, ${user.name.split(" ")[0]}`} description="This is the protected Climento administration entry point." nextStepTitle="Administration tools" nextStepDescription="Review trust queues, booking disputes, payments, financial records and marketplace operations from one protected workspace.">
+      <section className="mt-10 max-w-4xl rounded-[1.75rem] border border-midnight/10 bg-white p-6 shadow-[0_16px_50px_rgba(16,28,44,0.06)] sm:p-9">
+        <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Support operations</p>
+        <h2 className="mt-3 font-display text-xl font-extrabold text-midnight sm:text-2xl">Manage customer and professional requests</h2>
+        <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">Open support tickets, reply to the requester and update the request status from one inbox.</p>
+        {adminLinks.map(([href, label], index) => (
+          <Link key={href} href={href} className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-full ${index === 0 ? "bg-midnight text-white hover:bg-midnight-raised" : "border border-midnight/15 text-midnight hover:border-peach-deep hover:bg-ivory"} px-5 text-sm font-bold transition`}>
+            {label} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        ))}
+        {user.role === "SUPER_ADMIN" ? <Link href="/admin/settings" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight transition hover:border-peach-deep hover:bg-ivory">Manage platform settings <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link> : null}
+      </section>
+    </DashboardHome>
+  );
+}
