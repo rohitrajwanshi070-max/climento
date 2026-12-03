@@ -84,6 +84,10 @@ export function ProviderBookingForm({
             <textarea id={`booking-address-${serviceId}`} name="venueAddress" rows={2} maxLength={500} placeholder="Share the event location or area." className="mt-1.5 block w-full rounded-lg border border-midnight/20 bg-white px-3 py-2 text-sm" />
           </div>
           <div>
+            <label htmlFor={`booking-promo-${serviceId}`} className="text-sm font-semibold text-midnight">Promotion code (optional)</label>
+            <input id={`booking-promo-${serviceId}`} name="promotionCode" maxLength={32} autoCapitalize="characters" placeholder="Enter code" className="mt-1.5 block h-11 w-full rounded-lg border border-midnight/20 bg-white px-3 text-sm uppercase" />
+          </div>
+          <div>
             <label htmlFor={`booking-notes-${serviceId}`} className="text-sm font-semibold text-midnight">Additional details (optional)</label>
             <textarea id={`booking-notes-${serviceId}`} name="eventNotes" rows={3} maxLength={2000} placeholder="Tell the professional about your requirements." className="mt-1.5 block w-full rounded-lg border border-midnight/20 bg-white px-3 py-2 text-sm" />
           </div>
