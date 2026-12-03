@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { assertSession } from "@/lib/auth/guards";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -18,6 +19,7 @@ function filename(value: string) {
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { user } = await assertSession(["CUSTOMER"]);
+    await enforceSharedRateLimit("account", user.id);
     const { id } = await params;
     const booking = await prisma.booking.findFirst({
       where: { id, customer: { userId: user.id } },
