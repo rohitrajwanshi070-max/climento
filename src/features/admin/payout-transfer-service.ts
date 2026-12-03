@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { createInAppNotification } from "@/features/notifications/service";
 import { requireEnv } from "@/lib/env";
 import { parseRupees } from "@/lib/money";
+import { payoutAttemptIdempotencyKey } from "@/lib/payout-attempt";
 import { persistBalancedLedgerMovement } from "@/lib/ledger";
 import { prisma } from "@/lib/prisma";
 import { createRazorpayXPayout } from "@/lib/payments/razorpay";
@@ -233,7 +234,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
     }
 
     const gateway = await createRazorpayXPayout({
-      idempotencyKey: `${reservation.id}:${reservation.gatewayAttempt}`,
+      idempotencyKey: payoutAttemptIdempotencyKey(reservation.id, reservation.gatewayAttempt),
       fundAccountId: reservation.fundAccountId,
       amountPaise: reservation.amountPaise,
       referenceId: "CLM-" + reservation.id,
