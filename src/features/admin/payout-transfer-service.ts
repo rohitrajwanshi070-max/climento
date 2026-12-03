@@ -22,7 +22,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       const payout = await tx.payout.findUnique({
         where: { id: payoutId },
         select: {
-          id: true, amount: true, currency: true, status: true, gatewayPayoutId: true, reviewedById: true,
+          id: true, providerId: true, agencyId: true, amount: true, currency: true, status: true, gatewayPayoutId: true, reviewedById: true,
           payoutAccount: { select: { id: true, gatewayFundAccountId: true, verifiedAt: true } },
           items: {
             orderBy: { bookingId: "asc" },
@@ -62,10 +62,14 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       const freshItems = await tx.payoutItem.findMany({
         where: { payoutId: payout.id },
         select: {
+          grossAmount: true,
+          commissionAmount: true,
           netAmount: true,
           booking: {
             select: {
-              status: true,
+              status: true, totalAmount: true, commissionAmount: true, providerId: true, agencyId: true,
+              commission: { select: { status: true, baseAmount: true, amount: true, providerId: true, agencyId: true } },
+              payments: { where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } }, select: { amount: true, amountRefunded: true } },
               disputes: { where: { status: { in: ["OPEN", "UNDER_REVIEW", "RESOLVED_FOR_CUSTOMER"] } }, select: { id: true } },
               refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { id: true } },
             },
@@ -75,6 +79,25 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       const allocatedTotal = freshItems.reduce((sum, item) => sum + parseRupees(item.netAmount.toString()), 0n);
       if (allocatedTotal !== parseRupees(payout.amount.toString())) {
         throw new Error("Payout total does not match its booking-level allocations. Manual financial review is required.");
+      }
+      const allocationMismatch = freshItems.some((item) => {
+        const gross = parseRupees(item.grossAmount.toString());
+        const commission = parseRupees(item.commissionAmount.toString());
+        const net = parseRupees(item.netAmount.toString());
+        const capturedNet = item.booking.payments.reduce((sum, payment) => sum + parseRupees(payment.amount.toString()) - parseRupees(payment.amountRefunded.toString()), 0n);
+        const source = item.booking.commission;
+        const ownerMatches = payout.providerId
+          ? item.booking.providerId === payout.providerId && source?.providerId === payout.providerId && !payout.agencyId && !source?.agencyId
+          : Boolean(payout.agencyId) && item.booking.agencyId === payout.agencyId && source?.agencyId === payout.agencyId && !source?.providerId && !item.booking.providerId;
+        return gross <= 0n || commission < 0n || commission > gross || net !== gross - commission
+          || gross !== parseRupees(item.booking.totalAmount.toString())
+          || commission !== parseRupees(item.booking.commissionAmount.toString())
+          || capturedNet !== gross || source?.status !== "ACCRUED"
+          || parseRupees(source.baseAmount.toString()) !== gross
+          || parseRupees(source.amount.toString()) !== commission || !ownerMatches;
+      });
+      if (allocationMismatch) {
+        throw new Error("A booking payment, commission or partner allocation changed after payout reservation. Manual financial reconciliation is required.");
       }
       if (freshItems.some((item) => item.booking.status !== "COMPLETED" || item.booking.disputes.length || item.booking.refunds.length)) {
         throw new Error("A booking is no longer payout-eligible because it is incomplete, disputed or has a pending refund.");
