@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { createInAppNotification } from "@/features/notifications/service";
 import { requireEnv } from "@/lib/env";
 import { parseRupees } from "@/lib/money";
+import { persistBalancedLedgerMovement } from "@/lib/ledger";
 import { prisma } from "@/lib/prisma";
 import { createRazorpayXPayout } from "@/lib/payments/razorpay";
 
@@ -211,6 +212,16 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       if (changed.count !== 1) {
         const current = await tx.payout.findUnique({ where: { id: reservation.id }, select: { gatewayPayoutId: true } });
         if (current?.gatewayPayoutId !== gateway.id) throw new Error("Payout changed while the gateway response was being saved.");
+      }
+      if (status === "PAID" && changed.count === 1) {
+        await persistBalancedLedgerMovement(tx, {
+          sourceType: "PAYOUT_PROCESSED",
+          sourceId: reservation.id,
+          description: "Partner payout confirmed by RazorpayX",
+          amount: parseRupees((reservation.amountPaise / 100).toFixed(2)),
+          debitAccount: "SERVICE_PARTNER_PAYABLE",
+          creditAccount: "RAZORPAY_CLEARING",
+        });
       }
       await tx.auditLog.create({
         data: {
