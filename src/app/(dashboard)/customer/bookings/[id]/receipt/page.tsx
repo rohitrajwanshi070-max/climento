@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Printer, ReceiptText } from "lucide-react";
+import { ArrowLeft, ReceiptText } from "lucide-react";
+import { PrintReceiptButton } from "@/components/dashboard/print-receipt-button";
 import { requireRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/prisma";
 import { Container } from "@/components/ui/container";
@@ -25,7 +26,7 @@ export default async function BookingReceiptPage({params}:{params:Promise<{id:st
  const net=paid-refunded;
  const professional=booking.provider?.displayName??booking.agency?.name??"Creative professional";
  return <main className="min-h-screen bg-ivory py-8 sm:py-12"><Container className="max-w-3xl">
- <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden"><Link href={`/customer/bookings/${booking.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-midnight"><ArrowLeft className="h-4 w-4"/>Back to booking</Link><button type="button" onClick="window.print()" className="inline-flex h-10 items-center gap-2 rounded-full bg-midnight px-5 text-sm font-bold text-white"><Printer className="h-4 w-4"/>Print / Save as PDF</button></div>
+ <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden"><Link href={`/customer/bookings/${booking.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-midnight"><ArrowLeft className="h-4 w-4"/>Back to booking</Link><PrintReceiptButton/></div>
  <article className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm sm:p-10 print:border-0 print:p-0 print:shadow-none">
  <header className="flex flex-wrap items-start justify-between gap-4 border-b border-midnight/10 pb-6"><div><div className="inline-flex items-center gap-2 font-display text-xl font-black tracking-tight text-midnight"><ReceiptText className="h-6 w-6 text-peach-deep"/> CLIMENTO</div><p className="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Booking payment receipt</p></div><div className="text-right"><p className="text-xs text-slate-500">Booking reference</p><p className="mt-1 font-mono text-sm font-bold text-midnight">{booking.reference}</p><p className="mt-1 text-xs text-slate-500">Created {date(booking.createdAt)}</p></div></header>
  <section className="grid gap-5 border-b border-midnight/10 py-6 sm:grid-cols-2"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Billed to</p><p className="mt-2 font-bold text-midnight">{booking.customer.user.name}</p><p className="text-sm text-slate-600">{booking.customer.user.email}</p></div><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Service professional</p><p className="mt-2 font-bold text-midnight">{professional}</p><p className="text-sm text-slate-600">{booking.service.title} · {booking.servicePackage.name}</p></div><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Event schedule</p><p className="mt-2 text-sm font-semibold text-midnight">{date(booking.startAt)}</p><p className="text-sm text-slate-600">Until {date(booking.endAt)}</p></div><div><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Booking status</p><p className="mt-2 text-sm font-bold text-midnight">{booking.status.replaceAll("_"," ")}</p></div></section>
