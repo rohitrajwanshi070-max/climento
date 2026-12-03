@@ -169,6 +169,10 @@ export async function cancelCustomerBooking(
           link: initial.agencyId ? "/agency/bookings" : "/provider/bookings",
         });
       }
+      await tx.auditLog.create({ data: {
+        actorId: userId, action: "booking.customer.cancel", entityType: "Booking", entityId: current.id,
+        metadata: { fromStatus: current.status, toStatus: "CANCELLED", reason: input.reason, releasedAvailabilityId: availabilityId },
+      } });
 
       return { ok: true as const };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
