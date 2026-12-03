@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { createInAppNotification } from "@/features/notifications/service";
 import { parseRupees } from "@/lib/money";
+import { persistBalancedLedgerMovement } from "@/lib/ledger";
 import { prisma } from "@/lib/prisma";
 
 type RazorpayPayoutPayload = {
@@ -109,6 +110,16 @@ export async function reconcileRazorpayPayoutWebhook(
       },
     });
     if (changed.count !== 1) throw new Error("Payout state changed while the gateway event was being reconciled.");
+    if (nextStatus === "PAID") {
+      await persistBalancedLedgerMovement(tx, {
+        sourceType: "PAYOUT_PROCESSED",
+        sourceId: payout.id,
+        description: "Partner payout confirmed by RazorpayX webhook",
+        amount: parseRupees(payout.amount.toString()),
+        debitAccount: "SERVICE_PARTNER_PAYABLE",
+        creditAccount: "RAZORPAY_CLEARING",
+      });
+    }
 
     const recipientId = payout.provider?.userId ?? payout.agency?.ownerId;
     const title = nextStatus === "PAID"
