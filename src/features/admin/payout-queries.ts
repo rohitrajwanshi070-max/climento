@@ -86,6 +86,7 @@ export async function getAdminPayoutOverview() {
         currency: true,
         status: true,
         gatewayPayoutId: true,
+        gatewayUtr: true,
         scheduledFor: true,
         processedAt: true,
         failureReason: true,
