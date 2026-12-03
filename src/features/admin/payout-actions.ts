@@ -94,7 +94,7 @@ export async function rejectPayoutAccountAction(_state: FormState, formData: For
   }
 
   const payoutAccountId = String(formData.get("payoutAccountId") ?? "").trim();
-  const reason = String(formData.get("reason") ?? "").trim().replace(/\\s+/g, " ");
+  const reason = String(formData.get("reason") ?? "").trim().replace(/\s+/g, " ");
   if (!payoutAccountId || payoutAccountId.length > 64) return { error: "Invalid payout destination reference." };
   if (reason.length < 10 || reason.length > 300) return { error: "Enter a clear rejection reason (10–300 characters)." };
 
