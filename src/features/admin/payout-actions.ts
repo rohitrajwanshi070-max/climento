@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import type { FormState } from "@/features/auth/form-state";
 import { queuePartnerPayout } from "./payout-service";
@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 
 export async function queuePartnerPayoutAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) {
     if (error instanceof RateLimitedError) return { error: "Too many payout actions. Please wait and try again." };
     throw error;
@@ -30,7 +30,7 @@ export async function queuePartnerPayoutAction(_state: FormState, formData: Form
 
 export async function initiatePartnerPayoutAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) {
     if (error instanceof RateLimitedError) return { error: "Too many payout actions. Please wait and try again." };
     throw error;
@@ -48,7 +48,7 @@ export async function initiatePartnerPayoutAction(_state: FormState, formData: F
 
 export async function verifyPayoutAccountAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) {
     if (error instanceof RateLimitedError) return { error: "Too many payout review actions. Please wait and try again." };
     throw error;
@@ -87,7 +87,7 @@ export async function verifyPayoutAccountAction(_state: FormState, formData: For
 
 export async function rejectPayoutAccountAction(_state: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) {
     if (error instanceof RateLimitedError) return { error: "Too many payout review actions. Please wait and try again." };
     throw error;
