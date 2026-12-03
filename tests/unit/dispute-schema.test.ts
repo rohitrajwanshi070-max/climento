@@ -31,6 +31,19 @@ describe("booking dispute schemas", () => {
     }).success).toBe(true);
   });
 
+  it("requires a reason before an administrator closes a dispute without a merits decision", () => {
+    expect(updateDisputeSchema.safeParse({
+      disputeId: "dispute_123",
+      status: "CLOSED",
+      resolution: "closed",
+    }).success).toBe(false);
+    expect(updateDisputeSchema.safeParse({
+      disputeId: "dispute_123",
+      status: "CLOSED",
+      resolution: "The parties withdrew the dispute after the final review.",
+    }).success).toBe(true);
+  });
+
   it("rejects invalid dispute statuses", () => {
     expect(updateDisputeSchema.safeParse({
       disputeId: "dispute_123",
