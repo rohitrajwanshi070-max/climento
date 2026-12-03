@@ -7,7 +7,7 @@ const valid = {
   capturedNetAmount: "25000.00",
   hasVerifiedDestination: true,
   hasValidCompletionAllocation: true,
-  hasOpenDispute: false,
+  hasDisputeHold: false,
   hasPendingRefund: false,
 };
 
@@ -28,7 +28,7 @@ describe("evaluatePayoutEligibility", () => {
   });
 
   it("blocks partner payable while a booking dispute is active or resolved for the customer", () => {
-    expect(evaluatePayoutEligibility({ ...valid, hasOpenDispute: true })).toMatchObject({
+    expect(evaluatePayoutEligibility({ ...valid, hasDisputeHold: true })).toMatchObject({
       eligible: false,
       reason: "An active dispute or a customer-favour resolution places this partner payable on hold until the financial outcome is reconciled.",
     });
