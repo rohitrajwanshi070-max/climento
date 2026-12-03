@@ -66,12 +66,38 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
       return { ok: false, error: "That booking could not be found in your account." };
     }
     const reference = `CLM-SUP-${randomBytes(4).toString("hex").toUpperCase()}`;
-    const ticket = await prisma.supportTicket.create({
-      data: {
-        reference, requesterId: userId, bookingId: input.bookingId || null, subject: input.subject,
-        messages: { create: { authorId: userId, body: input.message } },
-      },
-      select: { id: true },
+    const ticket = await prisma.$transaction(async (tx) => {
+      const created = await tx.supportTicket.create({
+        data: {
+          reference, requesterId: userId, bookingId: input.bookingId || null, subject: input.subject,
+          messages: { create: { authorId: userId, body: input.message } },
+        },
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: userId,
+          action: "support.ticket.open",
+          entityType: "SupportTicket",
+          entityId: created.id,
+          metadata: { reference, bookingId: input.bookingId || null, subject: input.subject },
+        },
+      });
+      const staff = await tx.user.findMany({
+        where: { role: { in: ["ADMIN", "SUPER_ADMIN"] }, status: "ACTIVE", deletedAt: null },
+        select: { id: true },
+        take: 100,
+      });
+      for (const admin of staff) {
+        await createInAppNotification(tx, {
+          userId: admin.id,
+          type: "SUPPORT_UPDATE",
+          title: "New customer support request",
+          body: `A new support request ${reference} needs review.`,
+          link: "/admin/support",
+        });
+      }
+      return created;
     });
     return { ok: true, reference, ticketId: ticket.id };
   } catch (error) {
