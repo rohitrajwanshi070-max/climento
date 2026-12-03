@@ -20,6 +20,8 @@ const envSchema = z.object({
   SMTP_PASSWORD: optionalString,
   EMAIL_FROM: optionalString,
   RESEND_API_KEY: optionalString,
+  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+  UPSTASH_REDIS_REST_TOKEN: optionalString,
 
   PAYMENT_GATEWAY: z.enum(["razorpay", "cashfree", "stripe"]).default("razorpay"),
   RAZORPAY_KEY_ID: optionalString,
