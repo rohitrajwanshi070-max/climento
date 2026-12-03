@@ -31,6 +31,8 @@ export function evaluatePayoutEligibility(input: {
   capturedNetAmount: string;
   hasVerifiedDestination: boolean;
   hasValidCompletionAllocation: boolean;
+  hasOpenDispute?: boolean;
+  hasPendingRefund?: boolean;
 }) {
   const gross = parseRupees(input.grossAmount);
   const commission = parseRupees(input.commissionAmount);
@@ -42,6 +44,12 @@ export function evaluatePayoutEligibility(input: {
   }
   if (!input.hasValidCompletionAllocation) {
     return { eligible: false, reason: "Booking completion ledger allocation is missing or inconsistent.", netAmount: toDecimalString(net) };
+  }
+  if (input.hasOpenDispute) {
+    return { eligible: false, reason: "An active booking dispute places this partner payable on hold.", netAmount: toDecimalString(net) };
+  }
+  if (input.hasPendingRefund) {
+    return { eligible: false, reason: "A pending or processing refund places this partner payable on hold.", netAmount: toDecimalString(net) };
   }
   if (captured !== gross) {
     return { eligible: false, reason: "Full booking payment is not currently captured after refunds.", netAmount: toDecimalString(net) };
