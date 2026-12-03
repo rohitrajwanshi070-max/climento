@@ -571,4 +571,5 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added an atomic Upstash Redis REST/Lua fixed-window limiter in `src/lib/shared-rate-limit.ts`.
 - Added server-side environment validation and `.env.example` entries for `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
 - The shared adapter fails closed if Redis is missing or unavailable; it does not pretend an in-memory per-instance counter is globally shared.
-- **Not yet rollout-complete:** current synchronous in-memory limiter call sites still need to be migrated to the async adapter and covered with route-level concurrency/failure tests. Configure Redis only in local/CI/hosting secret stores; never commit credentials.
+- Production authentication actions now await the shared limiter for login IP/email, registration, password reset, verification email and account mutations. Redis keys use SHA-256 digests of identifiers. Development without Redis retains the bounded memory limiter; production fails closed with a generic temporary-unavailability response if Redis is missing or down.
+- **Remaining rollout:** messaging and other feature-specific synchronous limiter call sites still need migration. Add route-level concurrency/failure tests and configure Redis only in local/CI/hosting secret stores; never commit credentials.
