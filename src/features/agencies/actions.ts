@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { echoValues, formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
 import { agencyProfileSchema } from "./schemas";
@@ -14,7 +14,7 @@ export async function updateAgencyProfileAction(_previous: FormState, formData: 
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
   try {
-    enforceRateLimit("account", user.id);
+    await enforceSharedRateLimit("account", user.id);
   } catch (error) {
     if (error instanceof RateLimitedError) {
       const minutes = Math.max(1, Math.ceil(error.retryAfterSeconds / 60));
