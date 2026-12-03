@@ -88,15 +88,24 @@ export async function POST(request: NextRequest) {
     }
     const text = [title, "", body, destination ? `Open Climento: ${destination}` : "", "", "You are receiving this email because notifications are enabled for your Climento account."].filter(Boolean).join("\n");
     const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#18263f"><h2>${escapeHtml(title)}</h2><p style="line-height:1.6">${escapeHtml(body)}</p>${destination ? `<p><a href="${escapeHtml(destination)}">Open Climento</a></p>` : ""}<p style="font-size:12px;color:#64748b">You are receiving this email because notifications are enabled for your Climento account.</p></div>`;
-    const result = await sendEmail({ to: recipient.email, subject: `Climento: ${title}`, text, html });
-    await prisma.notificationDelivery.update({
-      where: { id: delivery.id },
-      data: result.delivered
-        ? { status: "SENT", sentAt: new Date(), processingAt: null, error: null }
-        : { status: "FAILED", processingAt: null, error: "Email provider did not confirm delivery." },
-    });
-    if (result.delivered) sent += 1;
-    else failed += 1;
+    try {
+      const result = await sendEmail({ to: recipient.email, subject: `Climento: ${title}`, text, html });
+      await prisma.notificationDelivery.update({
+        where: { id: delivery.id },
+        data: result.delivered
+          ? { status: "SENT", sentAt: new Date(), processingAt: null, error: null }
+          : { status: "FAILED", processingAt: null, error: "Email provider did not confirm delivery." },
+      });
+      if (result.delivered) sent += 1;
+      else failed += 1;
+    } catch (error) {
+      console.error("[notifications] email delivery provider threw", { deliveryId: delivery.id, error });
+      await prisma.notificationDelivery.update({
+        where: { id: delivery.id },
+        data: { status: "FAILED", processingAt: null, error: "Email provider request failed. Review provider logs before retrying." },
+      });
+      failed += 1;
+    }
   }
 
   return NextResponse.json({ ok: true, claimed: deliveries.length, sent, failed, checkedAt: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
