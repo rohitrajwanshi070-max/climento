@@ -198,8 +198,8 @@ export async function addDisputeMessage(userId: string, role: string, input: Dis
 
 export async function updateDisputeByAdmin(adminId: string, input: UpdateDisputeInput): Promise<Result> {
   try {
-    if ((input.status === "RESOLVED_FOR_CUSTOMER" || input.status === "RESOLVED_FOR_PROVIDER") && input.resolution.trim().length < 10) {
-      return { ok: false, error: "Add a resolution note of at least 10 characters before resolving." };
+    if (input.status !== "UNDER_REVIEW" && input.resolution.trim().length < 10) {
+      return { ok: false, error: "Add a decision or closure note of at least 10 characters before closing this dispute." };
     }
     return await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Dispute" WHERE "id" = ${input.disputeId} FOR UPDATE`);
