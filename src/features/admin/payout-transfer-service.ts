@@ -76,7 +76,15 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
               status: true, totalAmount: true, commissionAmount: true, providerId: true, agencyId: true,
               commission: { select: { status: true, baseAmount: true, amount: true, providerId: true, agencyId: true } },
               payments: { where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } }, select: { amount: true, amountRefunded: true } },
-              disputes: { where: { status: { in: ["OPEN", "UNDER_REVIEW", "RESOLVED_FOR_CUSTOMER"] } }, select: { id: true } },
+              disputes: {
+                where: {
+                  OR: [
+                    { status: { in: ["OPEN", "UNDER_REVIEW"] } },
+                    { status: "RESOLVED_FOR_CUSTOMER", financialReconciledAt: null },
+                  ],
+                },
+                select: { id: true },
+              },
               refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { id: true } },
             },
           },
