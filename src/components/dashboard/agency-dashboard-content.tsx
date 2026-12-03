@@ -28,6 +28,8 @@ export function AgencyDashboardContent({ data }: { data: AgencyData }) {
       <Stat label="Portfolio projects" value={data._count.portfolios} detail="Agency creative work" icon={ImageIcon} />
       <Stat label="Bookings" value={data._count.bookings} detail={`${data.pendingBookings} requests awaiting review`} icon={CalendarDays} />
       <Stat label="Team members" value={data._count.members} detail={`${data.pendingInvitations} pending invitations`} icon={Users} />
+      <Stat label="Completed in 30 days" value={data.completedLast30Days} detail="Bookings completed in the last 30 days" icon={CalendarDays} />
+      <Stat label="Cancelled bookings" value={data.cancelledBookings} detail="Cancellations across agency history" icon={CalendarDays} />
     </section>
     <section className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 sm:p-8">
       <div className="mb-6"><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Business details</p><h2 className="mt-2 font-display text-2xl font-extrabold text-midnight">Edit agency profile</h2><p className="mt-2 text-sm leading-6 text-slate-600">Keep your public contact details and business introduction up to date.</p></div>

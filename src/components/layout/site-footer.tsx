@@ -11,6 +11,7 @@ const FOOTER_GROUPS = [
       { label: "Explore all services", href: "/explore" },
       { label: "How Climento works", href: "/#how-it-works" },
       { label: "Frequently asked questions", href: "/#faq" },
+      { label: "Help & support", href: "/support" },
     ],
   },
   {

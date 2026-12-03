@@ -518,3 +518,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Saved professional cards' comparison action markup was repaired so literal escaped newline characters are not rendered into the page.
 - Added unit coverage for message read-cursor boundaries (later, equal, earlier and missing cursor).
 - This is not realtime delivery: read receipts refresh when the conversation page is refreshed or revisited. Attachments, realtime sockets and external SMS/WhatsApp delivery remain separate work.
+
+
+### Consolidated dashboard and marketplace operations batch (3 Dec 2026)
+- Provider and agency dashboards now include database-backed completed-booking activity for the last 30 days and lifetime cancelled-booking counts, alongside their existing service, portfolio, team and booking overview.
+- The admin landing page now shows live counts for customers, professionals, agencies, bookings, pending requests, open disputes, open support tickets and pending verification, using the existing read-only operations metrics service.
+- Added a direct Help & Support link to the public footer.
+- The 30-day completion metric uses the booking record's updatedAt timestamp; it is an operational activity count, not an earnings or payout figure. No payment, subscription, SMS/WhatsApp or external settlement credentials are fabricated by this UI work.

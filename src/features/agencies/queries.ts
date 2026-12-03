@@ -31,10 +31,14 @@ export async function getAgencyDashboardData(userId: string) {
   });
   if (!agency) return null;
 
-  const [publishedServices, pendingBookings, pendingInvitations] = await Promise.all([
+  const now = new Date();
+  const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const [publishedServices, pendingBookings, pendingInvitations, completedLast30Days, cancelledBookings] = await Promise.all([
     prisma.service.count({ where: { agencyId: agency.id, status: "PUBLISHED" } }),
     prisma.booking.count({ where: { agencyId: agency.id, status: "PENDING" } }),
-    prisma.agencyInvitation.count({ where: { agencyId: agency.id, status: "PENDING", expiresAt: { gt: new Date() } } }),
+    prisma.agencyInvitation.count({ where: { agencyId: agency.id, status: "PENDING", expiresAt: { gt: now } } }),
+    prisma.booking.count({ where: { agencyId: agency.id, status: "COMPLETED", updatedAt: { gte: last30Days } } }),
+    prisma.booking.count({ where: { agencyId: agency.id, status: "CANCELLED" } }),
   ]);
 
   return {
@@ -42,6 +46,8 @@ export async function getAgencyDashboardData(userId: string) {
     publishedServices,
     pendingBookings,
     pendingInvitations,
+    completedLast30Days,
+    cancelledBookings,
     invitations: agency.invitations,
     isOwner: agency.ownerId === userId,
     ratingAvg: agency.ratingAvg.toString(),

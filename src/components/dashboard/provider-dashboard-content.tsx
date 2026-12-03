@@ -72,6 +72,8 @@ export function ProviderDashboardContent({ data }: { data: ProviderDashboardData
         <StatCard label="Awaiting your response" value={data.pendingBookingRequests} detail="New customer requests to review" icon={CalendarDays} />
         <StatCard label="Available time slots" value={data.availableSlots} detail="Future availability entries" icon={Clock3} />
         <StatCard label="Experience" value={`${data.experienceYears} yrs`} detail="Years in your creative profession" icon={BadgeCheck} />
+        <StatCard label="Completed in 30 days" value={data.completedLast30Days} detail="Bookings updated to completed in the last 30 days" icon={CalendarDays} />
+        <StatCard label="Cancelled bookings" value={data.cancelledBookings} detail="Cancellations across your booking history" icon={Clock3} />
         <StatCard label="Starting price" value={data.startingPrice ? formatINR(parseRupees(data.startingPrice)) : "Not set"} detail="Based on your active service packages" icon={IndianRupee} />
       </section>
 

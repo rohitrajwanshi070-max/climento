@@ -17,6 +17,8 @@ export interface ProviderDashboardData {
   upcomingBookings: number;
   pendingBookingRequests: number;
   availableSlots: number;
+  completedLast30Days: number;
+  cancelledBookings: number;
   startingPrice: string | null;
 }
 
@@ -36,6 +38,8 @@ const EMPTY: ProviderDashboardData = {
   upcomingBookings: 0,
   pendingBookingRequests: 0,
   availableSlots: 0,
+  completedLast30Days: 0,
+  cancelledBookings: 0,
   startingPrice: null,
 };
 
@@ -66,7 +70,8 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
   if (!provider) return EMPTY;
 
   const now = new Date();
-  const [publishedServices, draftServices, upcomingBookings, pendingBookingRequests, availableSlots] = await Promise.all([
+  const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const [publishedServices, draftServices, upcomingBookings, pendingBookingRequests, availableSlots, completedLast30Days, cancelledBookings] = await Promise.all([
     prisma.service.count({ where: { providerId: provider.id, status: "PUBLISHED" } }),
     prisma.service.count({ where: { providerId: provider.id, status: "DRAFT" } }),
     prisma.booking.count({
@@ -80,6 +85,8 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
     prisma.availability.count({
       where: { providerId: provider.id, status: "AVAILABLE", startsAt: { gte: now } },
     }),
+    prisma.booking.count({ where: { providerId: provider.id, status: "COMPLETED", updatedAt: { gte: last30Days } } }),
+    prisma.booking.count({ where: { providerId: provider.id, status: "CANCELLED" } }),
   ]);
 
   return {
@@ -98,6 +105,8 @@ export async function getProviderDashboardData(userId: string): Promise<Provider
     upcomingBookings,
     pendingBookingRequests,
     availableSlots,
+    completedLast30Days,
+    cancelledBookings,
     startingPrice: provider.startingPrice?.toString() ?? null,
   };
 }
