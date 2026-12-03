@@ -64,7 +64,12 @@ async function userCanAccessBooking(userId: string, role: Role, bookingId: strin
 export async function createSupportTicket(userId: string, role: Role, input: CreateSupportTicketInput): Promise<Result & { ticketId?: string }> {
   try {
     const contactSignals = detectOffPlatformContact(`${input.subject} ${input.message}`);
-    if (contactSignals.length) return { ok: false, error: "Please don't include phone numbers, email addresses, UPI IDs or direct-payment requests. Climento support will contact you through your account." };
+    if (contactSignals.length) {
+      await prisma.auditLog.create({
+        data: { actorId: userId, action: "support.off_platform_contact_blocked", entityType: "User", entityId: userId, metadata: { signals: contactSignals, stage: "OPEN_TICKET" } },
+      }).catch((error) => console.error("[support] blocked-contact audit failed", error));
+      return { ok: false, error: "Please don't include phone numbers, email addresses, UPI IDs or direct-payment requests. Climento support will contact you through your account." };
+    }
     if (input.bookingId && !(await userCanAccessBooking(userId, role, input.bookingId))) {
       return { ok: false, error: "That booking could not be found in your account." };
     }
