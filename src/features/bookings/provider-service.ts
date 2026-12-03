@@ -73,6 +73,14 @@ export async function decideProviderBooking(
         return { ok: true as const };
       }
 
+      // Serialize every acceptance for this provider, not just an identical slot row.
+      // Two overlapping calendar slots can be different Availability records; locking
+      // the provider prevents concurrent transactions from both passing the overlap query.
+      const providerLock = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+        SELECT "id" FROM "Provider" WHERE "id" = ${initialBooking.providerId} AND "isActive" = TRUE FOR UPDATE
+      `);
+      if (!providerLock.length) return { ok: false as const, error: "This professional account is no longer active." };
+
       const matchingSlot = await tx.availability.findFirst({
         where: {
           providerId: initialBooking.providerId,

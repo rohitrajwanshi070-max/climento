@@ -393,3 +393,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Expanded permission regression coverage for super-admin-only financial/settings controls, staff-route isolation from marketplace roles, and least-privilege defaults for photographer, videographer and editor agency roles.
 - Extended desktop/mobile public-route browser checks to verify COOP, Origin-Agent-Cluster and legacy download hardening headers alongside the existing baseline headers.
 - These checks protect pure domain policy and public response headers. They do not substitute for authenticated database-backed tenant isolation, concurrent booking race tests, or live gateway verification.
+
+### Booking acceptance concurrency and ledger duplicate-source hardening (3 Dec 2026)
+- Provider booking acceptance now locks the owning Provider row before reading/locking availability and booking rows. This serializes all acceptance attempts for that provider, including overlapping calendar slots represented by different Availability records, so concurrent transactions cannot both pass a stale overlap check.
+- Payment ledger reconciliation now groups entries by immutable source reference and explicitly reports duplicate capture/refund source postings rather than silently overwriting duplicates in a Map.
+- Added regression tests for duplicate capture sources, duplicate refund sources and incorrect refund ledger direction/account movements.
+- These controls strengthen transactional booking integrity and internal accounting diagnostics. They do not authorize live partner transfers or replace gateway-to-bank settlement reconciliation.

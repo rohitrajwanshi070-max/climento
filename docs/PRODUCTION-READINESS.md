@@ -80,3 +80,10 @@ The unit suite now explicitly verifies:
 - Photographer, videographer and editor agency defaults do not include booking assignment permission; coordinator defaults do.
 
 The desktop/mobile browser suite also checks global COOP, Origin-Agent-Cluster and download hardening headers on public marketing/legal responses. These are regression checks, not a substitute for an authenticated cross-tenant adversarial test suite.
+
+## 7. Additional booking/payment integrity controls
+
+- Provider acceptance obtains a provider-level row lock before availability and booking locks. This serializes overlapping slots even when they are represented by separate calendar rows.
+- Payment reconciliation groups ledger movements by `(sourceType, sourceId)` and flags duplicate immutable source references for capture or processed-refund records.
+- Regression tests cover duplicate source references and refund movement account/direction mismatches.
+- Production verification must still include parallel acceptance requests against overlapping but non-identical calendar rows, and gateway-to-bank settlement reconciliation using real merchant reports.
