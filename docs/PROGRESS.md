@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Agency service catalogue management added.
+Last updated: Admin promotion campaign management added.
 
 ## Phases
 
@@ -14,7 +14,7 @@ Last updated: Agency service catalogue management added.
 | 6 | Payments: gateway adapters, signed webhooks, deposits, refunds, commissions, payouts and invoices | Razorpay deposit and balance checkout, server-side signature verification, signed/idempotent webhook processing, admin payment/refund review, safe pending-webhook monitoring, RazorpayX partner payout reservation and two-person transfer approval, partner bank destination onboarding/review, signed payout status reconciliation and payout UTR receipts implemented. Production RazorpayX credentials/account activation, bank-side reconciliation operations and invoice automation remain. |
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Booking-scoped customer/professional messaging v1 and in-app notifications implemented; Resend email adapter implemented; production API key, verified sender domain and delivery monitoring must be configured before launch. SMS/WhatsApp delivery and real-time push remain |
 | 8 | Reviews, disputes, support tickets and verification workflows | Customer reviews, admin moderation, provider rating aggregates, booking disputes and support ticket workflows v1 implemented; verification workflows remain |
-| 9 | Admin dashboard: users, verification, catalogue, bookings, payments, refunds, promotions, subscriptions, CMS, reports and audit log | Protected admin landing page, verification queue, support, reviews, disputes, Razorpay payment/refund overview, catalogue moderation, payout operations v1 (atomic booking-level reservation into a manual review queue with verified RazorpayX fund-account checks and duplicate prevention; no transfer is initiated), audit log and database-backed operations reports with CSV export implemented. Promotions, subscriptions and CMS remain. |
+| 9 | Admin dashboard: users, verification, catalogue, bookings, payments, refunds, promotions, subscriptions, CMS, reports and audit log | Protected admin landing page, verification queue, support, reviews, disputes, Razorpay payment/refund overview, catalogue moderation, payout operations v1 (atomic booking-level reservation into a manual review queue with verified RazorpayX fund-account checks and duplicate prevention; no transfer is initiated), audit log and database-backed operations reports with CSV export implemented. Promotion campaign management is now available at /admin/promotions with percentage/fixed discounts, booking minimums, optional caps, date windows, usage limits, pause/activate controls and audit events. Subscription plan administration and CMS editing remain. |
 | 10 | Hardening and release: CSP, SEO/structured data per page, caching, end-to-end tests, production deployment | Baseline HTTP security headers plus nonce-based CSP on auth, dashboard, account, messaging and support routes implemented; sitemap now includes active, verified public provider/agency profiles and published services, with a database-outage fallback. Public SEO-route CSP, broader E2E coverage, monitoring and release verification remain |
 
 ## What is currently in the repository
@@ -494,3 +494,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Exports include booking reference, event/allocation dates, booking value, saved commission rate and amount, partner net, commission state, payout state, gateway payout reference and bank UTR. They are capped at the latest 5,000 records and do not expose customer contact details or raw bank information.
 - CSV cells are quoted and spreadsheet formula-leading characters are neutralized; responses are private/no-store and served as UTF-8 CSV attachments.
 - Added export entry points to both earnings workspaces. These are financial-history exports, not tax invoices or proof of bank settlement.
+
+
+### Admin promotion campaigns (3 Dec 2026)
+- Added /admin/promotions for ADMIN and SUPER_ADMIN accounts.
+- Administrators can create unique promotion codes with percentage or fixed INR discounts, optional minimum booking amount, maximum percentage-discount cap, start/end dates and total usage limits.
+- Campaigns can be paused or reactivated; activation changes and creation are written to the audit log.
+- The management page is connected to the existing Promotion database model. This adds campaign administration; checkout redemption and discount accounting must be verified separately before claiming that promotion codes can be used by customers.
