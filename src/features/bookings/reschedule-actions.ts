@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
 import { customerRescheduleRequestSchema, providerRescheduleDecisionSchema } from "./reschedule-schemas";
@@ -10,7 +10,7 @@ import { createCustomerRescheduleRequest, decideRescheduleRequest } from "./resc
 
 export async function requestCustomerRescheduleAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["CUSTOMER"]);
-  try { enforceRateLimit("account", user.id); } catch (error) { if (error instanceof RateLimitedError) return { error: "Too many booking updates. Please wait and try again." }; throw error; }
+  try { await enforceSharedRateLimit("account", user.id); } catch (error) { if (error instanceof RateLimitedError) return { error: "Too many booking updates. Please wait and try again." }; console.error("[shared-rate-limit] Reschedule mutation blocked"); return { error: "This action is temporarily unavailable. Please try again shortly." }; }
   const parsed = customerRescheduleRequestSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const result = await createCustomerRescheduleRequest(user.id, parsed.data);
@@ -21,7 +21,7 @@ export async function requestCustomerRescheduleAction(_previous: FormState, form
 
 export async function decideRescheduleRequestAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["PROVIDER"]);
-  try { enforceRateLimit("account", user.id); } catch (error) { if (error instanceof RateLimitedError) return { error: "Too many booking updates. Please wait and try again." }; throw error; }
+  try { await enforceSharedRateLimit("account", user.id); } catch (error) { if (error instanceof RateLimitedError) return { error: "Too many booking updates. Please wait and try again." }; console.error("[shared-rate-limit] Reschedule mutation blocked"); return { error: "This action is temporarily unavailable. Please try again shortly." }; }
   const parsed = providerRescheduleDecisionSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const result = await decideRescheduleRequest(user.id, parsed.data.requestId, parsed.data.decision);
