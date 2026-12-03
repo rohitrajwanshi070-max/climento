@@ -62,7 +62,7 @@ export async function reviewVerificationRequest(adminId: string,input:ReviewVeri
    if(req.providerId) await tx.provider.update({where:{id:req.providerId},data:{verificationStatus:approved?"VERIFIED":"REJECTED",verifiedAt:approved?new Date():null}});
    if(req.agencyId) await tx.agency.update({where:{id:req.agencyId},data:{verificationStatus:approved?"VERIFIED":"REJECTED",verifiedAt:approved?new Date():null}});
    await createInAppNotification(tx,{userId:req.submittedById,type:"VERIFICATION_UPDATE",title:approved?"Your Climento account is verified":"Verification needs attention",body:approved?"Your verification request has been approved.":("Your verification request was not approved. "+input.adminNote),link:req.providerId?"/provider":"/agency"});
-   await tx.auditLog.create({data:{actorId:adminId,action:approved?"verification.approve":"verification.reject",entityType:req.providerId?"Provider":"Agency",entityId:req.providerId??req.agencyId,metadata:{requestId:req.id,legalName:req.legalName,note:input.adminNote||null}}});
+   await tx.auditLog.create({data:{actorId:adminId,action:approved?"verification.approve":"verification.reject",entityType:req.providerId?"Provider":"Agency",entityId:req.providerId??req.agencyId,metadata:{requestId:req.id,legalName:req.legalName,note:input.adminNote||null,evidenceReviewed:input.evidenceReviewed,reviewedAt:new Date().toISOString()}}});
    return {ok:true as const};
   });
  } catch(error){console.error("[verification] moderation failed",error);return {ok:false,error:"We couldn't update this verification request. Please try again."};}
