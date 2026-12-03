@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { assertSession } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { createBookingPaymentOrder } from "@/features/payments/service";
 import { isSameOriginRequest } from "@/lib/security/origin";
 import { readJsonBody } from "@/lib/security/request-body";
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
   try {
     const { user } = await assertSession(["CUSTOMER"]);
-    enforceRateLimit("account", user.id);
+    await enforceSharedRateLimit("account", user.id);
     const body = await readJsonBody(request, 4_096) as { bookingId?: unknown } | null;
     if (!body || typeof body.bookingId !== "string" || body.bookingId.length < 1 || body.bookingId.length > 100) {
       return NextResponse.json({ error: "A valid booking is required." }, { status: 400 });
