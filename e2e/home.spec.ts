@@ -4,14 +4,14 @@ test("homepage shows the current marketplace proposition, service search and acc
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Find the talent behind your best moments");
   await expect(page.getByRole("search").getByRole("button", { name: /Explore services/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Get started/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Join as a professional/ })).toBeVisible();
+  await expect(page.locator("#main").getByRole("link", { name: "Get started" })).toBeVisible();
+  await expect(page.locator("#main").getByRole("link", { name: "Join as a professional" })).toBeVisible();
 });
 
 test("service catalogue opens from the main navigation", async ({ page }) => {
   await page.goto("/explore");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find your creative professional");
-  await expect(page.getByRole("link", { name: "All services" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "All services", exact: true })).toBeVisible();
 });
 
 test("health endpoint answers", async ({ request }) => {
