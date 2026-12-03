@@ -470,3 +470,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Admins can reject a pending RazorpayX bank destination with a mandatory, recorded reason. The partner receives an in-app notification with a direct earnings-page link so corrected details can be submitted.
 - Rejection deletes only an unverified destination that has no payout records attached. If the destination is already linked to any payout, the operation fails closed and requires manual financial reconciliation; no payout history is deleted.
 - Rejection and notification are committed in one database transaction and the audit record retains the masked destination, gateway fund-account reference, owner and reason. No full bank account number is stored by Climento.
+
+
+### Customer-side professional comparison
+- Added a side-by-side comparison page for up to four active, verified professionals, with rating, starting price, experience, base location, published services, service coverage and portfolio count.
+- Added a Compare entry point to marketplace professional cards. Comparison is read-only and uses public verified profile data; booking still happens through each professional's Climento profile and booking flow.
+- Customers can add up to four profile slugs to the comparison URL; unverified, inactive or unavailable profiles are never exposed by the comparison query.
