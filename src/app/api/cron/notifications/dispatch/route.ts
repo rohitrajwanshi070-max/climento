@@ -28,6 +28,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
 
+  const staleBefore = new Date(Date.now() - 30 * 60 * 1000);
+  await prisma.notificationDelivery.updateMany({
+    where: { channel: "EMAIL", status: "PROCESSING", createdAt: { lt: staleBefore } },
+    data: { status: "FAILED", error: "Delivery worker stopped before recording a result. Review before retrying." },
+  });
+
   const deliveries = await prisma.$transaction(async (tx) => {
     const claimed = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
       SELECT "id"
@@ -74,8 +80,11 @@ export async function POST(request: NextRequest) {
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_SITE_URL;
     let destination: string | null = null;
     if (link && baseUrl) {
-      try { destination = new URL(link, baseUrl).toString(); }
-      catch { destination = null; }
+      try {
+        const appOrigin = new URL(baseUrl).origin;
+        const candidate = new URL(link, appOrigin);
+        if (candidate.origin === appOrigin) destination = candidate.toString();
+      } catch { destination = null; }
     }
     const text = [title, "", body, destination ? `Open Climento: ${destination}` : "", "", "You are receiving this email because notifications are enabled for your Climento account."].filter(Boolean).join("\n");
     const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#18263f"><h2>${escapeHtml(title)}</h2><p style="line-height:1.6">${escapeHtml(body)}</p>${destination ? `<p><a href="${escapeHtml(destination)}">Open Climento</a></p>` : ""}<p style="font-size:12px;color:#64748b">You are receiving this email because notifications are enabled for your Climento account.</p></div>`;
