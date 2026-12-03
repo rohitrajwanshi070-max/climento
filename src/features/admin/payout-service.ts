@@ -78,6 +78,7 @@ export async function queuePartnerPayout(adminId: string, commissionId: string):
           providerId: commission.providerId,
           agencyId: commission.agencyId,
           payoutAccountId: account.id,
+          reviewedById: adminId,
           amount,
           currency: "INR",
           status: "PENDING",
