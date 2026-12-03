@@ -14,7 +14,7 @@ type Result = { ok: true; reference?: string } | { ok: false; error: string };
 export async function getSupportTickets(userId: string, role: Role) {
   return prisma.supportTicket.findMany({
     where: isStaff(role) ? {} : { requesterId: userId },
-    orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
+    orderBy: [{ priority: "desc" }, { updatedAt: "desc" }],
     take: 100,
     select: {
       id: true, reference: true, subject: true, status: true, priority: true, createdAt: true, updatedAt: true,
