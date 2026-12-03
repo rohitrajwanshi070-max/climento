@@ -446,3 +446,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Network timeouts leave the reservation in PROCESSING without inventing a failure. A retry reuses the same idempotency key; if the gateway response cannot be matched to the reserved amount/currency/destination, the payout is placed ON_HOLD for manual reconciliation.
 - Signed Razorpay webhook processing now routes payout events through an idempotent reconciliation service. It matches gateway payout ID, exact INR amount, currency and fund-account ID before changing status; records audit metadata and partner notifications; and allows a reversal after PAID to move the payout to ON_HOLD.
 - Configuration: `RAZORPAYX_ACCOUNT_NUMBER` is optional at app boot and required only when an administrator initiates a live payout. Razorpay credentials and a webhook secret must be configured server-side, and RazorpayX requires the server egress IP to be allowlisted. Fund-account creation/verification and live gateway credentials still need to be provisioned and validated in the RazorpayX account before real transfers can work.
+
+
+### Partner payout bank onboarding
+- Added provider and agency-owner bank account registration from the earnings workspace. The server validates account number confirmation, IFSC format, verified mobile ownership and tenant ownership before creating a RazorpayX contact and bank fund account.
+- Full bank account number is sent directly to RazorpayX and is not stored in Climento. Climento stores only the gateway contact/fund-account references, holder name, IFSC and masked last four digits; fund account IDs are unique in the database.
+- New destinations remain unverified and cannot be selected for payout until a separate verification/review process sets `verifiedAt`. Account changes are intentionally locked after first submission to prevent silent destination swaps; support-assisted replacement is the next workflow.
