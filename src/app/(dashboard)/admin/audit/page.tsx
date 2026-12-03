@@ -40,6 +40,8 @@ export default async function AdminAuditPage() {
               || event.action.startsWith("verification.")
               || event.action.startsWith("messaging.")
               || event.action.startsWith("payment.refund.")
+              || event.action.startsWith("payout.")
+              || event.action.startsWith("payout_account.")
               || event.action === "platform.settings.update"
             ) ? (
               <details className="mt-4 rounded-xl bg-ivory/70 p-3">
