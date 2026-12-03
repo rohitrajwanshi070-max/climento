@@ -27,3 +27,9 @@ export const disputeMessageSchema = z.object({
 });
 
 export type DisputeMessageInput = z.infer<typeof disputeMessageSchema>;
+
+
+export const reconcileDisputeFinancialsSchema = z.object({
+  disputeId: z.string().trim().min(1).max(64),
+  note: z.string().trim().min(20).max(2000),
+});
