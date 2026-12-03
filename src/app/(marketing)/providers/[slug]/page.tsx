@@ -158,7 +158,7 @@ export default async function ProviderProfilePage({ params }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-ivory">\n      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredProfile).replace(/</g, "\\\\u003c") }} />
+    <div className="min-h-screen bg-ivory">\n      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredProfile).replace(/</g, "\\u003c") }} />
       <section className="relative overflow-hidden bg-midnight-deep text-white">
         {provider.coverImageUrl ? (
           <div aria-hidden="true" className="absolute inset-0 bg-cover bg-center opacity-25" style={{ backgroundImage: `url("${provider.coverImageUrl}")` }} />
