@@ -41,5 +41,5 @@ export async function initiatePartnerPayoutAction(_state: FormState, formData: F
   revalidatePath("/provider/earnings");
   revalidatePath("/agency/earnings");
   revalidatePath("/notifications");
-  return { success: result.status === "PAID" ? "RazorpayX confirmed this payout as paid." : "Payout request accepted or already submitted. Final status will be reconciled from signed RazorpayX webhooks." };
+  return { success: result.status === "PAID" ? "RazorpayX confirmed this payout as paid." : result.status === "FAILED" ? "RazorpayX reported payout failure. Review the gateway reason; no automatic retry was started." : "Payout request accepted or already submitted. Final status will be reconciled from signed RazorpayX webhooks." };
 }
