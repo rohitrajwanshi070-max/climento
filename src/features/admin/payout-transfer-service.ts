@@ -114,10 +114,13 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
         throw new Error("Payout amount exceeds the safe integer range supported by the gateway. Manual financial review is required.");
       }
 
-      await tx.payout.updateMany({
+      const reserved = await tx.payout.updateMany({
         where: { id: payout.id, status: { in: ["PENDING", "PROCESSING"] }, gatewayPayoutId: null },
         data: { status: "PROCESSING", failureReason: null },
       });
+      if (reserved.count !== 1) {
+        throw new Error("Payout reservation changed before transfer. No gateway request was sent.");
+      }
       return {
         alreadySent: false as const,
         id: payout.id,
