@@ -413,6 +413,27 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
             },
           });
           if (processed) {
+            // Keep the booking aggregate aligned with net captured funds.
+            // Booking is locked above; this guarded decrement is atomic with the
+            // payment/refund/ledger transition and cannot be replayed twice.
+            const bookingPaid = await tx.booking.findUnique({
+              where: { id: lockedRefund.bookingId },
+              select: { amountPaid: true },
+            });
+            if (!bookingPaid || !canApplyBookingRefund({
+              bookingAmountPaid: bookingPaid.amountPaid.toString(),
+              refundAmount: lockedRefund.amount.toString(),
+            })) {
+              throw new Error("Refund amount exceeds the booking recorded captured balance. Manual financial review is required.");
+            }
+            const adjustedBooking = await tx.booking.updateMany({
+              where: { id: lockedRefund.bookingId, amountPaid: { gte: lockedRefund.amount } },
+              data: { amountPaid: { decrement: lockedRefund.amount } },
+            });
+            if (adjustedBooking.count !== 1) {
+              throw new Error("Booking paid balance changed while refund was being reconciled. Manual financial review is required.");
+            }
+
             await postLedgerMovement(tx, {
               sourceType: "REFUND_PROCESSED",
               sourceId: lockedRefund.id,

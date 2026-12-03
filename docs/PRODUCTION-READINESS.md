@@ -87,3 +87,8 @@ The desktop/mobile browser suite also checks global COOP, Origin-Agent-Cluster a
 - Payment reconciliation groups ledger movements by `(sourceType, sourceId)` and flags duplicate immutable source references for capture or processed-refund records.
 - Regression tests cover duplicate source references and refund movement account/direction mismatches.
 - Production verification must still include parallel acceptance requests against overlapping but non-identical calendar rows, and gateway-to-bank settlement reconciliation using real merchant reports.
+
+
+## 8. Refund-to-booking balance consistency
+
+When Razorpay confirms a refund, the webhook transaction now reduces `Booking.amountPaid` by that exact amount alongside the Payment refund total and ledger reversal. The operation checks the locked booking balance and fails closed if the refund would underflow it. This is necessary because deposit/balance calculations use the booking aggregate. Validate this behavior in Razorpay test mode with partial, full, duplicate and concurrent refund webhooks before enabling live refunds.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isBookingFullyRefunded } from "@/lib/refund-reconciliation";
+import { canApplyBookingRefund, isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 
 describe("isBookingFullyRefunded", () => {
   it("requires every captured deposit and balance payment to be fully refunded", () => {
@@ -38,5 +38,18 @@ describe("isBookingFullyRefunded", () => {
       capturedPayments: [{ amount: 10000n, amountRefunded: 10001n }],
       pendingRefundCount: 0,
     })).toBe(false);
+  });
+});
+
+
+describe("booking paid balance after confirmed refunds", () => {
+  it("allows a refund up to the recorded captured amount", () => {
+    expect(canApplyBookingRefund({ bookingAmountPaid: "1000.00", refundAmount: "250.00" })).toBe(true);
+    expect(canApplyBookingRefund({ bookingAmountPaid: "250.00", refundAmount: "250.00" })).toBe(true);
+  });
+  it("rejects over-refunds and zero or negative refund values", () => {
+    expect(canApplyBookingRefund({ bookingAmountPaid: "100.00", refundAmount: "100.01" })).toBe(false);
+    expect(canApplyBookingRefund({ bookingAmountPaid: "100.00", refundAmount: "0.00" })).toBe(false);
+    expect(canApplyBookingRefund({ bookingAmountPaid: "100.00", refundAmount: "-1.00" })).toBe(false);
   });
 });

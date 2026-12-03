@@ -1,4 +1,12 @@
-import type { Paise } from "@/lib/money";
+import { parseRupees, type Paise } from "@/lib/money";
+
+/** Booking.amountPaid must track net captured funds after each confirmed refund. */
+export function canApplyBookingRefund(input: { bookingAmountPaid: string; refundAmount: string }): boolean {
+  const paid = parseRupees(input.bookingAmountPaid);
+  const refund = parseRupees(input.refundAmount);
+  return refund > 0n && paid >= refund;
+}
+
 
 export function isBookingFullyRefunded(input: {
   capturedPayments: Array<{ amount: Paise; amountRefunded: Paise }>;

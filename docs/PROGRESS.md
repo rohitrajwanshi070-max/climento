@@ -399,3 +399,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Payment ledger reconciliation now groups entries by immutable source reference and explicitly reports duplicate capture/refund source postings rather than silently overwriting duplicates in a Map.
 - Added regression tests for duplicate capture sources, duplicate refund sources and incorrect refund ledger direction/account movements.
 - These controls strengthen transactional booking integrity and internal accounting diagnostics. They do not authorize live partner transfers or replace gateway-to-bank settlement reconciliation.
+
+
+### Booking paid-balance refund reconciliation (3 Dec 2026)
+- A signed, validated Razorpay refund.processed webhook now decrements Booking.amountPaid by the exact refund amount in the same database transaction as refund status, Payment.amountRefunded and the immutable refund ledger posting.
+- The booking aggregate is locked and checked against the refund amount; underflow or inconsistent balances abort the entire transaction for manual review. Duplicate/failed webhook deliveries do not decrement the balance again.
+- Added exact integer-paise helper tests for valid, full, zero, negative and over-refund cases.
+- This keeps booking due-balance calculations aligned with net captured funds. It does not itself decide a cancellation policy or issue a refund without an authorized admin reservation and a confirmed gateway event.
