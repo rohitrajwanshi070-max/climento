@@ -29,6 +29,7 @@ export async function getRecentFraudSignals() {
           "messaging.off_platform_edit_blocked",
           "dispute.off_platform_contact_blocked",
           "payout.gateway_response_mismatch",
+          "payment.refund.gateway_failed",
         ],
       },
     },
