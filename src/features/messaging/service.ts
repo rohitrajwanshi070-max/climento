@@ -3,6 +3,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
+import { detectOffPlatformContact } from "@/lib/off-platform-contact";
 import type { SendBookingMessageInput } from "./schemas";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -144,6 +145,26 @@ export async function sendBookingMessage(userId: string, input: SendBookingMessa
       if (!participant) return { ok: false as const, error: "You do not have access to this conversation." };
 
       const body = input.body.trim();
+      const offPlatformSignals = detectOffPlatformContact(body);
+      if (offPlatformSignals.length > 0) {
+        await tx.auditLog.create({
+          data: {
+            actorId: userId,
+            action: "messaging.off_platform_blocked",
+            entityType: "BookingConversation",
+            entityId: conversation.id,
+            metadata: {
+              bookingId: input.bookingId,
+              bookingReference: access.booking.reference,
+              signals: offPlatformSignals,
+            },
+          },
+        });
+        return {
+          ok: false as const,
+          error: "For payment safety, don't share phone numbers, email addresses, UPI IDs or request direct payments in booking chat. Keep booking communication and payments on Climento.",
+        };
+      }
       const message = await tx.message.create({
         data: { conversationId: conversation.id, senderId: userId, body },
         select: { id: true },
