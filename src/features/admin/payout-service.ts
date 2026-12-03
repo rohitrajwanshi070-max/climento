@@ -67,7 +67,7 @@ export async function queuePartnerPayout(adminId: string, commissionId: string):
         capturedNetAmount: toDecimalString(capturedNet),
         hasVerifiedDestination: true,
         hasValidCompletionAllocation: validAllocation,
-        hasOpenDispute: commission.booking.disputes.length > 0,
+        hasDisputeHold: commission.booking.disputes.length > 0,
         hasPendingRefund: commission.booking.refunds.length > 0,
       });
       if (!eligibility.eligible) return { ok: false as const, error: eligibility.reason ?? "This payable failed payout eligibility checks." };
