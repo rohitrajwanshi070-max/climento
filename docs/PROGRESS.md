@@ -406,3 +406,5 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - The booking aggregate is locked and checked against the refund amount; underflow or inconsistent balances abort the entire transaction for manual review. Duplicate/failed webhook deliveries do not decrement the balance again.
 - Added exact integer-paise helper tests for valid, full, zero, negative and over-refund cases.
 - This keeps booking due-balance calculations aligned with net captured funds. It does not itself decide a cancellation policy or issue a refund without an authorized admin reservation and a confirmed gateway event.
+
+- Follow-up: confirmed bookings whose deposit was reduced by a verified refund can now pay the exact remaining deposit shortfall before the balance is offered; regression coverage added.

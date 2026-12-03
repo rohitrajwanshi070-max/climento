@@ -11,6 +11,11 @@ describe("booking payment plan", () => {
       .toEqual({ kind: "DEPOSIT", amount: 20000n });
   });
 
+  it("allows a confirmed booking to top up a deposit reduced by a processed refund", () => {
+    expect(getBookingPaymentPlan({ status: "CONFIRMED", ...amounts, amountPaid: 20000n }))
+      .toEqual({ kind: "DEPOSIT", amount: 10000n });
+  });
+
   it("collects the remaining package balance only after deposit confirmation", () => {
     expect(getBookingPaymentPlan({ status: "CONFIRMED", ...amounts, amountPaid: 30000n }))
       .toEqual({ kind: "BALANCE", amount: 70000n });

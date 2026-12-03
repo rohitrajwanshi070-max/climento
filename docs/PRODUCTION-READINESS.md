@@ -92,3 +92,5 @@ The desktop/mobile browser suite also checks global COOP, Origin-Agent-Cluster a
 ## 8. Refund-to-booking balance consistency
 
 When Razorpay confirms a refund, the webhook transaction now reduces `Booking.amountPaid` by that exact amount alongside the Payment refund total and ledger reversal. The operation checks the locked booking balance and fails closed if the refund would underflow it. This is necessary because deposit/balance calculations use the booking aggregate. Validate this behavior in Razorpay test mode with partial, full, duplicate and concurrent refund webhooks before enabling live refunds.
+
+- The payment plan permits an exact deposit top-up after a verified partial refund reduces `Booking.amountPaid` below the agreed deposit. Recheck this path in gateway test mode.

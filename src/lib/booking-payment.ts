@@ -13,7 +13,10 @@ export function getBookingPaymentPlan(input: {
     return null;
   }
 
-  if (status === "ACCEPTED") {
+  // A confirmed booking can become short of its agreed deposit if a verified
+  // partial refund is later processed. Allow the customer to top up that exact
+  // deposit shortfall before collecting any balance.
+  if (status === "ACCEPTED" || (status === "CONFIRMED" && amountPaid < depositAmount)) {
     const amount = depositAmount - amountPaid;
     return amount > 0n ? { kind: "DEPOSIT", amount } : null;
   }
