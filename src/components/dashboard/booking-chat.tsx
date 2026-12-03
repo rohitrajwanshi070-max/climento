@@ -7,9 +7,9 @@ import { useActionState } from "react";
 import { ArrowLeft, MessageCircle, Send } from "lucide-react";
 import { FormAlert } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
-import { sendBookingMessageAction, loadOlderBookingMessagesAction } from "@/features/messaging/actions";
+import { sendBookingMessageAction, loadOlderBookingMessagesAction, editBookingMessageAction, deleteBookingMessageAction } from "@/features/messaging/actions";
 
-type ChatMessage = { id: string; body: string; createdAt: Date; senderId: string; sender: { name: string } };
+type ChatMessage = { id: string; body: string; createdAt: Date; editedAt?: Date | null; deletedAt?: Date | null; senderId: string; sender: { name: string } };
 type ChatData = {
   booking: { id: string; reference: string; eventName: string | null; serviceTitle: string; customerName: string; professionalName: string };
   currentUserId: string;
@@ -99,7 +99,7 @@ export function BookingChat({ data, backHref }: { data: ChatData; backHref: stri
                 <div className="max-w-[88%] sm:max-w-[75%]">
                   <article className={`rounded-2xl px-4 py-3 shadow-sm ${own ? "rounded-br-md bg-midnight text-white" : "rounded-bl-md border border-midnight/10 bg-white text-midnight"}`}>
                     <p className={`text-[11px] font-bold ${own ? "text-white/70" : "text-peach-deep"}`}>{own ? "You" : message.sender.name}</p>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>\n                    {own && !message.deletedAt && Date.now() - new Date(message.createdAt).getTime() <= 15 * 60 * 1000 ? <div className="mt-2 flex justify-end gap-3 text-[10px]"><button type="button" className={own ? "text-white/70 underline" : "text-slate-500 underline"} onClick={async () => { const body = window.prompt("Edit your message", message.body); if (body === null || body.trim() === message.body) return; const result = await editBookingMessageAction(message.id, body); if (!result.ok) window.alert(result.error); else router.refresh(); }}>Edit</button><button type="button" className={own ? "text-white/70 underline" : "text-slate-500 underline"} onClick={async () => { if (!window.confirm("Delete this message? The deletion will remain visible in the conversation.")) return; const result = await deleteBookingMessageAction(message.id); if (!result.ok) window.alert(result.error); else router.refresh(); }}>Delete</button></div> : null}\n                    {message.editedAt && !message.deletedAt ? <p className={`mt-1 text-right text-[10px] ${own ? "text-white/50" : "text-slate-400"}`}>Edited</p> : null}
                     <p className={`mt-2 text-right text-[10px] ${own ? "text-white/60" : "text-slate-400"}`}>{timeLabel(message.createdAt)}</p>
                   </article>
                   {latestOwnMessage ? <p className="mt-1 text-right text-[10px] text-slate-500">{data.readBy.length ? `Seen by ${data.readBy.join(", ")}` : "Sent"}</p> : null}
@@ -118,7 +118,7 @@ export function BookingChat({ data, backHref }: { data: ChatData; backHref: stri
             <textarea id="booking-chat-message" name="body" required maxLength={4000} rows={2} placeholder="Write a message..." className="min-h-12 min-w-0 flex-1 resize-y rounded-2xl border border-midnight/15 bg-white px-4 py-3 text-sm text-midnight outline-none transition focus:border-peach-deep focus:ring-2 focus:ring-peach/30" />
             <button type="submit" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-midnight px-5 text-sm font-bold text-white transition hover:bg-midnight/90 disabled:cursor-not-allowed disabled:opacity-50" disabled={isSending} aria-busy={isSending}><Send className="mr-2 inline h-4 w-4" />{isSending ? "Sending..." : "Send"}</button>
           </form>
-          <p className="mt-2 text-[11px] text-slate-400">Maximum 4,000 characters per message.</p>
+          <p className="mt-2 text-[11px] text-slate-400">Maximum 4,000 characters per message. Messages can be edited or deleted for 15 minutes; deletions remain in the conversation record.</p>
         </div>
       </section>
     </div>
