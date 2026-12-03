@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
  * explicitly initiated by an authorized administrator.
  */
 export async function getAdminPayoutOverview() {
-  const [commissions, payouts] = await Promise.all([
+  const [commissions, payouts, pendingPayoutAccounts] = await Promise.all([
     prisma.commission.findMany({
       where: {
         status: "ACCRUED",
@@ -65,6 +65,16 @@ export async function getAdminPayoutOverview() {
             refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { id: true } },
           },
         },
+      },
+    }),
+    prisma.payoutAccount.findMany({
+      where: { verifiedAt: null, gatewayFundAccountId: { not: null } },
+      orderBy: { createdAt: "asc" },
+      take: 100,
+      select: {
+        id: true, label: true, accountHolderName: true, maskedDestination: true, ifsc: true, gatewayFundAccountId: true, gatewayContactId: true, createdAt: true,
+        provider: { select: { displayName: true, user: { select: { name: true, email: true } } } },
+        agency: { select: { name: true, owner: { select: { name: true, email: true } } } },
       },
     }),
     prisma.payout.findMany({
@@ -206,6 +216,12 @@ export async function getAdminPayoutOverview() {
       accruedAmount: toDecimalString(eligible.reduce((sum, item) => sum + parseRupees(item.netAmount), 0n)),
     },
     partnerBalances,
+    pendingPayoutAccounts: pendingPayoutAccounts.map((account) => ({
+      ...account,
+      partnerName: account.provider?.displayName ?? account.agency?.name ?? "Unknown partner",
+      partnerContact: account.provider?.user ?? account.agency?.owner ?? null,
+      partnerType: account.provider ? "PROVIDER" as const : "AGENCY" as const,
+    })),
     eligible,
     payouts: payouts.map((payout) => ({
       ...payout,
