@@ -408,3 +408,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - This keeps booking due-balance calculations aligned with net captured funds. It does not itself decide a cancellation policy or issue a refund without an authorized admin reservation and a confirmed gateway event.
 
 - Follow-up: confirmed bookings whose deposit was reduced by a verified refund can now pay the exact remaining deposit shortfall before the balance is offered; regression coverage added.
+
+
+### Confirmed-booking deposit top-up UI
+- Customer booking details now exposes the deposit checkout for both ACCEPTED bookings and CONFIRMED bookings whose net paid amount has fallen below the deposit after a verified refund.
+- The server remains authoritative: payment order creation recalculates the exact due amount under the booking lock, and capture revalidates the current booking balance before recording funds.
