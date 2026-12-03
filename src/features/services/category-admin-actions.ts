@@ -31,7 +31,7 @@ export async function createCategoryAction(_previous: FormState, formData: FormD
 
 export async function updateCategoryFlagAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) { if (error instanceof RateLimitedError) throw new Error("Too many catalogue updates. Please wait and try again."); console.error("[shared-rate-limit] Category administration blocked"); throw new Error("This action is temporarily unavailable. Please try again shortly."); }
   const parsed = updateCategoryFlagsSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Invalid category update.");
