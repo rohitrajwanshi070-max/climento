@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { assertSession } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { getEnv, requireEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { isSameOriginRequest } from "@/lib/security/origin";
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
   try {
     const session = await assertSession(["PROVIDER"]);
-    enforceRateLimit("account", session.user.id);
+    await enforceSharedRateLimit("account", session.user.id);
     const body = await readJsonBody(request, 2_048) as { portfolioId?: unknown; resourceType?: unknown } | null;
     if (!body || typeof body.portfolioId !== "string" || body.portfolioId.length < 1 || body.portfolioId.length > 64 ||
       !["image", "video"].includes(typeof body.resourceType === "string" ? body.resourceType : "")) {
