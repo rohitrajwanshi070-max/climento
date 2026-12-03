@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { depositFor, parsePercentToBps, parseRupees, splitCommission, toDecimalString } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
+import { evaluateBookingAbuse } from "@/lib/booking-abuse";
 import type { BookingRequestInput } from "./schemas";
 
 type BookingResult = { ok: true; reference: string } | { ok: false; error: string };
@@ -27,7 +28,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
     return await prisma.$transaction(async (tx) => {
       const customer = await tx.customer.findUnique({
         where: { userId },
-        select: { id: true, user: { select: { status: true, emailVerifiedAt: true } } },
+        select: { id: true, user: { select: { id: true, status: true, emailVerifiedAt: true } } },
       });
       if (!customer || customer.user.status !== "ACTIVE" || !customer.user.emailVerifiedAt) {
         return { ok: false as const, error: "Please verify your email and activate your customer account before booking." };
@@ -59,6 +60,56 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
       });
       if (!packageRecord?.service.providerId || !packageRecord.service.provider) {
         return { ok: false as const, error: "This package is no longer available. Refresh the professional's page and try another package." };
+      }
+
+      // Booking abuse controls: prevent self-dealing, duplicate requests for the
+      // same slot and high-volume pending-request bursts before creating a record.
+      const recentWindow = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const [recentPendingRequests, duplicateActiveSlot] = await Promise.all([
+        tx.booking.count({
+          where: {
+            customerId: customer.id,
+            status: "PENDING",
+            createdAt: { gte: recentWindow },
+          },
+        }),
+        tx.booking.findFirst({
+          where: {
+            customerId: customer.id,
+            providerId: packageRecord.service.providerId,
+            startAt: { gte: new Date(Date.now() - 60 * 60 * 1000), lt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000) },
+            status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
+          },
+          select: { id: true },
+        }),
+      ]);
+      const abuseDecision = evaluateBookingAbuse({
+        customerUserId: customer.user.id,
+        providerUserId: packageRecord.service.provider.userId,
+        recentPendingRequests,
+        duplicateActiveSlot: Boolean(duplicateActiveSlot),
+      });
+      if (abuseDecision.blocked) {
+        await tx.auditLog.create({
+          data: {
+            actorId: userId,
+            action: "booking.abuse.blocked",
+            entityType: "BookingRequest",
+            metadata: {
+              serviceId: packageRecord.service.id,
+              providerId: packageRecord.service.providerId,
+              signals: abuseDecision.signals,
+              recentPendingRequests,
+            },
+          },
+        });
+        if (abuseDecision.signals.includes("SELF_BOOKING")) {
+          return { ok: false as const, error: "You cannot book your own professional account." };
+        }
+        if (abuseDecision.signals.includes("BURST_REQUESTS")) {
+          return { ok: false as const, error: "You have too many pending booking requests. Wait for existing requests to be resolved before creating another." };
+        }
+        return { ok: false as const, error: "You already have an active request with this professional. Open your existing booking instead of creating a duplicate." };
       }
 
       // Serialize calendar creation with booking requests for this provider.
