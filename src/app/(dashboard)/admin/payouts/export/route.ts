@@ -16,6 +16,11 @@ export async function GET(): Promise<Response> {
       "ACCRUED", item.reference, item.partnerType, item.partnerName, item.grossAmount, item.commissionAmount, item.capturedNetAmount, item.netAmount, item.eligible ? "READY_FOR_REVIEW" : "NEEDS_ATTENTION", item.reason, item.payoutDestinations.map((account) => account.maskedDestination).join(" | "),
     ]),
     [],
+    ["Partner balance summary", "Partner type", "Partner", "Booking allocations", "Ready count", "Held count", "Ready amount INR", "Held amount INR"],
+    ...data.partnerBalances.map((partner) => [
+      "PARTNER_BALANCE", partner.partnerType, partner.partnerName, partner.bookingCount, partner.readyCount, partner.heldCount, partner.readyAmount, partner.heldAmount,
+    ]),
+    [],
     ["Payout history", "Payout ID", "Partner", "Amount INR", "Currency", "Status", "Masked destination", "Created at", "Processed at", "Gateway payout reference", "Failure reason"],
     ...data.payouts.map((payout) => [
       "RECORDED_PAYOUT", payout.id, payout.partnerName, payout.amount, payout.currency, payout.status, payout.destination, payout.createdAt.toISOString(), payout.processedAt?.toISOString() ?? null, payout.gatewayPayoutId, payout.failureReason,
