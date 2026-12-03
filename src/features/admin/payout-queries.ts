@@ -16,8 +16,6 @@ export async function getAdminPayoutOverview() {
         booking: {
           status: "COMPLETED",
           payoutItem: null,
-          disputes: { none: { status: { in: ["OPEN", "UNDER_REVIEW"] } } },
-          refunds: { none: { status: { in: ["PENDING", "PROCESSING"] } } },
         },
       },
       orderBy: { createdAt: "asc" },
@@ -63,6 +61,8 @@ export async function getAdminPayoutOverview() {
               where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } },
               select: { amount: true, amountRefunded: true },
             },
+            disputes: { where: { status: { in: ["OPEN", "UNDER_REVIEW"] } }, select: { id: true } },
+            refunds: { where: { status: { in: ["PENDING", "PROCESSING"] } }, select: { id: true } },
           },
         },
       },
@@ -132,6 +132,8 @@ export async function getAdminPayoutOverview() {
       capturedNetAmount: toDecimalString(capturedNet),
       hasVerifiedDestination: accounts.length > 0,
       hasValidCompletionAllocation,
+      hasOpenDispute: commission.booking.disputes.length > 0,
+      hasPendingRefund: commission.booking.refunds.length > 0,
     });
     return {
       id: commission.id,
