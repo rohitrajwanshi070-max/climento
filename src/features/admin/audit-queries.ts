@@ -28,6 +28,7 @@ export async function getRecentFraudSignals() {
           "payment.checkout_rate_limited",
           "messaging.off_platform_edit_blocked",
           "dispute.off_platform_contact_blocked",
+          "payout.gateway_response_mismatch",
         ],
       },
     },
