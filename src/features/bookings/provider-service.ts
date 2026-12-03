@@ -72,6 +72,10 @@ export async function decideProviderBooking(
           body: "The professional could not accept your requested time. You can explore other available professionals.",
           link: `/customer/bookings/${initialBooking.id}`,
         });
+        await tx.auditLog.create({ data: {
+          actorId: userId, action: "booking.provider.reject", entityType: "Booking", entityId: current.id,
+          metadata: { fromStatus: "PENDING", toStatus: "REJECTED", providerId: initialBooking.providerId },
+        } });
         return { ok: true as const };
       }
 
@@ -208,6 +212,10 @@ export async function decideProviderBooking(
         body: "The professional accepted your request. Check your booking details for the next steps.",
         link: `/customer/bookings/${booking.id}`,
       });
+      await tx.auditLog.create({ data: {
+        actorId: userId, action: "booking.provider.accept", entityType: "Booking", entityId: booking.id,
+        metadata: { fromStatus: "PENDING", toStatus: "ACCEPTED", providerId: booking.providerId, availabilityId: slot.id, rejectedCompetingRequests: competingRequests.length },
+      } });
 
       return { ok: true as const };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
