@@ -44,3 +44,15 @@ export async function markAllNotificationsReadAction(): Promise<void> {
   });
   revalidatePath("/notifications");
 }
+
+
+/** Permanently removes only this user's notifications that have already been read. */
+export async function clearReadNotificationsAction(): Promise<void> {
+  const user = await getRateLimitedUser();
+  if (!user) return;
+
+  await prisma.notification.deleteMany({
+    where: { userId: user.id, readAt: { not: null } },
+  });
+  revalidatePath("/notifications");
+}

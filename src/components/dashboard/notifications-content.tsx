@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Bell, Check, CheckCheck, Clock3, Inbox } from "lucide-react";
-import { markAllNotificationsReadAction, markNotificationReadAction } from "@/features/notifications/actions";
+import { clearReadNotificationsAction, markAllNotificationsReadAction, markNotificationReadAction } from "@/features/notifications/actions";
 
 type NotificationItem = {
   id: string;
@@ -53,13 +53,22 @@ export function NotificationsContent({
             {unreadCount ? `${unreadCount} unread update${unreadCount === 1 ? "" : "s"}` : "You are all caught up."}
           </p>
         </div>
-        {unreadCount > 0 ? (
-          <form action={markAllNotificationsReadAction}>
-            <button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-midnight px-4 text-sm font-bold text-white transition hover:bg-midnight-raised">
-              <CheckCheck className="h-4 w-4" aria-hidden="true" /> Mark all as read
-            </button>
-          </form>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {unreadCount > 0 ? (
+            <form action={markAllNotificationsReadAction}>
+              <button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-midnight px-4 text-sm font-bold text-white transition hover:bg-midnight-raised">
+                <CheckCheck className="h-4 w-4" aria-hidden="true" /> Mark all as read
+              </button>
+            </form>
+          ) : null}
+          {notifications.some((item) => item.readAt) ? (
+            <form action={clearReadNotificationsAction}>
+              <button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-midnight/15 bg-white px-4 text-sm font-bold text-slate-700 transition hover:bg-ivory">
+                Clear read
+              </button>
+            </form>
+          ) : null}
+        </div>
       </section>
 
       <section className="flex flex-wrap items-center justify-between gap-3">
