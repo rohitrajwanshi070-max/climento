@@ -1173,8 +1173,8 @@ model PayoutAccount {
   agency   Agency?   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   payouts  Payout[]
 
-  @@index([providerId])
-  @@index([agencyId])
+  @@unique([providerId])
+  @@unique([agencyId])
 }
 
 model Payout {
