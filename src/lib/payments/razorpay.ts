@@ -59,6 +59,20 @@ export function fetchRazorpayPayment(paymentId: string) {
   return razorpayRequest<RazorpayPaymentResponse>(`payments/${encodeURIComponent(paymentId)}`, { method: "GET" });
 }
 
+export function createRazorpayContact(input: { name: string; email: string; contact: string; referenceId: string }) {
+  return razorpayRequest<{ id: string }>("contacts", {
+    method: "POST",
+    body: JSON.stringify({ name: input.name.slice(0, 100), email: input.email, contact: input.contact, type: "vendor", reference_id: input.referenceId.slice(0, 40), notes: { platform: "Climento" } }),
+  });
+}
+
+export function createRazorpayBankFundAccount(input: { contactId: string; name: string; ifsc: string; accountNumber: string }) {
+  return razorpayRequest<{ id: string; entity: string; contact_id: string; account_type: string }>("fund_accounts", {
+    method: "POST",
+    body: JSON.stringify({ contact_id: input.contactId, account_type: "bank_account", bank_account: { name: input.name.slice(0, 100), ifsc: input.ifsc.toUpperCase(), account_number: input.accountNumber } }),
+  });
+}
+
 export function createRazorpayXPayout(input: {
   idempotencyKey: string;
   fundAccountId: string;
