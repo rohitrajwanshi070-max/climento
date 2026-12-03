@@ -17,3 +17,29 @@ export async function getRecentAuditEvents() {
     },
   });
 }
+
+export async function getRecentFraudSignals() {
+  return prisma.auditLog.findMany({
+    where: {
+      action: {
+        in: [
+          "booking.abuse.blocked",
+          "messaging.off_platform_blocked",
+          "payment.checkout_rate_limited",
+        ],
+      },
+    },
+    take: 100,
+    orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      action: true,
+      entityType: true,
+      entityId: true,
+      metadata: true,
+      ipAddress: true,
+      createdAt: true,
+      actor: { select: { name: true, email: true, role: true } },
+    },
+  });
+}
