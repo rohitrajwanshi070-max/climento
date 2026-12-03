@@ -575,3 +575,12 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - **Remaining rollout:** messaging and other feature-specific synchronous limiter call sites still need migration. Add route-level concurrency/failure tests and configure Redis only in local/CI/hosting secret stores; never commit credentials.
 - Invoice lifecycle: a fully captured booking now creates one transactionally idempotent invoice draft; admins can review drafts at `/admin/invoices`, and customers can see draft status on their booking receipt. Drafts remain explicitly non-tax documents pending billing/GST review and formal issuance.
 - Additional endpoint hardening: customer calendar exports are account-rate-limited, and public location autocomplete now uses the shared rate limiter with 429 retry guidance and fail-closed behavior when shared infrastructure is unavailable.
+
+
+### Booking chat, dispute and support integrity hardening (3 Dec 2026)
+- Booking participants can edit or soft-delete their own chat messages within 15 minutes. The conversation retains deleted-message tombstones, and edit/delete actions are audit logged.
+- Message mutations recheck current booking conversation access inside the transaction and fail closed if shared rate-limit infrastructure is unavailable.
+- Off-platform contact/payment signals are blocked and audit logged in dispute opening descriptions, dispute replies, support ticket creation and support replies.
+- Support replies and admin status/priority changes serialize on the ticket row to prevent reply/close races. Admin status and priority changes are audit logged and notify the requester.
+- Added admin priority controls (Low, Normal, High, Urgent), and urgent/high priority tickets are surfaced more prominently in the support inbox.
+- These controls reduce common abuse paths but cannot guarantee that users will never exchange contact details through images, obfuscated text or external channels. Human review and operational dispute handling remain necessary.
