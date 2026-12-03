@@ -27,10 +27,10 @@ describe("evaluatePayoutEligibility", () => {
     });
   });
 
-  it("blocks partner payable while a booking dispute is active", () => {
+  it("blocks partner payable while a booking dispute is active or resolved for the customer", () => {
     expect(evaluatePayoutEligibility({ ...valid, hasOpenDispute: true })).toMatchObject({
       eligible: false,
-      reason: "An active booking dispute places this partner payable on hold.",
+      reason: "An active dispute or a customer-favour resolution places this partner payable on hold until the financial outcome is reconciled.",
     });
   });
 
