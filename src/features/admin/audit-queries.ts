@@ -26,6 +26,8 @@ export async function getRecentFraudSignals() {
           "booking.abuse.blocked",
           "messaging.off_platform_blocked",
           "payment.checkout_rate_limited",
+          "messaging.off_platform_edit_blocked",
+          "dispute.off_platform_contact_blocked",
         ],
       },
     },
