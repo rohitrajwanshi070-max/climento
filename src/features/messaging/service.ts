@@ -203,3 +203,46 @@ export async function sendBookingMessage(userId: string, input: SendBookingMessa
     return { ok: false, error: "We couldn't send your message. Please try again." };
   }
 }
+
+
+export async function editBookingMessage(userId: string, messageId: string, body: string): Promise<Result> {
+  const clean = body.trim();
+  if (!clean || clean.length > 4000) return { ok: false, error: "Messages must contain 1–4,000 characters." };
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const message = await tx.message.findFirst({
+        where: { id: messageId, senderId: userId, deletedAt: null },
+        select: { id: true, body: true, createdAt: true, conversation: { select: { id: true, bookingId: true } } },
+      });
+      if (!message) return { ok: false as const, error: "Message not found or you cannot edit it." };
+      if (Date.now() - message.createdAt.getTime() > 15 * 60 * 1000) return { ok: false as const, error: "Messages can only be edited within 15 minutes of sending." };
+      const signals = detectOffPlatformContact(clean);
+      if (signals.length) return { ok: false as const, error: "Contact details and direct-payment requests are not allowed in booking chat." };
+      await tx.message.update({ where: { id: message.id }, data: { body: clean, editedAt: new Date() } });
+      await tx.auditLog.create({ data: { actorId: userId, action: "messaging.message_edited", entityType: "Message", entityId: message.id, metadata: { bookingId: message.conversation.bookingId } } });
+      return { ok: true as const };
+    });
+  } catch (error) {
+    console.error("[messaging] editing message failed", error);
+    return { ok: false, error: "We couldn't edit this message. Please try again." };
+  }
+}
+
+export async function deleteBookingMessage(userId: string, messageId: string): Promise<Result> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const message = await tx.message.findFirst({
+        where: { id: messageId, senderId: userId, deletedAt: null },
+        select: { id: true, createdAt: true, conversation: { select: { id: true, bookingId: true } } },
+      });
+      if (!message) return { ok: false as const, error: "Message not found or you cannot delete it." };
+      if (Date.now() - message.createdAt.getTime() > 15 * 60 * 1000) return { ok: false as const, error: "Messages can only be deleted within 15 minutes of sending." };
+      await tx.message.update({ where: { id: message.id }, data: { body: "This message was deleted.", deletedAt: new Date() } });
+      await tx.auditLog.create({ data: { actorId: userId, action: "messaging.message_deleted", entityType: "Message", entityId: message.id, metadata: { bookingId: message.conversation.bookingId } } });
+      return { ok: true as const };
+    });
+  } catch (error) {
+    console.error("[messaging] deleting message failed", error);
+    return { ok: false, error: "We couldn't delete this message. Please try again." };
+  }
+}
