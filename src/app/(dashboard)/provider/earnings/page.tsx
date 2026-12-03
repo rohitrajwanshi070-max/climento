@@ -61,10 +61,12 @@ export default async function ProviderEarningsPage() {
 
           <section className="space-y-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <div><h2 className="font-display text-xl font-extrabold text-midnight">Completed booking earnings</h2><p className="mt-1 text-sm text-slate-600">Download up to 5,000 recent financial allocations for your own records.</p></div>
+              <div>
+                <h2 className="font-display text-xl font-extrabold text-midnight">Completed booking earnings</h2>
+                <p className="mt-1 text-sm text-slate-600">Latest 50 booking allocations. Amounts use saved booking and commission records.</p>
+                <p className="mt-1 text-xs text-slate-500">Download up to 5,000 recent financial allocations for your own records.</p>
+              </div>
               <a href="/provider/earnings/export" className="inline-flex min-h-10 items-center rounded-full bg-midnight px-4 text-sm font-bold text-white hover:bg-midnight-raised">Export CSV</a>
-            </div>
-              <p className="mt-1 text-sm text-slate-600">Latest 50 booking allocations. Amounts are calculated from the saved booking and commission records.</p>
             </div>
             {data.commissions.length ? data.commissions.map((item) => (
               <article key={item.id} className="rounded-2xl border border-midnight/10 bg-white p-5">
