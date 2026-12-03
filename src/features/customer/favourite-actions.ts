@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 
@@ -11,10 +11,11 @@ const providerIdSchema = z.string().trim().min(1).max(64);
 
 export async function saveProviderAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["CUSTOMER"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) {
     if (error instanceof RateLimitedError) return;
-    throw error;
+    console.error("[shared-rate-limit] Favourite mutation blocked");
+    return;
   }
   const parsed = providerIdSchema.safeParse(formData.get("providerId"));
   if (!parsed.success) return;
@@ -37,10 +38,11 @@ export async function saveProviderAction(formData: FormData): Promise<void> {
 
 export async function removeProviderAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["CUSTOMER"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) {
     if (error instanceof RateLimitedError) return;
-    throw error;
+    console.error("[shared-rate-limit] Favourite mutation blocked");
+    return;
   }
   const parsed = providerIdSchema.safeParse(formData.get("providerId"));
   if (!parsed.success) return;
@@ -54,10 +56,11 @@ export async function removeProviderAction(formData: FormData): Promise<void> {
 
 export async function saveAgencyAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["CUSTOMER"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) {
     if (error instanceof RateLimitedError) return;
-    throw error;
+    console.error("[shared-rate-limit] Favourite mutation blocked");
+    return;
   }
   const parsed = providerIdSchema.safeParse(formData.get("agencyId"));
   if (!parsed.success) return;
@@ -78,10 +81,11 @@ export async function saveAgencyAction(formData: FormData): Promise<void> {
 
 export async function removeAgencyAction(formData: FormData): Promise<void> {
   const { user } = await requireRole(["CUSTOMER"]);
-  try { enforceRateLimit("account", user.id); }
+  try { await enforceSharedRateLimit("account", user.id); }
   catch (error) {
     if (error instanceof RateLimitedError) return;
-    throw error;
+    console.error("[shared-rate-limit] Favourite mutation blocked");
+    return;
   }
   const parsed = providerIdSchema.safeParse(formData.get("agencyId"));
   if (!parsed.success) return;
