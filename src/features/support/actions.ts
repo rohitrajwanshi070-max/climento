@@ -6,8 +6,8 @@ import { requireRole } from "@/lib/auth/guards";
 import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
-import { createSupportTicketSchema, supportMessageSchema, supportStatusSchema } from "./schemas";
-import { createSupportTicket, replyToSupportTicket, updateSupportTicketStatus } from "./service";
+import { createSupportTicketSchema, supportMessageSchema, supportPrioritySchema, supportStatusSchema } from "./schemas";
+import { createSupportTicket, replyToSupportTicket, updateSupportTicketPriority, updateSupportTicketStatus } from "./service";
 
 const ACCOUNT_ROLES = ["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER", "ADMIN", "SUPER_ADMIN"] as const;
 
@@ -56,4 +56,17 @@ export async function updateSupportTicketStatusAction(_state: FormState, formDat
   revalidatePath("/support");
   revalidatePath(`/support/${parsed.data.ticketId}`);
   return { success: "Support request status updated." };
+}
+
+export async function updateSupportTicketPriorityAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  const blocked = await rateLimit(user.id); if (blocked) return blocked;
+  const parsed = supportPrioritySchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return { error: "Choose a valid support priority." };
+  const result = await updateSupportTicketPriority(user.id, parsed.data.ticketId, parsed.data.priority);
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/admin/support");
+  revalidatePath(`/support/${parsed.data.ticketId}`);
+  revalidatePath("/support");
+  return { success: "Support priority updated." };
 }
