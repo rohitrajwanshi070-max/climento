@@ -1518,6 +1518,7 @@ model NotificationDelivery {
 
   @@index([notificationId])
   @@index([status, channel])
+  @@index([status, channel, processingAt])
 }
 
 // ---------------------------------------------------------------------------
