@@ -2,9 +2,14 @@ import { parseRupees, type Paise } from "@/lib/money";
 
 /** Booking.amountPaid must track net captured funds after each confirmed refund. */
 export function canApplyBookingRefund(input: { bookingAmountPaid: string; refundAmount: string }): boolean {
-  const paid = parseRupees(input.bookingAmountPaid);
-  const refund = parseRupees(input.refundAmount);
-  return refund > 0n && paid >= refund;
+  try {
+    const paid = parseRupees(input.bookingAmountPaid);
+    const refund = parseRupees(input.refundAmount);
+    return refund > 0n && paid >= refund;
+  } catch {
+    // Invalid monetary strings are never eligible for a financial state change.
+    return false;
+  }
 }
 
 

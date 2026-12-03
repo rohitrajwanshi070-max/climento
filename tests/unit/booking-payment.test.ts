@@ -30,8 +30,11 @@ describe("booking payment plan", () => {
       .toEqual({ kind: "BALANCE", amount: 70000n });
   });
 
-  it("does not allow balance collection before the deposit is fully paid", () => {
-    expect(getBookingPaymentPlan({ status: "CONFIRMED", ...amounts, amountPaid: 20000n })).toBeNull();
+  it("requires a confirmed booking with a refunded deposit shortfall to top up before balance collection", () => {
+    expect(getBookingPaymentPlan({ status: "CONFIRMED", ...amounts, amountPaid: 20000n }))
+      .toEqual({ kind: "DEPOSIT", amount: 10000n });
+    expect(getBookingPaymentPlan({ status: "CONFIRMED", ...amounts, amountPaid: 30000n }))
+      .toEqual({ kind: "BALANCE", amount: 70000n });
   });
 
   it("does not create a payment when the due amount is zero or booking is not payable", () => {
