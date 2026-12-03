@@ -15,7 +15,7 @@ export default async function AdminAuditPage() {
     <DashboardHome
       roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"}
       heading="Audit log"
-      description="A read-only timeline of important account, booking and financial actions recorded by Climento."
+      description="A read-only timeline of account, booking, review, verification and financial actions recorded by Climento."
       nextStepTitle="Operational accountability"
       nextStepDescription="The latest 100 events are shown newest first. Platform commission and deposit changes include their before-and-after values."
     >
@@ -34,9 +34,16 @@ export default async function AdminAuditPage() {
               </div>
               <time className="text-xs text-slate-500">{event.createdAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</time>
             </div>
-            {event.action === "platform.settings.update" && event.metadata ? (
+            {event.metadata && (
+              event.action.startsWith("booking.")
+              || event.action.startsWith("review.")
+              || event.action.startsWith("verification.")
+              || event.action.startsWith("payment.refund.")
+              || event.action.startsWith("payout.")
+              || event.action === "platform.settings.update"
+            ) ? (
               <details className="mt-4 rounded-xl bg-ivory/70 p-3">
-                <summary className="cursor-pointer text-xs font-bold text-midnight">View setting change details</summary>
+                <summary className="cursor-pointer text-xs font-bold text-midnight">View recorded event details</summary>
                 <pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-words text-xs leading-5 text-slate-700">{JSON.stringify(event.metadata, null, 2)}</pre>
               </details>
             ) : null}
