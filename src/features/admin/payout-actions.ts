@@ -43,3 +43,41 @@ export async function initiatePartnerPayoutAction(_state: FormState, formData: F
   revalidatePath("/notifications");
   return { success: result.status === "PAID" ? "RazorpayX confirmed this payout as paid." : result.status === "FAILED" ? "RazorpayX reported payout failure. Review the gateway reason; no automatic retry was started." : "Payout request accepted or already submitted. Final status will be reconciled from signed RazorpayX webhooks." };
 }
+
+export async function verifyPayoutAccountAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  try { enforceRateLimit("account", user.id); }
+  catch (error) {
+    if (error instanceof RateLimitedError) return { error: "Too many payout review actions. Please wait and try again." };
+    throw error;
+  }
+  const payoutAccountId = String(formData.get("payoutAccountId") ?? "").trim();
+  const confirmation = String(formData.get("confirmation") ?? "");
+  if (!payoutAccountId || payoutAccountId.length > 64 || confirmation !== "CONFIRM_BANK_REVIEW") {
+    return { error: "Confirm that the bank destination was checked in the RazorpayX dashboard." };
+  }
+  const { prisma } = await import("@/lib/prisma");
+  const account = await prisma.payoutAccount.findFirst({
+    where: { id: payoutAccountId, verifiedAt: null, gatewayFundAccountId: { not: null } },
+    select: { id: true, gatewayFundAccountId: true, maskedDestination: true, providerId: true, agencyId: true },
+  });
+  if (!account) return { error: "Pending payout destination not found or already reviewed." };
+  await prisma.$transaction(async (tx) => {
+    const changed = await tx.payoutAccount.updateMany({
+      where: { id: account.id, verifiedAt: null, gatewayFundAccountId: account.gatewayFundAccountId },
+      data: { verifiedAt: new Date() },
+    });
+    if (changed.count !== 1) throw new Error("Payout destination was updated by another administrator.");
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id, action: "payout_account.manually_verified",
+        entityType: "PayoutAccount", entityId: account.id,
+        metadata: { gatewayFundAccountId: account.gatewayFundAccountId, maskedDestination: account.maskedDestination, providerId: account.providerId, agencyId: account.agencyId, reviewMethod: "RAZORPAYX_DASHBOARD" },
+      },
+    });
+  });
+  revalidatePath("/admin/payouts");
+  revalidatePath("/provider/earnings");
+  revalidatePath("/agency/earnings");
+  return { success: "Payout destination verified and is now eligible for payout review." };
+}
