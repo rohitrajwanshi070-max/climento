@@ -49,7 +49,11 @@ export async function POST(request: Request) {
     if (resource.public_id !== body.publicId || resource.resource_type !== expectedResourceType ||
       !resource.secure_url?.startsWith(expectedUrlPrefix) || !Number.isSafeInteger(resource.bytes) || resource.bytes <= 0 ||
       typeof resource.format !== "string" || !allowedFormats.includes(resource.format.toLowerCase()) ||
-      resource.bytes > (resourceType === "image" ? 15 : 100) * 1024 * 1024) {
+      resource.bytes > (resourceType === "image" ? 15 : 100) * 1024 * 1024 ||
+      !Number.isSafeInteger(resource.width) || !Number.isSafeInteger(resource.height) ||
+      (resource.width ?? 0) < 64 || (resource.height ?? 0) < 64 ||
+      (resource.width ?? 0) > 12_000 || (resource.height ?? 0) > 12_000 ||
+      (resourceType === "video" && (!Number.isFinite(resource.duration) || (resource.duration ?? 0) <= 0 || (resource.duration ?? 0) > 1_800))) {
       return NextResponse.json({ error: "Uploaded media failed security checks." }, { status: 400 });
     }
 
