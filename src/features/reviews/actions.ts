@@ -33,6 +33,8 @@ export async function moderateBookingReviewAction(_state: FormState, formData: F
   const result = await moderateBookingReview(user.id, parsed.data);
   if (!result.ok) return { error: result.error };
   revalidatePath("/admin/reviews");
+  revalidatePath("/customer");
+  revalidatePath("/customer/bookings/[id]", "page");
   revalidatePath("/providers/[slug]", "page");
   revalidatePath("/agencies/[slug]", "page");
   return { success: parsed.data.decision === "PUBLISH" ? "Review published." : "Review rejected." };
