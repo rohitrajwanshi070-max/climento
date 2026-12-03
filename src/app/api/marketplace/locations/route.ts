@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
+import { RateLimitedError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 
