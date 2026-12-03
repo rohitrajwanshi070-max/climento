@@ -5,8 +5,8 @@ import { parseRupees, toDecimalString } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 
 /**
- * Read-only payout operations view. This does not create payout records or
- * change commission/payout status; transfers require a separate approved rail.
+ * Payout operations view. Eligible items can be reserved for manual review;
+ * no bank transfer is initiated by this workflow.
  */
 export async function getAdminPayoutOverview() {
   const [commissions, payouts] = await Promise.all([
@@ -48,7 +48,7 @@ export async function getAdminPayoutOverview() {
               where: { verifiedAt: { not: null } },
               orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
               take: 3,
-              select: { label: true, maskedDestination: true, verifiedAt: true, isDefault: true },
+              select: { label: true, maskedDestination: true, verifiedAt: true, isDefault: true, gatewayFundAccountId: true },
             },
           },
         },
