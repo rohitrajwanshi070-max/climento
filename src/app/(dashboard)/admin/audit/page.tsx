@@ -15,7 +15,7 @@ export default async function AdminAuditPage() {
     <DashboardHome
       roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"}
       heading="Audit log"
-      description="A read-only timeline of account, booking, review, verification and financial actions recorded by Climento."
+      description="A read-only timeline of account, booking, review, verification, messaging-safety and financial actions recorded by Climento."
       nextStepTitle="Operational accountability"
       nextStepDescription="The latest 100 events are shown newest first. Platform commission and deposit changes include their before-and-after values."
     >
@@ -38,6 +38,7 @@ export default async function AdminAuditPage() {
               event.action.startsWith("booking.")
               || event.action.startsWith("review.")
               || event.action.startsWith("verification.")
+              || event.action.startsWith("messaging.")
               || event.action.startsWith("payment.refund.")
               || event.action === "platform.settings.update"
             ) ? (
