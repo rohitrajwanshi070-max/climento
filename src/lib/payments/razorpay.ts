@@ -86,6 +86,7 @@ export function createRazorpayXPayout(input: {
     amount: number;
     currency: string;
     fund_account_id: string;
+    utr?: string;
     failure_reason?: string;
   }>("payouts", {
     method: "POST",

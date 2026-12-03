@@ -146,6 +146,7 @@ export async function getAdminPayoutOverview() {
       hasOpenDispute: commission.booking.disputes.length > 0,
       hasPendingRefund: commission.booking.refunds.length > 0,
     });
+    const partnerType: "PROVIDER" | "AGENCY" = commission.provider ? "PROVIDER" : "AGENCY";
     return {
       id: commission.id,
       bookingId: commission.booking.id,
@@ -153,7 +154,7 @@ export async function getAdminPayoutOverview() {
       partnerId: commission.provider?.id ?? commission.agency?.id ?? "",
       partnerName: commission.provider?.displayName ?? commission.agency?.name ?? "Professional",
       partnerContact: commission.provider?.user ?? commission.agency?.owner ?? null,
-      partnerType: commission.provider ? "PROVIDER" : "AGENCY",
+      partnerType,
       rate: commission.rate.toString(),
       grossAmount: commission.baseAmount.toString(),
       commissionAmount: commission.amount.toString(),

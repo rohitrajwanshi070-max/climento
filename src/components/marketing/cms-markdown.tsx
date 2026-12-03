@@ -43,8 +43,8 @@ export function CmsMarkdown({ source }: { source: string }) {
     const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
     if (heading) {
       flushParagraph();
-      const level = heading[1].length;
-      const content = inline(heading[2]);
+      const level = heading[1]?.length ?? 1;
+      const content = inline(heading[2] ?? "");
       blocks.push(level === 1
         ? <h2 key={`h-${blocks.length}`} className="font-display text-2xl font-extrabold text-midnight">{content}</h2>
         : level === 2

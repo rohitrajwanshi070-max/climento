@@ -59,7 +59,7 @@ export async function queuePartnerPayout(adminId: string, commissionId: string):
         && matchesBookingCompletionAllocation({
           totalAmount: commission.booking.totalAmount.toString(),
           commissionAmount: commission.amount.toString(),
-          entries: ledgerRows[0].entries.map((entry) => ({ accountCode: entry.accountCode, direction: entry.direction, amount: entry.amount.toString() })),
+          entries: ledgerRows[0]?.entries.map((entry) => ({ accountCode: entry.accountCode, direction: entry.direction, amount: entry.amount.toString() })) ?? [],
         });
       const eligibility = evaluatePayoutEligibility({
         grossAmount: commission.baseAmount.toString(),

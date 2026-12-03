@@ -57,6 +57,8 @@ export async function getProviderEarnings(userId: string) {
         createdAt: true,
         processedAt: true,
         failureReason: true,
+        gatewayPayoutId: true,
+        gatewayUtr: true,
         payoutAccount: { select: { maskedDestination: true, label: true } },
       },
     }),

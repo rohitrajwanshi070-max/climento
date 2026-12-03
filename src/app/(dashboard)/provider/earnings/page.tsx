@@ -56,7 +56,7 @@ export default async function ProviderEarningsPage() {
 
           <section className="rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
             <h2 className="font-display text-xl font-extrabold text-midnight">Payout bank account</h2>
-            {payoutAccounts.length ? <div className="mt-4 rounded-xl bg-ivory p-4"><p className="font-semibold text-midnight">{payoutAccounts[0].maskedDestination}</p><p className="mt-1 text-xs text-slate-600">IFSC: {payoutAccounts[0].ifsc ?? "Not available"} · {payoutAccounts[0].verifiedAt ? "Verified for payouts" : "Pending Climento verification"}</p></div> : <><p className="mt-2 text-sm text-slate-600">Add the bank account where Climento partner payouts should be sent. You must have a verified mobile number.</p><PayoutBankAccountForm ownerKind="PROVIDER" /></>}
+            {payoutAccounts.length ? <div className="mt-4 rounded-xl bg-ivory p-4"><p className="font-semibold text-midnight">{payoutAccounts[0]?.maskedDestination}</p><p className="mt-1 text-xs text-slate-600">IFSC: {payoutAccounts[0]?.ifsc ?? "Not available"} · {payoutAccounts[0]?.verifiedAt ? "Verified for payouts" : "Pending Climento verification"}</p></div> : <><p className="mt-2 text-sm text-slate-600">Add the bank account where Climento partner payouts should be sent. You must have a verified mobile number.</p><PayoutBankAccountForm ownerKind="PROVIDER" /></>}
           </section>
 
           <section className="space-y-4">
