@@ -22,7 +22,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       const payout = await tx.payout.findUnique({
         where: { id: payoutId },
         select: {
-          id: true, amount: true, currency: true, status: true, gatewayPayoutId: true,
+          id: true, amount: true, currency: true, status: true, gatewayPayoutId: true, reviewedById: true,
           payoutAccount: { select: { id: true, gatewayFundAccountId: true, verifiedAt: true } },
           items: {
             orderBy: { bookingId: "asc" },
@@ -43,6 +43,9 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       });
       if (!payout) throw new Error("Payout reservation not found.");
       if (payout.gatewayPayoutId) return { alreadySent: true as const, status: payout.status };
+      if (!payout.reviewedById || payout.reviewedById === adminId) {
+        throw new Error("A second authorized administrator must initiate this payout. The administrator who queued it cannot approve their own transfer.");
+      }
       if (!["PENDING", "PROCESSING"].includes(payout.status)) {
         throw new Error("Only pending payout reservations can be initiated or safely retried.");
       }
