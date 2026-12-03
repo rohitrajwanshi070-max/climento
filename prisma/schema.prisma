@@ -1358,6 +1358,9 @@ model Dispute {
   refundAmount Decimal?      @db.Decimal(12, 2)
   resolvedById String?
   resolvedAt   DateTime?
+  financialReconciledAt DateTime?
+  financialReconciledById String?
+  financialReconciliationNote String? @db.Text
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -1367,6 +1370,7 @@ model Dispute {
 
   @@index([bookingId])
   @@index([status])
+  @@index([status, financialReconciledAt])
 }
 
 
