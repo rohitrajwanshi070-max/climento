@@ -2,15 +2,19 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { issueAdminRefund } from "./service";
 import type { FormState } from "@/features/auth/form-state";
 
 export async function issueAdminRefundAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
-  try { enforceRateLimit("account", user.id); }
-  catch (error) { if (error instanceof RateLimitedError) return { error: "Too many refund attempts. Please wait and try again." }; throw error; }
+  try { await enforceSharedRateLimit("account", user.id); }
+  catch (error) {
+    if (error instanceof RateLimitedError) return { error: "Too many refund attempts. Please wait and try again." };
+    console.error("[payments] shared rate-limit service unavailable");
+    return { error: "Payment security checks are temporarily unavailable. Please try again shortly." };
+  }
   const paymentId = String(formData.get("paymentId") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim();
   const amount = String(formData.get("amount") ?? "").trim();
