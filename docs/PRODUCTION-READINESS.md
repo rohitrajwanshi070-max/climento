@@ -16,7 +16,7 @@ This document is the operational go/no-go checklist for deploying Climento. A gr
 | Uploads | Private storage for identity documents, file type/size validation, malware scanning, access control, retention/deletion policy and signed upload URLs | Portfolio media adapter exists; identity-document workflow remains gated |
 | Email/notifications | Production sender domain, SPF/DKIM/DMARC, delivery/bounce monitoring and retry/dead-letter handling | In-app notifications exist; production email operational checks remain |
 | Legal/support | Reviewed Terms, Privacy, cancellation/refund matrix, grievance officer/contact, business details, support escalation and tax/accounting review | Current policy pages are drafts; legal review is mandatory |
-| Reliability | Shared rate limiter, DB backups/restore drill, error monitoring, uptime alerts, log redaction, incident runbooks and tested rollback | Production authentication actions now use atomic Upstash Redis limits and fail closed; other feature/action limiters still need migration. Redis credentials/operations, monitoring, alerts and restore drill remain |
+| Reliability | Shared rate limiter, DB backups/restore drill, error monitoring, uptime alerts, log redaction, incident runbooks and tested rollback | Authentication, booking creation, booking-scoped messaging, support, notification mutations and admin refund actions now use atomic Upstash Redis limits and fail closed. Remaining non-covered feature actions still need an audit. Redis credentials/operations, monitoring, alerts and restore drill remain |
 | UX/accessibility | Real mobile-device checks, keyboard navigation, form errors, contrast, image optimization, empty/loading/error states and Core Web Vitals | Browser smoke suite exists; manual accessibility/performance audit remains |
 
 ## 2. Safe deployment sequence
@@ -106,8 +106,8 @@ When Razorpay confirms a refund, the webhook transaction now reduces `Booking.am
 
 ## 8. Authentication limiter rollout
 
-- Login IP, login email, registration, password reset, verification email and account mutation actions now await the shared limiter in production.
+- Login IP, login email, registration, password reset, verification email, account mutation, booking creation, booking-scoped messaging, support, notification mutation and admin refund actions now await the shared limiter in production.
 - Redis keys contain SHA-256 digests of normalized identifiers; raw email addresses, IP addresses and user IDs are not sent as Redis key material.
 - Development without Redis keeps the existing bounded in-process limiter so local work remains possible.
 - Production without Redis credentials, or with an unavailable Redis service, rejects the protected action with a generic temporary-unavailability message. It does not fall back to an instance-local counter.
-- Message and other feature-specific rate-limit call sites still use the legacy synchronous limiter until their action boundaries are migrated. This is not a claim that every application route is globally rate-limited.
+- Other feature-specific rate-limit call sites may still use the legacy synchronous limiter and must be audited before production. This is not a claim that every application route is globally rate-limited.
