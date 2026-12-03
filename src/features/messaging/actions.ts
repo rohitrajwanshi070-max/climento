@@ -40,7 +40,8 @@ export async function loadOlderBookingMessagesAction(bookingId: string, beforeMe
 
 export async function editBookingMessageAction(messageId: string, body: string) {
   const { user } = await requireRole(CHAT_ROLES);
-  await enforceSharedRateLimit("message", user.id);
+  try { await enforceSharedRateLimit("message", user.id); }
+  catch (error) { if (error instanceof RateLimitedError) return { ok: false, error: "You're changing messages too quickly. Please wait a moment." }; return { ok: false, error: "Messaging security checks are temporarily unavailable." }; }
   if (typeof messageId !== "string" || messageId.length > 64 || typeof body !== "string" || body.length > 4000) return { ok: false, error: "Invalid message update." };
   const result = await editBookingMessage(user.id, messageId, body);
   if (result.ok) revalidatePath("/messages", "layout");
@@ -49,7 +50,8 @@ export async function editBookingMessageAction(messageId: string, body: string) 
 
 export async function deleteBookingMessageAction(messageId: string) {
   const { user } = await requireRole(CHAT_ROLES);
-  await enforceSharedRateLimit("message", user.id);
+  try { await enforceSharedRateLimit("message", user.id); }
+  catch (error) { if (error instanceof RateLimitedError) return { ok: false, error: "You're changing messages too quickly. Please wait a moment." }; return { ok: false, error: "Messaging security checks are temporarily unavailable." }; }
   if (typeof messageId !== "string" || messageId.length > 64) return { ok: false, error: "Invalid message." };
   const result = await deleteBookingMessage(user.id, messageId);
   if (result.ok) revalidatePath("/messages", "layout");
