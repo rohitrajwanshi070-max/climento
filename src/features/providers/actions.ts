@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { echoValues, formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
 import { providerProfileSchema } from "./schemas";
@@ -17,13 +17,14 @@ export async function updateProviderProfileAction(_previous: FormState, formData
   }
 
   try {
-    enforceRateLimit("account", user.id);
+    await enforceSharedRateLimit("account", user.id);
   } catch (error) {
     if (error instanceof RateLimitedError) {
       const minutes = Math.max(1, Math.ceil(error.retryAfterSeconds / 60));
       return { error: `Too many updates. Please try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`, values: echoValues(formData) };
     }
-    throw error;
+    console.error("[shared-rate-limit] Provider profile mutation blocked");
+    return { error: "This action is temporarily unavailable. Please try again shortly.", values: echoValues(formData) };
   }
 
   const result = await updateProviderProfile(user.id, parsed.data);
