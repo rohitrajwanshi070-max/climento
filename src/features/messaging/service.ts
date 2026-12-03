@@ -84,6 +84,16 @@ export async function getBookingConversation(userId: string, bookingId: string) 
       where: { id: participant.id },
       data: { lastReadAt: new Date() },
     });
+    const otherParticipants = await tx.conversationParticipant.findMany({
+      where: { conversationId: conversation.id, userId: { not: userId } },
+      select: { lastReadAt: true, user: { select: { name: true } } },
+    });
+    const latestOwnMessage = [...messages].reverse().find((message) => message.senderId === userId);
+    const readBy = latestOwnMessage
+      ? otherParticipants
+          .filter((item) => item.lastReadAt !== null && item.lastReadAt >= latestOwnMessage.createdAt)
+          .map((item) => item.user.name)
+      : [];
     return {
       booking: {
         id: access.booking.id,
@@ -94,6 +104,7 @@ export async function getBookingConversation(userId: string, bookingId: string) 
         professionalName: access.booking.provider?.displayName ?? access.booking.agency?.name ?? "Creative professional",
       },
       currentUserId: userId,
+      readBy,
       messages: messages.slice(0, 50).reverse(),
       hasMore: total > 50,
     };

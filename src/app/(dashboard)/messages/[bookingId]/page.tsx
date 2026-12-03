@@ -22,7 +22,7 @@ export default async function BookingMessagesPage({
       nextStepTitle="Keep everything in one place"
       nextStepDescription="Your messages stay connected to this booking."
     >
-      <BookingChat data={conversation} />
+      <BookingChat data={conversation} backHref={user.role === "CUSTOMER" ? `/customer/bookings/${bookingId}` : user.role === "PROVIDER" ? "/provider/bookings" : "/agency/bookings"} />
     </DashboardHome>
   );
 }
