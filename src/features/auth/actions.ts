@@ -47,7 +47,9 @@ async function limitMessage(checks: ReadonlyArray<readonly [LimiterName, string]
       const minutes = Math.max(1, Math.ceil(error.retryAfterSeconds / 60));
       return `Too many attempts. Please try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
     }
-    throw error;
+    // Fail closed without exposing Redis/network diagnostics to the browser.
+    console.error("[auth] shared rate-limit service unavailable");
+    return "Security checks are temporarily unavailable. Please try again shortly.";
   }
 }
 
