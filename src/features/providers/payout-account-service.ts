@@ -16,7 +16,8 @@ export async function addPartnerBankAccount(userId: string, ownerKind: OwnerKind
   if (holder.length < 2 || holder.length > 100) return { ok: false as const, error: "Enter the bank account holder name." };
 
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, email: true, phone: true, phoneVerifiedAt: true } });
-  if (!user || !user.phone || !user.phoneVerifiedAt) return { ok: false as const, error: "Verify your mobile number in Climento before adding a payout bank account." };
+  const phoneDigits = user.phone?.replace(/\\D/g, "").slice(-10) ?? "";
+  if (!user || !user.phone || !user.phoneVerifiedAt || !/^\\d{10}$/.test(phoneDigits)) return { ok: false as const, error: "Verify a valid 10-digit Indian mobile number in Climento before adding a payout bank account." };
 
   let owner: { id: string } | null = null;
   if (ownerKind === "PROVIDER") {
@@ -32,7 +33,7 @@ export async function addPartnerBankAccount(userId: string, ownerKind: OwnerKind
 
   try {
     const contact = await createRazorpayContact({
-      name: user.name, email: user.email, contact: user.phone,
+      name: user.name, email: user.email, contact: phoneDigits,
       referenceId: `CLM-${ownerKind}-${owner.id}`,
     });
     const fund = await createRazorpayBankFundAccount({ contactId: contact.id, name: holder, ifsc, accountNumber });
