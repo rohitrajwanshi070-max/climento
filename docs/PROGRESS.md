@@ -481,3 +481,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 ### Customer booking payment receipts
 - Added an ownership-protected receipt view for each customer's own booking. It summarizes the saved booking price, add-ons, discounts, tax amount, captured payment transactions, processed refunds and net paid amount using the database's recorded values.
 - Added a browser print / Save as PDF action and a receipt link on booking details only when a successful payment exists. The receipt explicitly identifies itself as a booking payment receipt, not a GST tax invoice, to avoid misrepresenting the document's legal status.
+
+
+### Booking calendar export and public profile SEO
+- Added an authenticated iCalendar download for a customer's own booking. The route checks session role and booking ownership, excludes cancelled/rejected bookings, escapes event text, emits UTC timestamps and marks pending requests as tentative rather than confirmed.
+- Added an Add event to calendar link to upcoming active customer bookings so users can import the event into Google Calendar, Apple Calendar, Outlook or other .ics-compatible apps.
+- Added Schema.org ProfessionalService structured data to verified public professional profiles, including published profile description, service areas, price range when available and aggregate rating only when published reviews exist. Private dashboards and unverified profiles are not included.
