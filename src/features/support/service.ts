@@ -133,19 +133,22 @@ export async function replyToSupportTicket(userId: string, role: Role, input: Su
       if (!ticket) return { ok: false as const, error: "Support request not found." };
       if (ticket.status === "CLOSED") return { ok: false as const, error: "This request is closed. Create a new support request if you still need help." };
 
-      await tx.supportTicketMessage.create({ data: { ticketId: ticket.id, authorId: userId, body: input.message } });
-      const nextStatus: TicketStatus = staff ? "WAITING_ON_CUSTOMER" : "IN_PROGRESS";
-      await tx.supportTicket.update({ where: { id: ticket.id }, data: { status: nextStatus, closedAt: null } });
+      const internalNote = staff && input.internalNote === "true";
+      await tx.supportTicketMessage.create({ data: { ticketId: ticket.id, authorId: userId, body: input.message, isInternal: internalNote } });
+      const nextStatus: TicketStatus = internalNote ? ticket.status : staff ? "WAITING_ON_CUSTOMER" : "IN_PROGRESS";
+      if (!internalNote) await tx.supportTicket.update({ where: { id: ticket.id }, data: { status: nextStatus, closedAt: null } });
       await tx.auditLog.create({
         data: {
           actorId: userId,
           action: "support.ticket.reply",
           entityType: "SupportTicket",
           entityId: ticket.id,
-          metadata: { reference: ticket.reference, staffReply: staff, previousStatus: ticket.status, newStatus: nextStatus },
+          metadata: { reference: ticket.reference, staffReply: staff, internalNote, previousStatus: ticket.status, newStatus: nextStatus },
         },
       });
-      if (staff) {
+      if (internalNote) {
+        // Staff-only notes are deliberately not visible or notified to the requester.
+      } else if (staff) {
         await createInAppNotification(tx, {
           userId: ticket.requesterId, type: "SUPPORT_UPDATE", title: "Climento support replied",
           body: `There is a new reply on support request ${ticket.reference}.`, link: `/support/${ticket.id}`,
