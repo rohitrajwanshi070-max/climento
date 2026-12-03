@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { BadgeCheck, Heart, Star } from "lucide-react";
+import { BadgeCheck, Heart, Star, Scale } from "lucide-react";
 import { saveProviderAction, removeProviderAction } from "@/features/customer/favourite-actions";
 import { PROVIDER_TYPE_LABELS } from "@/constants/providers";
 import type { ProviderCardData } from "@/features/providers/types";
@@ -69,7 +69,7 @@ export function ProviderCard({ provider, canSave = false, isSaved = false, showL
           </div>
         </div>
       </Link>
-      {canSave ? (
+      <div className="flex flex-wrap items-center gap-2 border-t border-midnight/10 px-5 py-3">\n        <Link href={`/compare?providers=${encodeURIComponent(provider.slug)}`} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-midnight/15 px-4 text-xs font-bold text-midnight transition-colors hover:border-peach-deep hover:bg-ivory"><Scale className="h-4 w-4" aria-hidden="true" /> Compare</Link>\n      </div>\n      {canSave ? (
         <form action={isSaved ? removeProviderAction : saveProviderAction} className="border-t border-midnight/10 px-5 py-3">
           <input type="hidden" name="providerId" value={provider.id} />
           <button type="submit" className="inline-flex min-h-9 items-center gap-2 rounded-full border border-midnight/15 px-4 text-xs font-bold text-midnight transition-colors hover:border-peach-deep hover:bg-ivory">
