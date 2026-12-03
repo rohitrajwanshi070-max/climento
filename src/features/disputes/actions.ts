@@ -40,7 +40,7 @@ export async function updateDisputeAction(_state: FormState, formData: FormData)
 
 
 export async function addDisputeMessageAction(_state: FormState, formData: FormData): Promise<FormState> {
-  const { user } = await requireRole(["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER"]);
+  const { user } = await requireRole(["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER", "ADMIN", "SUPER_ADMIN"]);
   const blocked = rateLimit(user.id); if (blocked) return blocked;
   const parsed = disputeMessageSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
