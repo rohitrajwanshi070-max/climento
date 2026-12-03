@@ -1,7 +1,7 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import type { Role, TicketStatus } from "@prisma/client";
+import { Prisma, type Role, type TicketStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import type { CreateSupportTicketInput, SupportMessageInput } from "./schemas";
@@ -83,17 +83,27 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
 export async function replyToSupportTicket(userId: string, role: Role, input: SupportMessageInput): Promise<Result> {
   try {
     const staff = isStaff(role);
-    const ticket = await prisma.supportTicket.findFirst({
-      where: { id: input.ticketId, ...(staff ? {} : { requesterId: userId }) },
-      select: { id: true, requesterId: true, assigneeId: true, status: true, reference: true },
-    });
-    if (!ticket) return { ok: false, error: "Support request not found." };
-    if (ticket.status === "CLOSED") return { ok: false, error: "This request is closed. Create a new support request if you still need help." };
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "SupportTicket" WHERE "id" = ${input.ticketId} FOR UPDATE`);
+      const ticket = await tx.supportTicket.findFirst({
+        where: { id: input.ticketId, ...(staff ? {} : { requesterId: userId }) },
+        select: { id: true, requesterId: true, assigneeId: true, status: true, reference: true },
+      });
+      if (!ticket) return { ok: false as const, error: "Support request not found." };
+      if (ticket.status === "CLOSED") return { ok: false as const, error: "This request is closed. Create a new support request if you still need help." };
 
-    await prisma.$transaction(async (tx) => {
       await tx.supportTicketMessage.create({ data: { ticketId: ticket.id, authorId: userId, body: input.message } });
       const nextStatus: TicketStatus = staff ? "WAITING_ON_CUSTOMER" : "IN_PROGRESS";
       await tx.supportTicket.update({ where: { id: ticket.id }, data: { status: nextStatus, closedAt: null } });
+      await tx.auditLog.create({
+        data: {
+          actorId: userId,
+          action: "support.ticket.reply",
+          entityType: "SupportTicket",
+          entityId: ticket.id,
+          metadata: { reference: ticket.reference, staffReply: staff, previousStatus: ticket.status, newStatus: nextStatus },
+        },
+      });
       if (staff) {
         await createInAppNotification(tx, {
           userId: ticket.requesterId, type: "SUPPORT_UPDATE", title: "Climento support replied",
@@ -105,8 +115,8 @@ export async function replyToSupportTicket(userId: string, role: Role, input: Su
           body: `A new reply was added to ${ticket.reference}.`, link: "/admin/support",
         });
       }
+      return { ok: true as const };
     });
-    return { ok: true };
   } catch (error) {
     console.error("[support] ticket reply failed", error);
     return { ok: false, error: "We couldn't send your reply. Please try again." };
