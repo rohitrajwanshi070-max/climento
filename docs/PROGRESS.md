@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Admin promotion campaign management added.
+Last updated: Production security and recovery tooling added.
 
 ## Phases
 
@@ -15,7 +15,7 @@ Last updated: Admin promotion campaign management added.
 | 7 | Messaging and notifications: conversations, email delivery, in-app, SMS and WhatsApp adapters, reminders | Booking-scoped customer/professional messaging v1 and in-app notifications implemented; Resend email adapter implemented; production API key, verified sender domain and delivery monitoring must be configured before launch. SMS/WhatsApp delivery and real-time push remain |
 | 8 | Reviews, disputes, support tickets and verification workflows | Customer reviews, admin moderation, provider rating aggregates, booking disputes and support ticket workflows v1 implemented; verification workflows remain |
 | 9 | Admin dashboard: users, verification, catalogue, bookings, payments, refunds, promotions, subscriptions, CMS, reports and audit log | Protected admin landing page, verification queue, support, reviews, disputes, Razorpay payment/refund overview, catalogue moderation, payout operations v1 (atomic booking-level reservation into a manual review queue with verified RazorpayX fund-account checks and duplicate prevention; no transfer is initiated), audit log and database-backed operations reports with CSV export implemented. Promotion campaign management is available at /admin/promotions with percentage/fixed discounts, booking minimums, optional caps, date windows, usage limits, pause/activate controls and audit events. CMS draft/publish editing is available at /admin/content. Subscription plan administration and public CMS route integration remain. |
-| 10 | Hardening and release: CSP, SEO/structured data per page, caching, end-to-end tests, production deployment | Baseline HTTP security headers plus nonce-based CSP on auth, dashboard, account, messaging and support routes implemented; sitemap now includes active, verified public provider/agency profiles and published services, with a database-outage fallback. Public SEO-route CSP, broader E2E coverage, monitoring and release verification remain |
+| 10 | Hardening and release: CSP, SEO/structured data per page, caching, end-to-end tests, production deployment | Added same-origin checks and bounded JSON parsing to payment and portfolio mutation APIs, stricter Cloudinary resource verification, backup/restore scripts, CodeQL and Dependabot configuration, and a production-readiness runbook. Existing CSP, security headers, health probes and CI remain. **Production launch is still blocked** on shared rate limiting for multi-instance traffic, host monitoring/alerts, independent security review, production credentials, verified restore drill and operational/legal sign-off |
 
 ## What is currently in the repository
 
@@ -27,6 +27,13 @@ Last updated: Admin promotion campaign management added.
 - India Post PIN-code/location CSV importer.
 - Shared libraries for money calculations, permissions, rate limiting, API errors, environment validation and booking state rules.
 - Marketing homepage, category catalogue at `/explore`, header/footer, FAQ, SEO metadata, sitemap, robots and health endpoint.
+
+### Production hardening
+- Cookie-authenticated payment and portfolio JSON endpoints now reject cross-origin requests, enforce JSON content type and bounded request bodies, and return no-store responses for sensitive operations.
+- Cloudinary completion checks now validate the resource type, expected account URL, safe public-ID segments, supported format, ownership and byte-size ceiling before storing an asset.
+- PostgreSQL custom-format backup and guarded restore scripts are available through `npm run db:backup` and `npm run db:restore`; see `docs/PRODUCTION-READINESS.md` for recovery and launch procedures.
+- GitHub CodeQL analysis and weekly Dependabot update proposals are configured. These are automated safeguards, not a substitute for manual security review.
+- **Known blocker:** in-process rate limits are per server instance. A shared atomic limiter, production monitoring/alerts, independent security review and a verified off-host restore drill are still required before public launch.
 
 ### Authentication foundation
 - Customer registration at `/register`.

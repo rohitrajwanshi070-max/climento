@@ -24,7 +24,9 @@
     "locations:import": "tsx scripts/import-locations.ts",
     "postinstall": "prisma generate",
     "logo:process": "node scripts/process-logo.mjs",
-    "e2e:ci": "playwright test --project=desktop --project=mobile"
+    "e2e:ci": "playwright test --project=desktop --project=mobile",
+    "db:backup": "node scripts/backup-postgres.mjs",
+    "db:restore": "node scripts/restore-postgres.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
