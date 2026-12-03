@@ -111,3 +111,7 @@ When Razorpay confirms a refund, the webhook transaction now reduces `Booking.am
 - Development without Redis keeps the existing bounded in-process limiter so local work remains possible.
 - Production without Redis credentials, or with an unavailable Redis service, rejects the protected action with a generic temporary-unavailability message. It does not fall back to an instance-local counter.
 - Other feature-specific rate-limit call sites may still use the legacy synchronous limiter and must be audited before production. This is not a claim that every application route is globally rate-limited.
+
+### Recent engineering additions
+- Full booking payment capture creates a single invoice draft in the same database transaction; admin review is available at `/admin/invoices`, and customers can view draft status on the payment receipt. Drafts are not GST tax invoices and must not be represented as issued tax documents.
+- Authenticated calendar downloads and public location autocomplete are protected by the shared rate limiter. Location search returns explicit rate-limit and infrastructure-unavailable responses.
