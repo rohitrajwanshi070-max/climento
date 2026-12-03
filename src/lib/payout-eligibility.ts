@@ -31,7 +31,7 @@ export function evaluatePayoutEligibility(input: {
   capturedNetAmount: string;
   hasVerifiedDestination: boolean;
   hasValidCompletionAllocation: boolean;
-  hasOpenDispute?: boolean;
+  hasDisputeHold?: boolean;
   hasPendingRefund?: boolean;
 }) {
   const gross = parseRupees(input.grossAmount);
@@ -45,7 +45,7 @@ export function evaluatePayoutEligibility(input: {
   if (!input.hasValidCompletionAllocation) {
     return { eligible: false, reason: "Booking completion ledger allocation is missing or inconsistent.", netAmount: toDecimalString(net) };
   }
-  if (input.hasOpenDispute) {
+  if (input.hasDisputeHold) {
     return { eligible: false, reason: "An active dispute or a customer-favour resolution places this partner payable on hold until the financial outcome is reconciled.", netAmount: toDecimalString(net) };
   }
   if (input.hasPendingRefund) {
