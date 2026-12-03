@@ -136,6 +136,11 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
       await tx.booking.update({ where: { id: current.id }, data: { status: input.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", ...(input.decision === "ACCEPT" ? { acceptedAt: new Date() } : { rejectedAt: new Date() }), history: { create: { fromStatus: "PENDING", toStatus: input.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", actorId: userId, note: input.decision === "ACCEPT" ? "Agency accepted booking request" : "Agency rejected booking request" } } } });
       if (input.decision === "REJECT") await releaseBookingPromotion(tx, current.id);
       await createInAppNotification(tx, { userId: initial.customer.userId, type: input.decision === "ACCEPT" ? "BOOKING_ACCEPTED" : "BOOKING_REJECTED", title: input.decision === "ACCEPT" ? "Agency accepted your booking" : "Agency declined your booking", body: input.decision === "ACCEPT" ? "The agency accepted your request. The team will coordinate the assigned professional." : "The agency could not accept this request. You can explore other services.", link: `/customer/bookings/${initial.id}` });
+      await tx.auditLog.create({ data: {
+        actorId: userId, action: input.decision === "ACCEPT" ? "booking.agency.accept" : "booking.agency.reject",
+        entityType: "Booking", entityId: initial.id,
+        metadata: { fromStatus: "PENDING", toStatus: input.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", agencyId: access.id, agencyMemberId: access.memberId },
+      } });
       return { ok: true as const };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   } catch (error) {
@@ -259,6 +264,10 @@ export async function assignAgencyBooking(userId: string, bookingId: string, mem
         body: "The agency has assigned a team member to coordinate your project.",
         link: `/customer/bookings/${booking.id}`,
       });
+      await tx.auditLog.create({ data: {
+        actorId: userId, action: "booking.agency.assign_member", entityType: "Booking", entityId: booking.id,
+        metadata: { agencyId: access.id, assignedMemberId: member.id, previousAssignedMemberId: booking.assignedMemberId },
+      } });
       return { ok: true as const };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   } catch (error) {
