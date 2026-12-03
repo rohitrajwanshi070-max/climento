@@ -21,9 +21,9 @@ export async function retryNotificationEmailAction(formData: FormData): Promise<
   await prisma.$transaction(async (tx) => {
     const row = await tx.notificationDelivery.findFirst({
       where: { id, channel: "EMAIL", status: "FAILED", attempts: { lt: 5 } },
-      select: { id: true, attempts: true, notification: { select: { userId: true } } },
+      select: { id: true, attempts: true, notification: { select: { userId: true, user: { select: { emailVerifiedAt: true, status: true } } } } },
     });
-    if (!row) throw new Error("This delivery is no longer eligible for retry.");
+    if (!row || !row.notification.user.emailVerifiedAt || row.notification.user.status !== "ACTIVE") throw new Error("This delivery is no longer eligible for retry. The recipient must have an active account and verified email.");
     const changed = await tx.notificationDelivery.updateMany({
       where: { id: row.id, status: "FAILED", attempts: row.attempts },
       data: { status: "QUEUED", error: null },
