@@ -237,7 +237,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       idempotencyKey: payoutAttemptIdempotencyKey(reservation.id, reservation.gatewayAttempt),
       fundAccountId: reservation.fundAccountId,
       amountPaise: reservation.amountPaise,
-      referenceId: "CLM-" + reservation.id,
+      referenceId: `CLM-${reservation.id}-${reservation.gatewayAttempt}`,
     });
     const responseStatus = gateway.status.toLowerCase();
     const status = responseStatus === "processed"
@@ -319,7 +319,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
           action: "payout.gateway_initiated",
           entityType: "Payout",
           entityId: reservation.id,
-          metadata: { gatewayPayoutId: gateway.id, status, amountPaise: reservation.amountPaise },
+          metadata: { gatewayPayoutId: gateway.id, status, amountPaise: reservation.amountPaise, attempt: reservation.gatewayAttempt },
         },
       });
       if (reservation.recipientId && (status === "PAID" || status === "FAILED")) {
