@@ -30,6 +30,13 @@ export async function sendBookingMessageAction(_state: FormState, formData: Form
 
 export async function loadOlderBookingMessagesAction(bookingId: string, beforeMessageId: string) {
   const { user } = await requireRole(CHAT_ROLES);
+  try {
+    await enforceSharedRateLimit("messageHistory", user.id);
+  } catch (error) {
+    if (error instanceof RateLimitedError) return { messages: [], hasMore: false, error: "You're loading message history too quickly. Please wait a moment." };
+    console.error("[messaging] shared history rate-limit service unavailable");
+    return { messages: [], hasMore: false, error: "Messaging security checks are temporarily unavailable. Please try again shortly." };
+  }
   const parsed = loadOlderMessagesSchema.safeParse({ bookingId, beforeMessageId });
   if (!parsed.success) return { messages: [], hasMore: false, error: "Invalid message history request." };
   const result = await loadOlderBookingMessages(user.id, parsed.data.bookingId, parsed.data.beforeMessageId);
