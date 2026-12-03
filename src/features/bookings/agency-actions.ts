@@ -34,7 +34,7 @@ export async function decideAgencyBookingAction(_state: FormState, formData: For
   if (!parsed.success) return { error: "Invalid booking decision." };
   const result = await decideAgencyBooking(user.id, parsed.data);
   if (!result.ok) return { error: result.error };
-  revalidatePath("/agency"); revalidatePath("/agency/bookings"); revalidatePath("/customer"); revalidatePath("/notifications");
+  revalidatePath("/agency"); revalidatePath("/agency/bookings"); revalidatePath("/customer"); revalidatePath(`/customer/bookings/${parsed.data.bookingId}`); revalidatePath("/notifications");
   return { success: "Booking decision saved." };
 }
 export async function assignAgencyBookingAction(_state: FormState, formData: FormData): Promise<FormState> {
