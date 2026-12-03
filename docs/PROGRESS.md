@@ -598,3 +598,5 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Successful issuance assigns a final invoice number, records issued/paid timestamps, writes an immutable audit event and notifies the customer.
 - Customers can view and print their issued invoice from an ownership-protected route. The document is explicitly a commercial booking invoice and not a GST tax invoice; no GST compliance claim is made.
 - Invoice issuance remains a manual finance action. Billing identity/GST review and a qualified accounting/legal review are still required before any GST document workflow is enabled.
+
+- Customers can now enter and update their billing name, postal address and optional GSTIN on their own unpaid invoice draft. The server enforces ownership, draft-only edits, input bounds and an audit event; issuance requires a saved billing name and address.
