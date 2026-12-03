@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { createInAppNotification } from "@/features/notifications/service";
+import { reconcileRazorpayPayoutWebhook } from "@/features/payouts/webhook";
 import { prisma } from "@/lib/prisma";
 import { parseRupees, toDecimalString } from "@/lib/money";
 import { canCaptureBookingPayment, getBookingPaymentPlan } from "@/lib/booking-payment";
@@ -369,6 +370,9 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
 
   try {
     const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string; currency?: string } } } };
+    if (eventType.startsWith("payout.")) {
+      await reconcileRazorpayPayoutWebhook(eventId, eventType, root);
+    }
     if (eventType === "payment.captured" || eventType === "payment.failed") {
       const entity = root.payload?.payment?.entity;
       if (!entity?.order_id || !entity.id) {
