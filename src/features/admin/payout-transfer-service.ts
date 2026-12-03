@@ -218,7 +218,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
           sourceType: "PAYOUT_PROCESSED",
           sourceId: reservation.id,
           description: "Partner payout confirmed by RazorpayX",
-          amount: parseRupees((reservation.amountPaise / 100).toFixed(2)),
+          amount: BigInt(reservation.amountPaise),
           debitAccount: "SERVICE_PARTNER_PAYABLE",
           creditAccount: "RAZORPAY_CLEARING",
         });
