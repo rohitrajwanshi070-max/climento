@@ -69,7 +69,7 @@ export async function reconcileRazorpayPayoutWebhook(
     const payout = await tx.payout.findUnique({
       where: { id: initial.id },
       select: {
-        id: true, amount: true, currency: true, status: true, failureReason: true,
+        id: true, amount: true, currency: true, status: true, failureReason: true, gatewayUtr: true,
         provider: { select: { userId: true } },
         agency: { select: { ownerId: true } },
         payoutAccount: { select: { gatewayFundAccountId: true } },
@@ -101,6 +101,7 @@ export async function reconcileRazorpayPayoutWebhook(
       where: { id: payout.id, status: reversalAfterPaid ? "PAID" : { in: ["PENDING", "PROCESSING"] } },
       data: {
         status: nextStatus,
+        ...(entity.utr ? { gatewayUtr: entity.utr.slice(0, 64) } : {}),
         processedAt: nextStatus === "PAID" ? new Date() : null,
         failureReason: nextStatus === "FAILED" || nextStatus === "ON_HOLD"
           ? (entity.failure_reason?.slice(0, 500) || (nextStatus === "ON_HOLD" ? "Gateway reported a payout reversal. Manual reconciliation is required." : "Gateway reported payout failure."))
