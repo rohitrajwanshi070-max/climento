@@ -24,7 +24,7 @@ export async function getAdminUsers(search = "") {
       createdAt: true, lastLoginAt: true,
       provider: { select: { displayName: true, verificationStatus: true } },
       ownedAgencies: { select: { name: true, verificationStatus: true }, take: 1 },
-      _count: { select: { sessions: true, bookings: true, notifications: true } },
+      _count: { select: { sessions: true, notifications: true } },
     },
   });
 }

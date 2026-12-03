@@ -38,11 +38,10 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                 </div>
                 <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${item.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : item.status === "SUSPENDED" ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-600"}`}>{item.status.replaceAll("_", " ")}</span>
               </div>
-              <div className="mt-4 grid grid-cols-2 gap-3 text-xs text-slate-500 sm:grid-cols-4">
+              <div className="mt-4 grid grid-cols-2 gap-3 text-xs text-slate-500 sm:grid-cols-3">
                 <p>Joined <strong className="block pt-1 text-slate-700">{item.createdAt.toLocaleDateString("en-IN")}</strong></p>
                 <p>Last login <strong className="block pt-1 text-slate-700">{item.lastLoginAt?.toLocaleDateString("en-IN") ?? "Never"}</strong></p>
-                <p>Bookings <strong className="block pt-1 text-slate-700">{item._count.bookings}</strong></p>
-                <p>Sessions <strong className="block pt-1 text-slate-700">{item._count.sessions}</strong></p>
+                <p>Sessions on record <strong className="block pt-1 text-slate-700">{item._count.sessions}</strong></p>
               </div>
               {item.status !== "DELETED" ? (
                 <form action={updateManagedUserStatusAction} className="mt-5 flex flex-col gap-3 border-t border-midnight/10 pt-4 sm:flex-row sm:items-end">

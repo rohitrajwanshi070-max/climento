@@ -531,3 +531,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added a protected featured-listings workspace for active, verified professionals and agencies. Administrators can feature/unfeature each listing; each mutation is audit logged and marketplace discovery is revalidated.
 - Added a protected subscription-plan catalogue with create, activate and pause controls, monthly/yearly INR prices, optional commission override and JSON feature lists. Plan creation and state changes are audit logged.
 - This is catalogue administration only. It does not start subscriptions, charge partners, alter existing booking commission snapshots or claim a live recurring-billing integration. Payment-provider subscription checkout and webhook lifecycle remain separate activation work.
+
+
+### Admin account management (3 Dec 2026)
+- Added a searchable user-management workspace for customer and professional accounts, including identity, business profile, status, join date and last-login information.
+- Administrators can suspend eligible non-admin accounts or reactivate suspended accounts with a mandatory reason recorded in the audit log.
+- Suspending an account revokes its existing server-side sessions. Privileged administrator accounts and deleted accounts are excluded from this workflow.
+- Account status changes do not delete customer data, bookings, payment records or financial history.
