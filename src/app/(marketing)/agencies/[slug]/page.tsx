@@ -16,7 +16,7 @@ async function getAgency(slug: string) {
   return prisma.agency.findFirst({
     where: { slug, isActive: true, verificationStatus: "VERIFIED", owner: { status: "ACTIVE" } },
     select: {
-      name: true, tagline: true, description: true, logoUrl: true, coverImageUrl: true,
+      id: true, name: true, tagline: true, description: true, logoUrl: true, coverImageUrl: true,
       websiteUrl: true, contactEmail: true, contactPhone: true, addressLine: true,
       ratingAvg: true, ratingCount: true, startingPrice: true,
       baseDistrict: { select: { name: true, state: { select: { name: true } } } },
@@ -74,7 +74,10 @@ export default async function AgencyProfilePage({ params }: Props) {
   const location = agency.baseCity
     ? `${agency.baseCity.name}, ${agency.baseCity.district.name}, ${agency.baseCity.district.state.name}`
     : agency.baseDistrict ? `${agency.baseDistrict.name}, ${agency.baseDistrict.state.name}` : "India";
-  const startingPrice = priceLabel(agency.startingPrice);\n  const session = await getSession();\n  const isCustomer = session?.user.role === "CUSTOMER";\n  const saved = isCustomer ? await prisma.favourite.findUnique({ where: { userId_agencyId: { userId: session!.user.id, agencyId: (await prisma.agency.findUnique({ where: { slug }, select: { id: true } }))!.id } }, select: { id: true } }) : null;
+  const startingPrice = priceLabel(agency.startingPrice);
+  const session = await getSession();
+  const isCustomer = session?.user.role === "CUSTOMER";
+  const saved = isCustomer ? await prisma.favourite.findUnique({ where: { userId_agencyId: { userId: session!.user.id, agencyId: agency.id } }, select: { id: true } }) : null;
 
   return (
     <div className="min-h-screen bg-ivory">
@@ -114,7 +117,7 @@ export default async function AgencyProfilePage({ params }: Props) {
             {agency.websiteUrl ? <a href={agency.websiteUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 break-all text-sm font-semibold text-midnight"><Globe className="h-4 w-4" />Visit website</a> : null}
             {agency.addressLine ? <p className="text-sm text-slate-600">{agency.addressLine}</p> : null}
           </div>
-          {isCustomer ? <form action={saved ? removeAgencyAction : saveAgencyAction} className="mt-6"><input type="hidden" name="agencyId" value={(await prisma.agency.findUnique({ where: { slug }, select: { id: true } }))!.id} /><button type="submit" className="min-h-11 w-full rounded-full border border-midnight/20 px-4 text-sm font-bold text-midnight hover:border-peach-deep hover:bg-ivory">{saved ? "Remove from saved" : "Save this agency"}</button></form> : session ? null : <Link href={`/login?next=${encodeURIComponent(`/agencies/${slug}`)}`} className="mt-6 block text-center text-sm font-semibold text-midnight underline underline-offset-4">Sign in to save this agency</Link>}<Link href="/agencies" className="mt-4 block text-center text-sm font-semibold text-midnight underline underline-offset-4">Browse other agencies</Link>
+          {isCustomer ? <form action={saved ? removeAgencyAction : saveAgencyAction} className="mt-6"><input type="hidden" name="agencyId" value={agency.id} /><button type="submit" className="min-h-11 w-full rounded-full border border-midnight/20 px-4 text-sm font-bold text-midnight hover:border-peach-deep hover:bg-ivory">{saved ? "Remove from saved" : "Save this agency"}</button></form> : session ? null : <Link href={`/login?next=${encodeURIComponent(`/agencies/${slug}`)}`} className="mt-6 block text-center text-sm font-semibold text-midnight underline underline-offset-4">Sign in to save this agency</Link>}<Link href="/agencies" className="mt-4 block text-center text-sm font-semibold text-midnight underline underline-offset-4">Browse other agencies</Link>
         </aside>
       </Container>
     </div>
