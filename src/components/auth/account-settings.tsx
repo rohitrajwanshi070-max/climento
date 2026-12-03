@@ -6,6 +6,7 @@ import {
   resendVerificationAction,
   signOutOtherDevicesAction,
   updateProfileAction,
+  updateCustomerMarketingPreferencesAction,
 } from "@/features/auth/actions";
 import { initialFormState } from "@/features/auth/form-state";
 import { FormAlert, PasswordField, SubmitButton, TextField } from "./form-controls";
@@ -16,13 +17,15 @@ type Props = {
   phone: string | null;
   emailVerified: boolean;
   roleLabel: string;
+  marketingOptIn?: boolean | null;
 };
 
-export function AccountSettings({ name, email, phone, emailVerified, roleLabel }: Props) {
+export function AccountSettings({ name, email, phone, emailVerified, roleLabel, marketingOptIn }: Props) {
   const [profileState, profileAction] = useActionState(updateProfileAction, initialFormState);
   const [passwordState, passwordAction] = useActionState(changePasswordAction, initialFormState);
   const [verificationState, verificationAction] = useActionState(resendVerificationAction, initialFormState);
   const [sessionsState, sessionsAction] = useActionState(signOutOtherDevicesAction, initialFormState);
+  const [marketingState, marketingAction] = useActionState(updateCustomerMarketingPreferencesAction, initialFormState);
 
   return (
     <div className="space-y-7">
@@ -44,6 +47,23 @@ export function AccountSettings({ name, email, phone, emailVerified, roleLabel }
           <SubmitButton pendingLabel="Saving profile...">Save changes</SubmitButton>
         </form>
       </section>
+
+      {marketingOptIn !== null && marketingOptIn !== undefined ? (
+        <section className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm sm:p-8">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-peach-deep">Communication preferences</p>
+          <h2 className="mt-2 font-display text-xl font-extrabold text-midnight">Product and offer updates</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Choose whether Climento may send occasional product news and offers. Booking and security notifications are not affected.</p>
+          <form action={marketingAction} className="mt-5 space-y-4">
+            {marketingState.error ? <FormAlert tone="error">{marketingState.error}</FormAlert> : null}
+            {marketingState.success ? <FormAlert tone="success">{marketingState.success}</FormAlert> : null}
+            <label className="flex items-start gap-3 text-sm text-slate-700">
+              <input type="checkbox" name="marketingOptIn" defaultChecked={marketingOptIn} className="mt-0.5 h-4 w-4 rounded border-midnight/30 accent-midnight" />
+              <span>Send me occasional Climento product updates, useful tips and promotional offers.</span>
+            </label>
+            <SubmitButton pendingLabel="Saving preferences...">Save communication preferences</SubmitButton>
+          </form>
+        </section>
+      ) : null}
 
       <section className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm sm:p-8">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-peach-deep">Account security</p>

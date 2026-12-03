@@ -1,12 +1,14 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth/guards";
+import { requireRole, requireUser } from "@/lib/auth/guards";
 import { enforceRateLimit, type LimiterName } from "@/lib/auth/limits";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getRequestMeta } from "@/lib/auth/request";
 import { createSession, destroyCurrentSession, revokeOtherSessions } from "@/lib/auth/session";
 import { RateLimitedError } from "@/lib/errors";
+import { prisma } from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
 import { dashboardPathFor } from "@/lib/permissions";
 import { echoValues, formDataToObject, zodFieldErrors, type FormState } from "./form-state";
 import {
@@ -235,4 +237,16 @@ export async function signOutOtherDevicesAction(_previous: FormState, _formData:
   const session = await requireUser("/account");
   await revokeOtherSessions(session.user.id, session.sessionId);
   return { success: "You were signed out of all other devices." };
+}
+
+
+export async function updateCustomerMarketingPreferencesAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["CUSTOMER"]);
+  const limited = limitMessage([["account", user.id]]);
+  if (limited) return { error: limited };
+  const marketingOptIn = formData.get("marketingOptIn") === "on";
+  const updated = await prisma.customer.updateMany({ where: { userId: user.id }, data: { marketingOptIn } });
+  if (updated.count !== 1) return { error: "Your customer profile could not be updated. Please contact support." };
+  revalidatePath("/account");
+  return { success: marketingOptIn ? "Product and offer updates enabled." : "Product and offer updates disabled." };
 }

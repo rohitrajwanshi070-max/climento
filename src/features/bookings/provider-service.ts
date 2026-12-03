@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import type { ProviderBookingDecisionInput } from "./provider-schemas";
+import { releaseBookingPromotion } from "./promotion";
 
 type DecisionResult = { ok: true } | { ok: false; error: string };
 
@@ -63,6 +64,7 @@ export async function decideProviderBooking(
             },
           },
         });
+        await releaseBookingPromotion(tx, current.id);
         await createInAppNotification(tx, {
           userId: initialBooking.customer.userId,
           type: "BOOKING_REJECTED",
@@ -152,6 +154,7 @@ export async function decideProviderBooking(
         `);
         const rejectedIds = rejectedRows.map((row) => row.id);
         if (rejectedIds.length) {
+          for (const rejectedId of rejectedIds) await releaseBookingPromotion(tx, rejectedId);
           await tx.bookingHistory.createMany({
             data: rejectedIds.map((bookingId) => ({
               bookingId,

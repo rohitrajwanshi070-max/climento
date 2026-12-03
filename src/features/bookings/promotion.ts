@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { parsePercentToBps, parseRupees } from "@/lib/money";
+import { parseRupees } from "@/lib/money";
+import { calculatePromotionDiscount } from "@/lib/promotion-discount";
 
 type PromotionResult =
   | { ok: true; promotionId: string | null; discount: bigint }
@@ -28,11 +29,7 @@ export async function reserveBookingPromotion(
     return { ok: false, error: "Your package amount does not meet this promotion's minimum booking value." };
   }
 
-  let discount = promotion.discountType === "PERCENT"
-    ? (subtotal * BigInt(parsePercentToBps(promotion.value.toString()))) / 10_000n
-    : parseRupees(promotion.value.toString());
-  if (promotion.maxDiscount) discount = discount > parseRupees(promotion.maxDiscount.toString()) ? parseRupees(promotion.maxDiscount.toString()) : discount;
-  if (discount > subtotal) discount = subtotal;
+  const discount = calculatePromotionDiscount(subtotal, promotion.discountType, promotion.value.toString(), promotion.maxDiscount?.toString() ?? null);
   if (discount <= 0n) return { ok: false, error: "This promotion does not produce a valid discount for this booking." };
 
   const claimed = await tx.promotion.updateMany({
@@ -47,4 +44,16 @@ export async function reserveBookingPromotion(
   });
   if (claimed.count !== 1) return { ok: false, error: "This promotion is no longer available. Refresh and try another code." };
   return { ok: true, promotionId: promotion.id, discount };
+}
+
+
+/** Release a campaign reservation after a guarded payment-free booking transition, in the same transaction. */
+export async function releaseBookingPromotion(tx: Prisma.TransactionClient, bookingId: string): Promise<boolean> {
+  const booking = await tx.booking.findUnique({ where: { id: bookingId }, select: { promotionId: true } });
+  if (!booking?.promotionId) return false;
+  const released = await tx.promotion.updateMany({
+    where: { id: booking.promotionId, usedCount: { gt: 0 } },
+    data: { usedCount: { decrement: 1 } },
+  });
+  return released.count === 1;
 }

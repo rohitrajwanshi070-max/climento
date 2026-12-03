@@ -8,6 +8,7 @@ import { agencyMemberCan } from "@/lib/permissions";
 import { reserveBookingPromotion } from "./promotion";
 import type { BookingRequestInput } from "./schemas";
 import type { AgencyBookingDecisionInput } from "./agency-schemas";
+import { releaseBookingPromotion } from "./promotion";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -121,6 +122,7 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
           `);
           const rejectedIds = rejectedRows.map((row) => row.id);
           if (rejectedIds.length) {
+            for (const rejectedId of rejectedIds) await releaseBookingPromotion(tx, rejectedId);
             await tx.bookingHistory.createMany({ data: rejectedIds.map((bookingId) => ({ bookingId, fromStatus: "PENDING" as const, toStatus: "REJECTED" as const, actorId: userId, note: "Another agency booking request for this time was accepted" })) });
             const rejectedBookings = await tx.booking.findMany({
               where: { id: { in: rejectedIds } },
@@ -132,6 +134,7 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
         await tx.availability.update({ where: { id: lockedSlot.id }, data: { status: "BOOKED" } });
       }
       await tx.booking.update({ where: { id: current.id }, data: { status: input.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", ...(input.decision === "ACCEPT" ? { acceptedAt: new Date() } : { rejectedAt: new Date() }), history: { create: { fromStatus: "PENDING", toStatus: input.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED", actorId: userId, note: input.decision === "ACCEPT" ? "Agency accepted booking request" : "Agency rejected booking request" } } } });
+      if (input.decision === "REJECT") await releaseBookingPromotion(tx, current.id);
       await createInAppNotification(tx, { userId: initial.customer.userId, type: input.decision === "ACCEPT" ? "BOOKING_ACCEPTED" : "BOOKING_REJECTED", title: input.decision === "ACCEPT" ? "Agency accepted your booking" : "Agency declined your booking", body: input.decision === "ACCEPT" ? "The agency accepted your request. The team will coordinate the assigned professional." : "The agency could not accept this request. You can explore other services.", link: `/customer/bookings/${initial.id}` });
       return { ok: true as const };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });

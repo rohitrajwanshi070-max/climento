@@ -5,6 +5,7 @@ import { BOOKING_PAYMENT_REVIEW_STATUSES, hasPositiveBookingPayment } from "@/li
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import type { CustomerBookingCancellationInput } from "./customer-cancellation-schemas";
+import { releaseBookingPromotion } from "./promotion";
 
 type CancellationResult = { ok: true } | { ok: false; error: string };
 
@@ -143,6 +144,8 @@ export async function cancelCustomerBooking(
           },
         },
       });
+
+      await releaseBookingPromotion(tx, current.id);
 
       if (availabilityId && current.status === "ACCEPTED") {
         await tx.availability.update({
