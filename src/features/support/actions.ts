@@ -11,9 +11,13 @@ import { createSupportTicket, replyToSupportTicket, updateSupportTicketStatus } 
 
 const ACCOUNT_ROLES = ["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER", "ADMIN", "SUPER_ADMIN"] as const;
 
-function rateLimit(userId: string): FormState | null {
-  try { enforceRateLimit("account", userId); return null; }
-  catch (error) { if (error instanceof RateLimitedError) return { error: "Too many support updates. Please wait and try again." }; throw error; }
+async function rateLimit(userId: string): Promise<FormState | null> {
+  try { await enforceSharedRateLimit("account", userId); return null; }
+  catch (error) {
+    if (error instanceof RateLimitedError) return { error: "Too many support updates. Please wait and try again." };
+    console.error("[support] shared rate-limit service unavailable");
+    return { error: "Support security checks are temporarily unavailable. Please try again shortly." };
+  }
 }
 
 export async function createSupportTicketAction(_state: FormState, formData: FormData): Promise<FormState> {
