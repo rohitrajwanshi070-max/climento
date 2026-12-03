@@ -157,7 +157,7 @@ async function transitionBooking(actor: Actor, bookingId: string, action: "START
             },
           },
         });
-        return { ok: false as const, error: "The booking payment records need a finance review before completion. Climento support has been notified." };
+        return { ok: false as const, error: "The booking payment records need a finance review before completion. Please contact Climento support." };
       }
       const allowed = canCompleteBooking({
         status: booking.status,
