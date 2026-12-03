@@ -23,7 +23,7 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
         where: { id: payoutId },
         select: {
           id: true, providerId: true, agencyId: true, amount: true, currency: true, status: true, gatewayPayoutId: true, reviewedById: true,
-          payoutAccount: { select: { id: true, gatewayFundAccountId: true, verifiedAt: true } },
+          payoutAccount: { select: { id: true, providerId: true, agencyId: true, gatewayFundAccountId: true, verifiedAt: true } },
           items: {
             orderBy: { bookingId: "asc" },
             select: {
@@ -51,6 +51,12 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       }
       if (!payout.payoutAccount?.verifiedAt || !payout.payoutAccount.gatewayFundAccountId) {
         throw new Error("A verified RazorpayX fund account is required.");
+      }
+      const destinationOwnerMatches = payout.providerId
+        ? payout.payoutAccount.providerId === payout.providerId && !payout.payoutAccount.agencyId && !payout.agencyId
+        : Boolean(payout.agencyId) && payout.payoutAccount.agencyId === payout.agencyId && !payout.payoutAccount.providerId;
+      if (!destinationOwnerMatches) {
+        throw new Error("The payout destination does not belong to this payout recipient. Manual financial review is required.");
       }
       if (payout.currency !== "INR" || payout.items.length === 0) {
         throw new Error("Payout currency or booking allocation is invalid.");
