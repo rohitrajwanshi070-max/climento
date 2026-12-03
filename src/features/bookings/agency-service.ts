@@ -5,6 +5,7 @@ import { depositFor, parsePercentToBps, parseRupees, splitCommission, toDecimalS
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import { agencyMemberCan } from "@/lib/permissions";
+import { reserveBookingPromotion } from "./promotion";
 import type { BookingRequestInput } from "./schemas";
 import type { AgencyBookingDecisionInput } from "./agency-schemas";
 
@@ -46,17 +47,20 @@ export async function createAgencyBookingRequest(userId: string, input: BookingR
       const bps = (value: Prisma.JsonValue | undefined, fallback: number) => typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 10000 ? value : fallback;
       const commissionBps = pkg.service.agency.commissionRateOverride ? parsePercentToBps(pkg.service.agency.commissionRateOverride.toString()) : bps(map.get("commission.default_bps"), 1000);
       const depositBps = bps(map.get("booking.default_deposit_bps"), 3000);
-      const total = parseRupees(pkg.price.toString());
+      const subtotal = parseRupees(pkg.price.toString());
+      const promotion = await reserveBookingPromotion(tx, input.promotionCode, subtotal);
+      if (!promotion.ok) return { ok: false as const, error: promotion.error };
+      const total = subtotal - promotion.discount;
       const deposit = depositFor(total, depositBps);
       const commission = splitCommission(total, commissionBps);
       const reference = `CLM-${randomBytes(5).toString("hex").toUpperCase()}`;
       await tx.booking.create({ data: {
-        reference, customerId: customer.id, agencyId: pkg.service.agencyId, serviceId: pkg.service.id, packageId: pkg.id, status: "PENDING",
+        reference, customerId: customer.id, agencyId: pkg.service.agencyId, serviceId: pkg.service.id, packageId: pkg.id, promotionId: promotion.promotionId, status: "PENDING",
         eventName: input.eventName, eventNotes: input.eventNotes ?? null, guestCount: input.guestCount ?? null,
         startAt: slot.startsAt, endAt: slot.endsAt, venueName: input.venueName ?? null, venueAddress: input.venueAddress ?? null,
-        currency: pkg.currency, subtotal: toDecimalString(total), totalAmount: toDecimalString(total), depositAmount: toDecimalString(deposit),
+        currency: pkg.currency, subtotal: toDecimalString(subtotal), discountTotal: toDecimalString(promotion.discount), totalAmount: toDecimalString(total), depositAmount: toDecimalString(deposit),
         amountPaid: "0.00", commissionRate: (commissionBps / 100).toFixed(2), commissionAmount: toDecimalString(commission.commission),
-        packageSnapshot: { serviceTitle: pkg.service.title, professionalName: pkg.service.agency.name, packageName: pkg.name, tier: pkg.tier, price: toDecimalString(total), currency: pkg.currency, depositPercent: (depositBps / 100).toFixed(2), inclusions: pkg.inclusions },
+        packageSnapshot: { serviceTitle: pkg.service.title, professionalName: pkg.service.agency.name, packageName: pkg.name, tier: pkg.tier, price: toDecimalString(subtotal), discount: toDecimalString(promotion.discount), promotionCode: input.promotionCode ?? null, currency: pkg.currency, depositPercent: (depositBps / 100).toFixed(2), inclusions: pkg.inclusions },
         history: { create: { fromStatus: null, toStatus: "PENDING", actorId: userId, note: "Agency booking request submitted by customer" } },
       } });
       await createInAppNotification(tx, { userId: pkg.service.agency.ownerId, type: "BOOKING_REQUESTED", title: "New agency booking request", body: `A customer requested ${pkg.service.title} for ${input.eventName}.`, link: "/agency/bookings" });

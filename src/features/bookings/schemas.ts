@@ -17,6 +17,7 @@ export const bookingRequestSchema = z.object({
   ),
   venueName: optionalText(120),
   venueAddress: optionalText(500),
+  promotionCode: z.preprocess((value) => typeof value === "string" && !value.trim() ? undefined : value, z.string().trim().toUpperCase().max(32).regex(/^[A-Z0-9_-]*$/, "Enter a valid promotion code.").optional()),
 });
 
 export type BookingRequestInput = z.infer<typeof bookingRequestSchema>;

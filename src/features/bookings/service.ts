@@ -5,6 +5,7 @@ import { depositFor, parsePercentToBps, parseRupees, splitCommission, toDecimalS
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import { evaluateBookingAbuse } from "@/lib/booking-abuse";
+import { reserveBookingPromotion } from "./promotion";
 import type { BookingRequestInput } from "./schemas";
 
 type BookingResult = { ok: true; reference: string } | { ok: false; error: string };
@@ -177,7 +178,10 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
         ? parsePercentToBps(providerOverride.toString())
         : defaultCommissionBps;
 
-      const total = parseRupees(packageRecord.price.toString());
+      const subtotal = parseRupees(packageRecord.price.toString());
+      const promotion = await reserveBookingPromotion(tx, input.promotionCode, subtotal);
+      if (!promotion.ok) return { ok: false as const, error: promotion.error };
+      const total = subtotal - promotion.discount;
       const deposit = depositFor(total, depositBps);
       const commission = splitCommission(total, commissionBps);
       const reference = makeReference();
@@ -189,6 +193,7 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
           providerId: packageRecord.service.providerId,
           serviceId: packageRecord.service.id,
           packageId: packageRecord.id,
+          promotionId: promotion.promotionId,
           status: "PENDING",
           eventName: input.eventName,
           eventNotes: input.eventNotes ?? null,
@@ -198,9 +203,9 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
           venueName: input.venueName ?? null,
           venueAddress: input.venueAddress ?? null,
           currency: packageRecord.currency,
-          subtotal: toDecimalString(total),
+          subtotal: toDecimalString(subtotal),
           addOnsTotal: "0.00",
-          discountTotal: "0.00",
+          discountTotal: toDecimalString(promotion.discount),
           taxTotal: "0.00",
           totalAmount: toDecimalString(total),
           depositAmount: toDecimalString(deposit),
@@ -212,7 +217,9 @@ export async function createCustomerBookingRequest(userId: string, input: Bookin
             professionalName: packageRecord.service.provider.displayName,
             packageName: packageRecord.name,
             tier: packageRecord.tier,
-            price: toDecimalString(total),
+            price: toDecimalString(subtotal),
+            discount: toDecimalString(promotion.discount),
+            promotionCode: input.promotionCode ?? null,
             currency: packageRecord.currency,
             depositPercent: (depositBps / 100).toFixed(2),
             inclusions: packageRecord.inclusions,

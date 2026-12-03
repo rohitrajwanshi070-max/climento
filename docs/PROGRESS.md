@@ -503,3 +503,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - The management page is connected to the existing Promotion database model. This adds campaign administration; checkout redemption and discount accounting must be verified separately before claiming that promotion codes can be used by customers.
 
 - Added `/admin/content` with Markdown page editing, draft/published status, slug uniqueness, SEO title/description fields and audit events. This is the CMS authoring interface; a public renderer and connection to existing legal/help routes remain separate work.
+
+
+### Booking promotions and published CMS rendering (3 Dec 2026)
+- Connected promotion codes to both provider and agency booking requests. Codes are normalized and validated against campaign status, date window, minimum booking amount, discount cap and usage limit.
+- Campaign usage is reserved atomically in the same database transaction that creates the booking, preventing concurrent requests from exceeding a finite usage limit. The booking snapshots original subtotal, discount, net total, reduced deposit and commission based on the discounted total.
+- Added optional promotion-code fields to both booking forms. The server remains authoritative; changing browser values cannot alter the discount calculation.
+- Added the public `/pages/[slug]` renderer for published CMS pages with SEO metadata. Draft pages remain private and return not found. Markdown rendering supports headings, paragraphs, lists, bold and inline code without rendering raw HTML.
