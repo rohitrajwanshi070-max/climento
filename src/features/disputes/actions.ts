@@ -5,8 +5,8 @@ import { requireRole } from "@/lib/auth/guards";
 import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
-import { disputeMessageSchema, openDisputeSchema, updateDisputeSchema } from "./schemas";
-import { addDisputeMessage, openBookingDispute, updateDisputeByAdmin } from "./service";
+import { disputeMessageSchema, openDisputeSchema, updateDisputeSchema, reconcileDisputeFinancialsSchema } from "./schemas";
+import { addDisputeMessage, openBookingDispute, updateDisputeByAdmin, reconcileCustomerDisputeFinancials } from "./service";
 
 async function rateLimit(userId: string): Promise<FormState | null> {
   try { await enforceSharedRateLimit("account", userId); return null; }
@@ -56,4 +56,17 @@ export async function addDisputeMessageAction(_state: FormState, formData: FormD
   revalidatePath("/provider/bookings");
   revalidatePath("/agency/bookings");
   return { success: "Your response and evidence notes have been added to the dispute." };
+}
+
+
+export async function reconcileDisputeFinancialsAction(_state: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  const blocked = await rateLimit(user.id); if (blocked) return blocked;
+  const parsed = reconcileDisputeFinancialsSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), error: "Enter a clear financial reconciliation note (at least 20 characters)." };
+  const result = await reconcileCustomerDisputeFinancials(user.id, parsed.data.disputeId, parsed.data.note);
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/admin/disputes");
+  revalidatePath("/admin/payouts");
+  return { success: "Financial records reconciled. Payout eligibility will still run its independent checks." };
 }
