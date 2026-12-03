@@ -81,3 +81,28 @@ describe("agency tenant isolation", () => {
     expect(agencyMemberCan(undefined, "agency_a", "agency.bookings.view")).toBe(false);
   });
 });
+
+
+describe("privileged permission boundaries", () => {
+  it("keeps every super-admin-only permission unavailable to ordinary admins", () => {
+    for (const permission of ["admin:settings", "admin:commission", "admin:subscriptions", "admin:manage_admins"] as const) {
+      expect(can("ADMIN", permission)).toBe(false);
+      expect(can("SUPER_ADMIN", permission)).toBe(true);
+    }
+  });
+
+  it("does not grant staff access to customers or marketplace providers", () => {
+    for (const role of ["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER"] as const) {
+      expect(can(role, "admin:access")).toBe(false);
+      expect(can(role, "admin:payments")).toBe(false);
+      expect(can(role, "admin:disputes")).toBe(false);
+    }
+  });
+
+  it("keeps the agency role defaults least-privilege", () => {
+    expect(DEFAULT_AGENCY_ROLE_PERMISSIONS.PHOTOGRAPHER).not.toContain("agency.bookings.assign");
+    expect(DEFAULT_AGENCY_ROLE_PERMISSIONS.VIDEOGRAPHER).not.toContain("agency.bookings.assign");
+    expect(DEFAULT_AGENCY_ROLE_PERMISSIONS.EDITOR).not.toContain("agency.bookings.assign");
+    expect(DEFAULT_AGENCY_ROLE_PERMISSIONS.COORDINATOR).toContain("agency.bookings.assign");
+  });
+});

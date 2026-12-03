@@ -386,3 +386,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Expanded desktop and mobile Playwright coverage across customer, provider, agency, admin, account, notification, booking-message and support route prefixes.
 - Each anonymous private-route request must return a redirect to login with a non-cacheable response and nonce-based CSP; a customer deep-link check verifies the intended destination is retained.
 - These checks validate the unauthenticated boundary only. They do not replace database-backed role/tenant authorization tests for authenticated users, which must continue to be enforced in server pages, server actions and service functions.
+
+
+### Booking calendar and authorization regression gate (3 Dec 2026)
+- Added exhaustive booking-calendar invariant tests ensuring only ACCEPTED, CONFIRMED and IN_PROGRESS reserve a provider/agency time slot, and terminal states cannot transition back into an active workflow.
+- Expanded permission regression coverage for super-admin-only financial/settings controls, staff-route isolation from marketplace roles, and least-privilege defaults for photographer, videographer and editor agency roles.
+- Extended desktop/mobile public-route browser checks to verify COOP, Origin-Agent-Cluster and legacy download hardening headers alongside the existing baseline headers.
+- These checks protect pure domain policy and public response headers. They do not substitute for authenticated database-backed tenant isolation, concurrent booking race tests, or live gateway verification.

@@ -67,3 +67,16 @@ This document is the operational go/no-go checklist for deploying Climento. A gr
 ## 5. Launch decision
 
 Climento is **not production-financially-ready solely because CI is green**. Public discovery and booking workflows may be staged for controlled testing, but live payments, partner payouts, identity verification uploads and legal launch must remain gated until their specific evidence above is complete.
+
+
+## 6. Booking and authorization regression evidence
+
+The unit suite now explicitly verifies:
+- The booking calendar hold set remains exactly ACCEPTED, CONFIRMED and IN_PROGRESS.
+- Terminal booking states cannot transition back into the active workflow.
+- Booking transition targets always reference declared statuses and never self-loop.
+- ADMIN cannot access super-admin-only commission, settings, subscription or admin-management permissions.
+- Customers, providers and agency roles cannot access staff payment/dispute controls.
+- Photographer, videographer and editor agency defaults do not include booking assignment permission; coordinator defaults do.
+
+The desktop/mobile browser suite also checks global COOP, Origin-Agent-Cluster and download hardening headers on public marketing/legal responses. These are regression checks, not a substitute for an authenticated cross-tenant adversarial test suite.
