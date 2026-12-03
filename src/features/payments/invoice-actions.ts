@@ -21,6 +21,8 @@ export async function issueAdminBookingInvoiceAction(_previous: FormState, formD
   if (!result.ok) return { error: result.error };
   revalidatePath("/admin/invoices");
   revalidatePath("/customer");
-  revalidatePath("/customer/bookings");
+  revalidatePath("/customer/bookings/[id]/receipt", "page");
+  revalidatePath("/customer/bookings/[id]/invoice", "page");
+  revalidatePath("/customer/bookings/[id]", "page");
   return { success: "Issued paid booking invoice " + result.data.number + "." };
 }
