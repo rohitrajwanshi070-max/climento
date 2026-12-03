@@ -7,6 +7,7 @@ import { Prisma, type DisputeStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import { detectOffPlatformContact } from "@/lib/off-platform-contact";
+import { parseRupees, toDecimalString } from "@/lib/money";
 import type { DisputeMessageInput, OpenDisputeInput, UpdateDisputeInput } from "./schemas";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -102,6 +103,8 @@ export async function getAdminDisputes() {
       booking: {
         select: {
           id: true, reference: true, status: true, totalAmount: true, amountPaid: true,
+          payments: { where: { status: { in: ["CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } }, select: { amount: true, amountRefunded: true, status: true } },
+          refunds: { orderBy: { createdAt: "desc" }, select: { amount: true, status: true, gatewayRefundId: true, processedAt: true, createdAt: true } },
           service: { select: { title: true } },
           provider: { select: { displayName: true } },
           agency: { select: { name: true } },
@@ -117,6 +120,10 @@ export async function getAdminDisputes() {
       ...dispute.booking,
       totalAmount: dispute.booking.totalAmount.toString(),
       amountPaid: dispute.booking.amountPaid.toString(),
+      capturedAmount: toDecimalString(dispute.booking.payments.reduce((sum, payment) => sum + parseRupees(payment.amount.toString()), 0n)),
+      refundedAmount: toDecimalString(dispute.booking.payments.reduce((sum, payment) => sum + parseRupees(payment.amountRefunded.toString()), 0n)),
+      payments: dispute.booking.payments.map((payment) => ({ amount: payment.amount.toString(), amountRefunded: payment.amountRefunded.toString(), status: payment.status })),
+      refunds: dispute.booking.refunds.map((refund) => ({ amount: refund.amount.toString(), status: refund.status, hasGatewayReference: Boolean(refund.gatewayRefundId), processedAt: refund.processedAt, createdAt: refund.createdAt })),
     },
   })));
 }
