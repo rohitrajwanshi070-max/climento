@@ -161,6 +161,36 @@ export async function getAdminPayoutOverview() {
     };
   });
 
+  const partnerGroups = new Map<string, {
+    partnerId: string; partnerType: "PROVIDER" | "AGENCY"; partnerName: string;
+    bookingCount: number; readyCount: number; heldCount: number;
+    readyAmount: bigint; heldAmount: bigint;
+  }>();
+  for (const item of eligible) {
+    const key = item.partnerType + ":" + item.partnerId;
+    const group = partnerGroups.get(key) ?? {
+      partnerId: item.partnerId, partnerType: item.partnerType, partnerName: item.partnerName,
+      bookingCount: 0, readyCount: 0, heldCount: 0, readyAmount: 0n, heldAmount: 0n,
+    };
+    group.bookingCount += 1;
+    if (item.eligible) {
+      group.readyCount += 1;
+      group.readyAmount += parseRupees(item.netAmount);
+    } else {
+      group.heldCount += 1;
+      group.heldAmount += parseRupees(item.netAmount);
+    }
+    partnerGroups.set(key, group);
+  }
+
+  const partnerBalances = [...partnerGroups.values()]
+    .map((group) => ({
+      ...group,
+      readyAmount: toDecimalString(group.readyAmount),
+      heldAmount: toDecimalString(group.heldAmount),
+    }))
+    .sort((a, b) => parseRupees(b.readyAmount) > parseRupees(a.readyAmount) ? 1 : -1);
+
   return {
     summary: {
       accruedCount: eligible.length,
@@ -169,6 +199,7 @@ export async function getAdminPayoutOverview() {
       readyAmount: toDecimalString(eligible.filter((item) => item.eligible).reduce((sum, item) => sum + parseRupees(item.netAmount), 0n)),
       accruedAmount: toDecimalString(eligible.reduce((sum, item) => sum + parseRupees(item.netAmount), 0n)),
     },
+    partnerBalances,
     eligible,
     payouts: payouts.map((payout) => ({
       ...payout,
