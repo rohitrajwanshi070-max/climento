@@ -137,6 +137,28 @@ async function transitionBooking(actor: Actor, bookingId: string, action: "START
         0n,
       );
       const totalAmount = parseRupees(booking.totalAmount.toString());
+      const recordedPaid = parseRupees(booking.amountPaid.toString());
+      // The booking aggregate and the independently reconciled gateway
+      // payment/refund records must agree before funds are allocated to the
+      // platform and service partner. A mismatch is a financial hold, not a
+      // condition that should be silently settled during completion.
+      if (netPaid < 0n || recordedPaid !== netPaid) {
+        await tx.auditLog.create({
+          data: {
+            actorId: actor.userId,
+            action: "booking.completion_financial_mismatch",
+            entityType: "Booking",
+            entityId: booking.id,
+            metadata: {
+              bookingReference: booking.reference,
+              bookingAmountPaid: toDecimalString(recordedPaid),
+              reconciledNetPayments: toDecimalString(netPaid),
+              paymentRecordCount: payments.length,
+            },
+          },
+        });
+        return { ok: false as const, error: "The booking payment records need a finance review before completion. Climento support has been notified." };
+      }
       const allowed = canCompleteBooking({
         status: booking.status,
         totalAmount,
