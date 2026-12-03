@@ -11,6 +11,7 @@ const labels: Record<string, string> = {
   "dispute.off_platform_contact_blocked": "Off-platform contact/payment blocked in dispute",
   "payout.gateway_response_mismatch": "Payout gateway response mismatch — manual reconciliation required",
   "payment.refund.gateway_failed": "Gateway refund failed — customer follow-up required",
+  "booking.completion_financial_mismatch": "Booking payment totals do not reconcile — completion blocked",
 };
 
 export default async function AdminFraudPage() {
