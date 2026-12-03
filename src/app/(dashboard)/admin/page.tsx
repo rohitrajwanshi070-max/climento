@@ -20,6 +20,7 @@ const adminLinks: Array<[string, string]> = [
   ["/admin/fraud", "Review fraud & safety signals"],
   ["/admin/payments", "Review payments and refunds"],
   ["/admin/invoices", "Review invoice drafts"],
+  ["/admin/notifications", "Email delivery queue"],
   ["/admin/ledger", "Open financial ledger"],
   ["/admin/payouts", "Review partner payouts"],
   ["/admin/audit", "View audit log"],
