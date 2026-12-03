@@ -31,7 +31,7 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
       servicePackage: { select: { name: true } },
       provider: { select: { displayName: true, slug: true, contactPhone: true, availability: { where: { status: "AVAILABLE", startsAt: { gt: new Date() } }, orderBy: { startsAt: "asc" }, take: 30, select: { id: true, startsAt: true, endsAt: true } } } },
       agency: { select: { name: true, slug: true, contactPhone: true } },
-      payments: { select: { id: true, status: true, amount: true, kind: true, createdAt: true } },
+      payments: { select: { id: true, status: true, amount: true, kind: true, createdAt: true, refunds: { orderBy: { createdAt: "desc" }, select: { id: true, amount: true, status: true, reason: true, createdAt: true } } } },
       rescheduleRequests: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true, proposedStartAt: true, proposedEndAt: true, message: true, createdAt: true } },
       history: {
         orderBy: { createdAt: "asc" },
@@ -63,6 +63,7 @@ export async function getCustomerBookingDetails(userId: string, bookingId: strin
     payments: booking.payments.map((payment) => ({
       ...payment,
       amount: payment.amount.toString(),
+      refunds: payment.refunds.map((refund) => ({ ...refund, amount: refund.amount.toString() })),
     })),
     canCancel,
     canReschedule,

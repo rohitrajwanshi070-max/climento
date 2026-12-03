@@ -415,3 +415,5 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - The server remains authoritative: payment order creation recalculates the exact due amount under the booking lock, and capture revalidates the current booking balance before recording funds.
 
 - Booking checkout creation now refuses new deposit/balance orders while any booking refund is PENDING or PROCESSING; this prevents charging against a paid balance whose final net amount has not yet been reconciled by a signed gateway outcome.
+
+- Customer booking details now lists each refund beneath its original payment, including amount, reason, date and current gateway-backed status, so pending/failed/processed refund states are visible to the customer.
