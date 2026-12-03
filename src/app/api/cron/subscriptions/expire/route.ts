@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { Prisma, SubscriptionStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
@@ -13,9 +14,14 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
-  const authorization = request.headers.get("authorization");
-  if (!secret || !authorization || authorization !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const authorization = request.headers.get("authorization") ?? "";
+  const expected = secret ? `Bearer ${secret}` : "";
+  const suppliedBytes = Buffer.from(authorization);
+  const expectedBytes = Buffer.from(expected);
+  const authorized = Boolean(secret) && suppliedBytes.length === expectedBytes.length &&
+    timingSafeEqual(suppliedBytes, expectedBytes);
+  if (!authorized) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
   }
 
   const now = new Date();
