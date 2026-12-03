@@ -127,7 +127,7 @@ export function AdminPayoutOverview({ data }: { data: PayoutOverview }) {
       </section>
 
       <div className="rounded-2xl border border-midnight/10 bg-ivory/70 p-5 text-sm leading-6 text-slate-600">
-        Eligible booking payables are reserved first, then an administrator can explicitly initiate a RazorpayX transfer. The server rechecks booking completion, refunds, disputes, exact allocation totals and the verified destination; the gateway request uses the payout ID as a stable idempotency key. Signed payout webhooks reconcile final status. Configure RAZORPAYX_ACCOUNT_NUMBER and RazorpayX credentials before enabling real transfers.
+        Eligible booking payables are reserved first, then an administrator can explicitly initiate a RazorpayX transfer. The server rechecks booking completion, refunds, disputes, exact allocation totals and the verified destination; each gateway attempt uses its own persisted idempotency key, so a confirmed failed transfer can be retried without reusing the previous gateway request. Signed payout webhooks reconcile final status. Configure RAZORPAYX_ACCOUNT_NUMBER and RazorpayX credentials before enabling real transfers.
         <p className="mt-3"><Link href="/admin/ledger" className="font-bold text-midnight underline underline-offset-4">Open the double-entry financial ledger</Link></p>
       </div>
     </div>
