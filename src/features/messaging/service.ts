@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import { detectOffPlatformContact } from "@/lib/off-platform-contact";
+import { isMessageRead } from "@/lib/message-read-state";
 import type { SendBookingMessageInput } from "./schemas";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -88,10 +89,10 @@ export async function getBookingConversation(userId: string, bookingId: string) 
       where: { conversationId: conversation.id, userId: { not: userId } },
       select: { lastReadAt: true, user: { select: { name: true } } },
     });
-    const latestOwnMessage = [...messages].reverse().find((message) => message.senderId === userId);
+    const latestOwnMessage = messages.find((message) => message.senderId === userId);
     const readBy = latestOwnMessage
       ? otherParticipants
-          .filter((item) => item.lastReadAt !== null && item.lastReadAt >= latestOwnMessage.createdAt)
+          .filter((item) => isMessageRead(latestOwnMessage.createdAt, item.lastReadAt))
           .map((item) => item.user.name)
       : [];
     return {
