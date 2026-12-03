@@ -67,7 +67,7 @@ export default async function SavedProfessionalsPage() {
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {providers.map((provider) => <li key={provider.id}><ProviderCard provider={provider} canSave isSaved /></li>)}
           </ul>
-        ) : (
+        ) : !agencies.length ? (
           <div className="rounded-2xl border border-midnight/10 bg-white px-6 py-12 text-center">
             <Heart className="mx-auto h-9 w-9 text-peach-deep" />
             <h2 className="mt-4 font-display text-xl font-bold text-midnight">No saved professionals or agencies yet</h2>
