@@ -32,6 +32,7 @@ export function AgencyDashboardContent({ data }: { data: AgencyData }) {
       <Stat label="Completed in 30 days" value={data.completedLast30Days} detail="Bookings completed in the last 30 days" icon={CalendarDays} />
       <Stat label="Cancelled bookings" value={data.cancelledBookings} detail="Cancellations across agency history" icon={CalendarDays} />
     </section>
+    <BookingTrend points={data.bookingTrend} />
     <section className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 sm:p-8">
       <div className="mb-6"><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Business details</p><h2 className="mt-2 font-display text-2xl font-extrabold text-midnight">Edit agency profile</h2><p className="mt-2 text-sm leading-6 text-slate-600">Keep your public contact details and business introduction up to date.</p></div>
       {data.isOwner ? <AgencyProfileForm profile={{ name: data.name, tagline: data.tagline, description: data.description, websiteUrl: data.websiteUrl, contactEmail: data.contactEmail, contactPhone: data.contactPhone, addressLine: data.addressLine }} /> : <p className="rounded-xl bg-ivory p-4 text-sm text-slate-600">Only the agency owner can currently edit these business details.</p>}
