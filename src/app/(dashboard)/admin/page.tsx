@@ -43,6 +43,8 @@ export default async function AdminDashboardPage() {
           ["Failed payments", metrics.payments.failed],
           ["Pending refunds", metrics.finance.pendingRefunds],
           ["Payouts awaiting action", metrics.finance.pendingPayouts],
+          ["Email notifications queued", metrics.notifications.queuedEmailDeliveries],
+          ["Email notifications failed", metrics.notifications.failedEmailDeliveries],
         ].map(([label, value]) => (
           <article key={label} className="rounded-2xl border border-midnight/10 bg-white p-5 shadow-[0_8px_28px_rgba(16,28,44,0.035)]">
             <p className="text-sm font-semibold text-slate-600">{label}</p>
