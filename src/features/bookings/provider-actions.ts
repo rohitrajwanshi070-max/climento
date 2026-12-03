@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
-import { enforceRateLimit } from "@/lib/auth/limits";
+import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
 import { formDataToObject, zodFieldErrors, type FormState } from "@/features/auth/form-state";
 import { providerBookingDecisionSchema, providerBookingProgressSchema } from "./provider-schemas";
@@ -12,7 +12,7 @@ import { updateProviderBookingProgress } from "./lifecycle-service";
 export async function decideProviderBookingAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["PROVIDER"]);
   try {
-    enforceRateLimit("account", user.id);
+    await enforceSharedRateLimit("account", user.id);
   } catch (error) {
     if (error instanceof RateLimitedError) return { error: "Too many booking updates. Please wait and try again." };
     throw error;
@@ -38,7 +38,7 @@ export async function decideProviderBookingAction(_previous: FormState, formData
 export async function updateProviderBookingProgressAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["PROVIDER"]);
   try {
-    enforceRateLimit("account", user.id);
+    await enforceSharedRateLimit("account", user.id);
   } catch (error) {
     if (error instanceof RateLimitedError) return { error: "Too many booking updates. Please wait and try again." };
     throw error;
