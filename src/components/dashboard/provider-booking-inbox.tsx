@@ -24,7 +24,7 @@ type BookingItem = {
   service: { title: string };
   servicePackage: { name: string };
   customerName: string;
-  disputes: { id: string; reason: string; description: string | null; status: string; resolution: string | null; createdAt: Date; messages: { id: string; body: string; evidenceNotes: string | null; createdAt: Date; author: { name: string; role: string } }[] }[];
+  disputes: { id: string; reason: string; description: string | null; status: string; resolution: string | null; createdAt: Date; evidence: { id: string; originalName: string; format: string; sizeBytes: number; createdAt: Date; uploadedBy: { name: string } }[]; messages: { id: string; body: string; evidenceNotes: string | null; createdAt: Date; author: { name: string; role: string } }[] }[];
 };
 
 function dateTime(date: Date) {
