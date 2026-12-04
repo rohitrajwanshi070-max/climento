@@ -22,7 +22,7 @@ export async function getProviderBookings(userId: string) {
       service: { select: { title: true } },
       servicePackage: { select: { name: true } },
       customer: { select: { user: { select: { name: true } } } },
-      disputes: { orderBy: { createdAt: "desc" }, take: 5, select: { id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, messages: { orderBy: { createdAt: "asc" }, take: 50, select: { id: true, body: true, evidenceNotes: true, createdAt: true, author: { select: { name: true, role: true } } } } } },
+      disputes: { orderBy: { createdAt: "desc" }, take: 5, select: { id: true, reason: true, description: true, status: true, resolution: true, createdAt: true, messages: { orderBy: { createdAt: "asc" }, take: 50, select: { id: true, body: true, evidenceNotes: true, createdAt: true, author: { select: { name: true, role: true } } } }, evidence: { orderBy: { createdAt: "asc" }, select: { id: true, originalName: true, format: true, sizeBytes: true, createdAt: true, uploadedBy: { select: { name: true } } } } } },
     },
   });
 
