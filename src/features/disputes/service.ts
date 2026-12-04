@@ -417,8 +417,10 @@ export async function createDisputeEvidenceRecord(input: {
         select: { id: true, booking: { select: { reference: true } } },
       });
       if (!dispute) return { ok: false as const, error: "Active dispute not found in your account." };
-      const evidenceCount = await tx.disputeEvidence.count({ where: { disputeId: dispute.id } });
-      if (evidenceCount >= 10) return { ok: false as const, error: "A dispute can contain at most 10 evidence files." };
+      const existingEvidence = await tx.disputeEvidence.findMany({ where: { disputeId: dispute.id }, select: { sizeBytes: true } });
+      if (existingEvidence.length >= 10) return { ok: false as const, error: "A dispute can contain at most 10 evidence files." };
+      const existingBytes = existingEvidence.reduce((total, item) => total + item.sizeBytes, 0);
+      if (existingBytes + input.sizeBytes > 100 * 1024 * 1024) return { ok: false as const, error: "The combined evidence size for a dispute cannot exceed 100 MB." };
       await tx.disputeEvidence.create({
         data: {
           disputeId: dispute.id, uploadedById: input.userId, storage: "CLOUDINARY",
