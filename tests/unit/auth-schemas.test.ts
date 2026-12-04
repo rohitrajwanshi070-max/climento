@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  agencyMemberRegisterSchema,
   agencyRegisterSchema,
   changePasswordSchema,
   customerRegisterSchema,
@@ -108,5 +109,34 @@ describe("login, reset and account forms", () => {
   it("profile allows clearing the phone", () => {
     const parsed = profileSchema.safeParse({ name: "Asha Verma", phone: "" });
     expect(parsed.success).toBe(true);
+  });
+});
+
+
+describe("agency team-member registration", () => {
+  it("accepts a valid standalone team-member account", () => {
+    const result = agencyMemberRegisterSchema.safeParse({
+      name: "Riya Kumar",
+      email: "RIYA@example.com",
+      phone: "",
+      password: "StrongPass123!",
+      confirmPassword: "StrongPass123!",
+      acceptTerms: "on",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.email).toBe("riya@example.com");
+  });
+
+  it("rejects mismatched passwords and missing terms acceptance", () => {
+    const base = {
+      name: "Riya Kumar",
+      email: "riya@example.com",
+      phone: "",
+      password: "StrongPass123!",
+      confirmPassword: "DifferentPass123!",
+      acceptTerms: "on",
+    };
+    expect(agencyMemberRegisterSchema.safeParse(base).success).toBe(false);
+    expect(agencyMemberRegisterSchema.safeParse({ ...base, confirmPassword: base.password, acceptTerms: "off" }).success).toBe(false);
   });
 });

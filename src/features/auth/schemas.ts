@@ -45,6 +45,17 @@ export const providerRegisterSchema = z
   })
   .refine(passwordsMatch, mismatch);
 
+export const agencyMemberRegisterSchema = z
+  .object({
+    name: nameSchema,
+    email: emailSchema,
+    phone: optionalPhone,
+    password: passwordSchema,
+    confirmPassword: repeatPassword,
+    acceptTerms,
+  })
+  .refine(passwordsMatch, mismatch);
+
 export const agencyRegisterSchema = z
   .object({
     name: nameSchema,

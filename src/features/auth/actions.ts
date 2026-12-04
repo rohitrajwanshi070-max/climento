@@ -12,6 +12,7 @@ import { revalidatePath } from "next/cache";
 import { dashboardPathFor } from "@/lib/permissions";
 import { echoValues, formDataToObject, zodFieldErrors, type FormState } from "./form-state";
 import {
+  agencyMemberRegisterSchema,
   agencyRegisterSchema,
   changePasswordSchema,
   customerRegisterSchema,
@@ -26,6 +27,7 @@ import {
   authenticate,
   changePassword,
   registerAgency,
+  registerAgencyMember,
   registerCustomer,
   registerProvider,
   requestPasswordReset,
@@ -125,6 +127,22 @@ export async function registerProviderAction(_previous: FormState, formData: For
 
   await createSession(result.userId, meta);
   redirect(dashboardPathFor("PROVIDER"));
+}
+
+export async function registerAgencyMemberAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const parsed = agencyMemberRegisterSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
+
+  const meta = await getRequestMeta();
+  const limited = await limitMessage([["register", meta.ip]]);
+  if (limited) return { error: limited, values: echoValues(formData) };
+
+  const { name, email, phone, password } = parsed.data;
+  const result = await registerAgencyMember({ name, email, phone, password });
+  if (!result.ok) return failureState(result, formData);
+
+  await createSession(result.userId, meta);
+  redirect(dashboardPathFor("AGENCY_MEMBER"));
 }
 
 export async function registerAgencyAction(_previous: FormState, formData: FormData): Promise<FormState> {

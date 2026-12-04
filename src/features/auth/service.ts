@@ -137,6 +137,13 @@ export function registerProvider(
   });
 }
 
+/** Registers a standalone agency team-member account. An owner must still issue an invitation before the account gains access to an agency workspace. */
+export function registerAgencyMember(input: RegistrationBase): Promise<RegisterResult> {
+  return registerAccount(input, "AGENCY_MEMBER", async () => {
+    // Membership is intentionally created only after an owner issues and the user accepts an invitation.
+  });
+}
+
 export function registerAgency(input: RegistrationBase & { agencyName: string }): Promise<RegisterResult> {
   return registerAccount(input, "AGENCY_OWNER", async (tx, userId) => {
     const slug = await uniqueSlug(

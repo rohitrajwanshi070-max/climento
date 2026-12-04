@@ -38,7 +38,8 @@ Last updated: Added a read-only finance reconciliation control room and CSV exce
 ### Authentication foundation
 - Customer registration at `/register`.
 - Professional registration at `/register/professional`.
-- Agency registration at `/register/agency`.
+- Agency owner registration at `/register/agency`.
+- Standalone agency team-member registration at `/register/team-member`; registration does not grant agency access. The verified account must still receive and accept an owner-issued invitation.
 - Login/logout, server-side role guards and role-based dashboard redirects.
 - Password hashing with Node scrypt, database-backed sessions, one-time hashed tokens, email verification and password reset.
 - Account settings screen includes profile editing, customer marketing preferences, email verification resend, password change and sign-out-other-sessions controls.
@@ -87,7 +88,7 @@ Then start the app with `npm run dev` and manually test customer, professional a
 The following items are genuinely outstanding or require evidence; do not treat an existing V1 module as absent.
 
 1. **Code verification:** latest-commit Prisma validation, clean migration replay, TypeScript, ESLint, unit tests, production build and desktop/mobile Playwright must all finish successfully. The current GitHub CI run is still pending at the time of this audit.
-2. **Agency onboarding:** invitations currently target an existing, active, verified AGENCY_MEMBER account. A self-service invited-member registration flow is still not implemented. Invitation email is now sent through the configured Resend adapter; production sender/domain setup and delivery verification remain.
+2. **Agency onboarding:** standalone team-member self-registration is implemented; agency access remains invitation-only and requires verified email plus owner-issued invitation acceptance. Direct registration through a tokenized invitation is not yet implemented. Invitation email uses the shared Resend adapter; production sender/domain setup and delivery verification remain.
 3. **Agency operations:** per-member calendar blocking exists. Add deeper authenticated cross-tenant tests, reassignment race tests and member-specific assignment/availability rules where product policy requires them.
 4. **Marketplace quality:** enrich location filters and service-area discovery, verify the imported LGD/location data against the production database, finish page-specific structured data and manually inspect actual desktop/mobile rendering and empty/error states.
 5. **Booking/payment assurance:** run authenticated end-to-end booking and cancellation flows; Razorpay test-mode checkout, partial/full/duplicate/concurrent refunds, webhook replay and failure scenarios; reconcile gateway settlements against bank reports. Existing integrations are not evidence of gateway certification.
