@@ -138,11 +138,18 @@ test.describe("agency invitation token boundaries", () => {
       expect(member).not.toBeNull();
       expect(agency).not.toBeNull();
       if (!member || !agency) throw new Error("The seeded agency invitation fixture is incomplete.");
-      const membership = await prisma.agencyMember.findUnique({
-        where: { agencyId_userId: { agencyId: agency.id, userId: member.id } },
-        select: { status: true, role: true },
-      });
-      expect(membership).toEqual({ status: "ACTIVE", role: "COORDINATOR" });
+      const [memberships, invitation] = await Promise.all([
+        prisma.agencyMember.findMany({
+          where: { userId: member.id, agencyId: agency.id },
+          select: { status: true, role: true },
+        }),
+        prisma.agencyInvitation.findFirst({
+          where: { agencyId: agency.id, email, status: "ACCEPTED" },
+          select: { status: true },
+        }),
+      ]);
+      expect(invitation).toEqual({ status: "ACCEPTED" });
+      expect(memberships).toContainEqual({ status: "ACTIVE", role: "COORDINATOR" });
     } finally {
       await prisma.$disconnect();
     }
