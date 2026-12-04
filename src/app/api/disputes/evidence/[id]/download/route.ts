@@ -17,7 +17,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const evidence = await getDisputeEvidenceForDownload(session.user.id, session.user.role, id);
     if (!evidence || evidence.storage !== "CLOUDINARY") return NextResponse.json({ error: "Evidence file not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
-    await prisma.auditLog.create({ data: { actorId: session.user.id, action: "dispute.evidence.download", entityType: "DisputeEvidence", entityId: evidence.id, metadata: { disputeId: evidence.dispute.id, format: evidence.format } } });
+    await prisma.auditLog.create({ data: { actorId: session.user.id, action: "dispute.evidence.download", entityType: "DisputeEvidence", entityId: evidence.id, metadata: { disputeId: evidence.disputeId, format: evidence.format } } });
     const cloudName = requireEnv("CLOUDINARY_CLOUD_NAME");
     const apiKey = requireEnv("CLOUDINARY_API_KEY");
     const apiSecret = requireEnv("CLOUDINARY_API_SECRET");
