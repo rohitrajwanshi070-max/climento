@@ -679,3 +679,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - CI now seeds isolated, disposable desktop/mobile invitation fixtures only when running against the `climento_ci` database; the fixture script refuses other environments.
 - Playwright signs in through pre-created verified member sessions, opens a real pending invitation, accepts it, verifies the persisted ACTIVE agency membership and confirms the one-time token is no longer reusable.
 - This covers the authenticated acceptance and membership-creation path in both desktop and mobile projects without creating production users or relying on outbound email delivery.
+
+
+### Razorpay refund webhook edge-case regression coverage — 4 Dec 2026
+- Expanded refund webhook matching tests to reject missing or mismatched linked payment IDs, non-INR stored payment currency, zero/negative/fractional/unsafe/non-finite paise amounts, and invalid expected reservation amounts.
+- This is deterministic unit coverage for the existing exact-payment/exact-amount guard; it does not replace signed sandbox webhook delivery or live gateway reconciliation.
