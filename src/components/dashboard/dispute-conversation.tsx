@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
 import { addDisputeMessageAction } from "@/features/disputes/actions";
+import { DisputeEvidenceList, DisputeEvidenceUploader, type DisputeEvidenceItem } from "@/components/dashboard/dispute-evidence";
 
 type DisputeMessage = {
   id: string;
@@ -21,6 +22,7 @@ type Dispute = {
   resolution: string | null;
   createdAt: Date;
   messages: DisputeMessage[];
+  evidence: DisputeEvidenceItem[];
 };
 
 function label(value: string) {
@@ -77,6 +79,7 @@ export function DisputeConversation({ disputes }: { disputes: Dispute[] }) {
                 </div>
               ) : <p className="mt-3 text-sm text-slate-500">No responses have been added yet.</p>}
               {dispute.resolution ? <div className="mt-3 rounded-xl bg-emerald-50 p-3"><p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Climento decision</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-emerald-950">{dispute.resolution}</p></div> : null}
+              <div className="mt-4 rounded-xl bg-ivory p-4"><h3 className="text-sm font-bold text-midnight">Evidence files</h3><DisputeEvidenceList evidence={dispute.evidence}/>{active ? <DisputeEvidenceUploader disputeId={dispute.id}/> : null}</div>
               {active ? <ResponseForm disputeId={dispute.id} /> : <p className="mt-3 text-xs font-semibold text-slate-500">This dispute is closed for new responses.</p>}
             </article>
           );

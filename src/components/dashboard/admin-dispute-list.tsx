@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
 import { addDisputeMessageAction, updateDisputeAction, reconcileDisputeFinancialsAction } from "@/features/disputes/actions";
+import { DisputeEvidenceList, DisputeEvidenceUploader, type DisputeEvidenceItem } from "@/components/dashboard/dispute-evidence";
 
 type DisputeItem = {
   id: string;
@@ -18,6 +19,7 @@ type DisputeItem = {
   financialReconciliationNote: string | null;
   createdAt: Date;
   messages: { id: string; body: string; evidenceNotes: string | null; createdAt: Date; author: { name: string; role: string } }[];
+  evidence: DisputeEvidenceItem[];
   openedBy: { name: string; email: string };
   booking: {
     reference: string;
@@ -153,6 +155,7 @@ export function AdminDisputeList({ disputes }: { disputes: DisputeItem[] }) {
               </div>
             </section>
           ) : null}
+          <section className="mt-5 rounded-xl border border-midnight/10 p-4"><h3 className="text-sm font-extrabold text-midnight">Private evidence files</h3><DisputeEvidenceList evidence={dispute.evidence}/>{dispute.status === "OPEN" || dispute.status === "UNDER_REVIEW" ? <DisputeEvidenceUploader disputeId={dispute.id}/> : null}</section>
           {dispute.messages.length > 0 ? (
             <section className="mt-5 space-y-3">
               <h3 className="text-sm font-extrabold text-midnight">Party responses & evidence notes</h3>
