@@ -108,6 +108,7 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
         data: {
           reference, requesterId: userId, bookingId: input.bookingId || null,
           subject: input.requestType === "PAID_CANCELLATION" ? `[PAID CANCELLATION] ${input.subject}` : input.subject,
+          priority: input.requestType === "PAID_CANCELLATION" ? "HIGH" : "NORMAL",
           messages: { create: { authorId: userId, body: input.message } },
         },
         select: { id: true, reference: true },
@@ -115,10 +116,10 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
       await tx.auditLog.create({
         data: {
           actorId: userId,
-          action: "support.ticket.open",
+          action: input.requestType === "PAID_CANCELLATION" ? "booking.paid_cancellation.review_requested" : "support.ticket.open",
           entityType: "SupportTicket",
           entityId: created.id,
-          metadata: { reference, bookingId: input.bookingId || null, subject: input.subject },
+          metadata: { reference, bookingId: input.bookingId || null, subject: input.subject, requestType: input.requestType ?? "GENERAL" },
         },
       });
       const staff = await tx.user.findMany({
@@ -130,8 +131,8 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
         await createInAppNotification(tx, {
           userId: admin.id,
           type: "SUPPORT_UPDATE",
-          title: "New customer support request",
-          body: `A new support request ${reference} needs review.`,
+          title: input.requestType === "PAID_CANCELLATION" ? "Paid booking cancellation review required" : "New customer support request",
+          body: input.requestType === "PAID_CANCELLATION" ? `Paid booking cancellation review ${reference} needs priority review.` : `A new support request ${reference} needs review.`,
           link: "/admin/support",
         });
       }
