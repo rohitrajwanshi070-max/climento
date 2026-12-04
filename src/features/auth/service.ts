@@ -180,7 +180,8 @@ export async function registerInvitedAgencyMember(input: RegistrationBase, token
     throw error;
   }
 }
-\nexport function registerAgency(input: RegistrationBase & { agencyName: string }): Promise<RegisterResult> {
+
+export function registerAgency(input: RegistrationBase & { agencyName: string }): Promise<RegisterResult> {
   return registerAccount(input, "AGENCY_OWNER", async (tx, userId) => {
     const slug = await uniqueSlug(
       (candidate) => tx.agency.findUnique({ where: { slug: candidate }, select: { id: true } }),
