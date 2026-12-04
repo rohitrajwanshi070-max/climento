@@ -186,5 +186,6 @@ export async function getAgencyInvitationDetails(token: string) {
     select: { email: true, role: true, status: true, expiresAt: true, agency: { select: { name: true, isActive: true } } },
   });
   if (!invitation || invitation.status !== "PENDING" || invitation.expiresAt.getTime() <= Date.now() || !invitation.agency.isActive) return null;
-  return { email: invitation.email, role: invitation.role, agencyName: invitation.agency.name, expiresAt: invitation.expiresAt };
+  const existingAccount = await prisma.user.findUnique({ where: { email: invitation.email }, select: { id: true, role: true, deletedAt: true } });
+  return { email: invitation.email, role: invitation.role, agencyName: invitation.agency.name, expiresAt: invitation.expiresAt, accountExists: Boolean(existingAccount && !existingAccount.deletedAt && existingAccount.role === "AGENCY_MEMBER") };
 }
