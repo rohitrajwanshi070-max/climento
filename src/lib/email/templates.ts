@@ -74,3 +74,34 @@ export function passwordResetEmail(input: { to: string; name: string; url: strin
     ),
   };
 }
+
+
+export function agencyInvitationEmail(input: {
+  to: string;
+  name: string;
+  agencyName: string;
+  role: string;
+  url: string;
+}): EmailMessage {
+  const safeAgency = escapeHtml(input.agencyName);
+  const safeRole = escapeHtml(input.role.toLowerCase().replace(/_/g, " "));
+  const intro = `You have been invited to join <strong>${safeAgency}</strong> on CLIMENTO as a ${safeRole}. Sign in with this email address to accept the invitation.`;
+  const outro = "This invitation link expires in 7 days and can only be accepted by the verified CLIMENTO account invited at this email address. If you were not expecting this invitation, you can ignore this email.";
+  return {
+    to: input.to,
+    subject: `Invitation to join ${input.agencyName} on CLIMENTO`,
+    text: [
+      `Hi ${input.name},`,
+      "",
+      `You have been invited to join ${input.agencyName} on CLIMENTO as a ${input.role.toLowerCase().replace(/_/g, " ")}.`,
+      "Sign in with the verified CLIMENTO account invited at this email address to accept:",
+      "",
+      input.url,
+      "",
+      outro,
+      "",
+      "CLIMENTO",
+    ].join("\n"),
+    html: layout(`You are invited, ${input.name}`, intro, "View invitation", input.url, outro),
+  };
+}

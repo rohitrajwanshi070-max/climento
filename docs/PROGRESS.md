@@ -33,7 +33,7 @@ Last updated: Added a read-only finance reconciliation control room and CSV exce
 - Cloudinary completion checks now validate the resource type, expected account URL, safe public-ID segments, supported format, ownership and byte-size ceiling before storing an asset.
 - PostgreSQL custom-format backup and guarded restore scripts are available through `npm run db:backup` and `npm run db:restore`; see `docs/PRODUCTION-READINESS.md` for recovery and launch procedures.
 - GitHub CodeQL analysis and weekly Dependabot update proposals are configured. These are automated safeguards, not a substitute for manual security review.
-- **Known blocker:** a shared atomic Redis limiter is now integrated across the audited authenticated feature mutation actions and payment/portfolio mutation APIs. Public read-only and infrastructure endpoints retain endpoint-specific controls; the final branch-wide source audit and CI verification are still required. Redis credentials, monitoring/alerts, independent security review and a verified off-host restore drill are still required before public launch.
+- **Known blocker:** a shared atomic Redis limiter is integrated across the audited authenticated mutation actions and payment/portfolio mutation APIs. Public read-only and infrastructure endpoints retain endpoint-specific controls; final branch-wide source audit and CI verification remain. Redis credentials, monitoring/alerts, independent security review and a verified off-host restore drill are still required before public launch.
 
 ### Authentication foundation
 - Customer registration at `/register`.
@@ -42,7 +42,8 @@ Last updated: Added a read-only finance reconciliation control room and CSV exce
 - Login/logout, server-side role guards and role-based dashboard redirects.
 - Password hashing with Node scrypt, database-backed sessions, one-time hashed tokens, email verification and password reset.
 - Account settings screen includes profile editing, customer marketing preferences, email verification resend, password change and sign-out-other-sessions controls.
-- Development email links are printed to the terminal. **Production email delivery is not implemented**, even though SMTP environment placeholders exist.
+- Resend adapter handles verification, password-reset and notification delivery; production credentials/domain verification and end-to-end delivery evidence remain.
+- Agency invitations now send a role-specific email through the shared Resend adapter when configured, while retaining a secure copyable link if delivery is unavailable.
 
 ### Protected dashboard entry points added
 - `/customer`, `/provider`, `/agency` and `/admin` now have role-protected landing pages.
@@ -81,18 +82,25 @@ npm run build
 
 Then start the app with `npm run dev` and manually test customer, professional and agency registration/login. Database-backed flows require PostgreSQL and a correctly configured `.env`.
 
-## Remaining work (in priority order)
+## Remaining work (current audit — 4 December 2026)
 
-1. **Verify the foundation and auth flows locally**: install dependencies, validate Prisma, typecheck, lint, run unit tests and production build; fix any failures.
-2. **Finish authentication release readiness**: configure a real production email transport, test verification/reset links, review session expiry and rate limiting, and add account settings screens.
-3. **Expand the public marketplace**: professional and agency directories, live city autocomplete, public agency profiles and dedicated service detail pages are implemented. Next: richer location filters and marketplace SEO; agency booking workflow v1 is implemented but needs local verification.
-4. **Continue professional workspace**: refine provider booking management and expand notification preferences and delivery. Provider availability calendar v1, service and package creation, publishing, archiving and add-ons are implemented. Professional profile and portfolio/media upload modules are implemented; configure Cloudinary credentials to enable live uploads.
-5. **Build agency workspace**: owner dashboard, profile editing, single-use invitation links, member role/permission editing and suspend/reactivate controls are implemented. Next add team-member self-registration, production invitation email, per-member availability, reassignment safeguards and workspace-isolation tests.
-6. **Complete customer workspace and booking lifecycle**: booking requests, professional accept/reject decisions, customer booking details, status timeline and safe cancellation for eligible unpaid bookings are implemented; payment-aware cancellation/refund workflows; customer-requested rescheduling with professional approval and basic in-app booking notifications are now implemented.
-7. **Integrate payments and money movement**: payment gateway, signed webhooks, refunds, platform commission and provider payouts.
-8. **Add communications and trust features**: customer reviews, admin moderation, disputes, support tickets and booking-scoped messaging v1 are implemented; next add verification workflows, evidence attachments and external notification delivery.
-9. **Build real admin controls**: verification queue, user/catalogue moderation, bookings, payments/refunds, CMS, reports and audit logs.
-10. **Release hardening**: extend CSP to public SEO routes without losing caching, privacy/legal pages, SEO, accessibility, performance, backups, monitoring and deliberate manual deployment.
+The following items are genuinely outstanding or require evidence; do not treat an existing V1 module as absent.
+
+1. **Code verification:** latest-commit Prisma validation, clean migration replay, TypeScript, ESLint, unit tests, production build and desktop/mobile Playwright must all finish successfully. The current GitHub CI run is still pending at the time of this audit.
+2. **Agency onboarding:** invitations currently target an existing, active, verified AGENCY_MEMBER account. A self-service invited-member registration flow is still not implemented. Invitation email is now sent through the configured Resend adapter; production sender/domain setup and delivery verification remain.
+3. **Agency operations:** per-member calendar blocking exists. Add deeper authenticated cross-tenant tests, reassignment race tests and member-specific assignment/availability rules where product policy requires them.
+4. **Marketplace quality:** enrich location filters and service-area discovery, verify the imported LGD/location data against the production database, finish page-specific structured data and manually inspect actual desktop/mobile rendering and empty/error states.
+5. **Booking/payment assurance:** run authenticated end-to-end booking and cancellation flows; Razorpay test-mode checkout, partial/full/duplicate/concurrent refunds, webhook replay and failure scenarios; reconcile gateway settlements against bank reports. Existing integrations are not evidence of gateway certification.
+6. **Payout operations:** production RazorpayX marketplace capability, partner KYC, signed transfer outcomes and bank reconciliation must be approved and tested. Current internal review workflows must not be represented as escrow or completed transfers.
+7. **Trust and evidence:** private dispute/verification evidence storage with authorization, retention/deletion and malware scanning; adversarial tests for off-platform contact obfuscation and cross-account access.
+8. **Communications:** production Resend credentials/domain, SPF/DKIM/DMARC, bounce/delivery monitoring; SMS/WhatsApp and real-time push remain future integrations.
+9. **Admin/finance:** validate reconciliation, dispute exports, refund queues, subscription expiry and admin permissions with representative data and regression tests.
+10. **Release operations:** caching-compatible public-route CSP strategy, accessibility and Core Web Vitals audit, error/uptime monitoring, Redis operations, off-host backup restore drill, incident/rollback rehearsal and legal/tax review.
+11. **Business decisions:** approve commission, deposit, provider response window and deposit payment window; current seed defaults are placeholders. Confirm final brand artwork and hero photography.
+
+## Development boundary
+
+Do not enable paid recurring subscriptions at launch: free provider onboarding and commission on successful bookings remain the agreed initial business model. Do not activate live payments, automatic payout or deployment merely because code has been added.
 
 ## Decisions still needed before launch
 

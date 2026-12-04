@@ -4,6 +4,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { appUrl } from "@/lib/env";
 import { hashToken } from "@/lib/auth/tokens";
+import { sendEmail } from "@/lib/email/send";
+import { agencyInvitationEmail } from "@/lib/email/templates";
 import { DEFAULT_AGENCY_ROLE_PERMISSIONS, type AgencyPermission } from "@/lib/permissions";
 import type { inviteAgencyMemberSchema, updateAgencyMemberSchema } from "./team-schemas";
 import type { z } from "zod";
@@ -52,10 +54,20 @@ export async function createAgencyInvitation(ownerId: string, input: InviteInput
     }
     throw error;
   }
+  const invitationUrl = `${appUrl()}/agency/invitations/${token}`;
+  const email = await sendEmail(agencyInvitationEmail({
+    to: target.email,
+    name: target.name,
+    agencyName: agency.name,
+    role: input.role,
+    url: invitationUrl,
+  }));
   return {
     ok: true,
-    message: `Invitation link created for ${target.email}. It expires in 7 days.`,
-    invitationUrl: `${appUrl()}/agency/invitations/${token}`,
+    message: email.delivered
+      ? `Invitation email sent to ${target.email}. The link expires in 7 days.`
+      : `Invitation created for ${target.email}, but email delivery is unavailable. Copy and share the invitation link securely.`,
+    invitationUrl,
   };
 }
 
