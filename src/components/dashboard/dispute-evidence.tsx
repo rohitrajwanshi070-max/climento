@@ -32,7 +32,7 @@ export function DisputeEvidenceUploader({ disputeId, disabled = false }: { dispu
     setBusy(true); setMessage("");
     try {
       const signResponse = await fetch("/api/disputes/evidence/upload-signature", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ disputeId, mimeType: file.type, sizeBytes: file.size, fileName: file.name }) });
-      const signed = await signResponse.json() as { error?: string; uploadUrl?: string; apiKey?: string; timestamp?: number; folder?: string; publicId?: string; allowedFormats?: string; signature?: string; resourceType?: string };
+      const signed = await signResponse.json() as { error?: string; uploadUrl?: string; apiKey?: string; timestamp?: number; folder?: string; publicId?: string; allowedFormats?: string; overwrite?: boolean; signature?: string; resourceType?: string };
       if (!signResponse.ok || !signed.uploadUrl || !signed.resourceType) throw new Error(signed.error || "Could not prepare a secure upload.");
       const form = new FormData();
       form.append("file", file);
@@ -41,6 +41,7 @@ export function DisputeEvidenceUploader({ disputeId, disabled = false }: { dispu
       form.append("folder", signed.folder || "");
       form.append("public_id", signed.publicId || "");
       form.append("allowed_formats", signed.allowedFormats || "");
+      form.append("overwrite", String(signed.overwrite ?? false));
       form.append("signature", signed.signature || "");
       const cloudResponse = await fetch(signed.uploadUrl, { method: "POST", body: form });
       const cloudResult = await cloudResponse.json() as { public_id?: string; resource_type?: string; error?: { message?: string } };
