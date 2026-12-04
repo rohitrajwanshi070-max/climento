@@ -29,7 +29,7 @@ export async function createAgencyInvitation(ownerId: string, input: InviteInput
   if (target && target.status === "SUSPENDED") {
     return { ok: false, field: "email", error: "This account is suspended and cannot join an agency." };
   }
-  const existing = await prisma.agencyMember.findUnique({ where: { agencyId_userId: { agencyId: agency.id, userId: target.id } }, select: { status: true } });
+  const existing = target ? await prisma.agencyMember.findUnique({ where: { agencyId_userId: { agencyId: agency.id, userId: target.id } }, select: { status: true } }) : null;
   if (existing?.status === "ACTIVE") return { ok: false, field: "email", error: "This person is already an active member of your agency." };
 
   const token = randomBytes(32).toString("base64url");
