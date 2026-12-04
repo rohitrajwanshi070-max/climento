@@ -107,6 +107,45 @@ test.describe("agency invitation token boundaries", () => {
     await expect(page.getByText(/expired, been revoked or already used/i)).toBeVisible();
     await expect(page.getByRole("button", { name: "Accept agency invitation" })).toHaveCount(0);
   });
+
+  test("verified invited member accepts once and becomes an active agency member", async ({ page, context }, testInfo) => {
+    const project = testInfo.project.name === "mobile" ? "mobile" : "desktop";
+    const email = `e2e-agency-member-${project}@climento.invalid`;
+    const slug = `e2e-agency-invitation-${project}`;
+    const token = `e2e-agency-invite-${project}-${"A".repeat(32)}`;
+    const sessionToken = `e2e-agency-session-${project}-${"S".repeat(32)}`;
+    const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+    await context.addCookies([{
+      name: "climento_session",
+      value: sessionToken,
+      url: baseUrl,
+      httpOnly: true,
+      sameSite: "Lax",
+    }]);
+
+    const response = await page.goto(`/agency/invitations/${token}`);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole("heading", { name: "Join an agency team" })).toBeVisible();
+    await expect(page.getByText(email)).toBeVisible();
+    await page.getByRole("button", { name: "Accept agency invitation" }).click();
+    await expect(page.getByRole("status")).toContainText("You have joined the agency workspace");
+
+    const { PrismaClient } = await import("@prisma/client");
+    const prisma = new PrismaClient();
+    try {
+      const membership = await prisma.agencyMember.findFirst({
+        where: { user: { email }, agency: { slug } },
+        select: { status: true, role: true },
+      });
+      expect(membership).toEqual({ status: "ACTIVE", role: "COORDINATOR" });
+    } finally {
+      await prisma.$disconnect();
+    }
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Invitation unavailable" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Accept agency invitation" })).toHaveCount(0);
+  });
 });
 
 test.describe("search engine boundaries", () => {
