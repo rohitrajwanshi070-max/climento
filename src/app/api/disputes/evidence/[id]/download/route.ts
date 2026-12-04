@@ -23,9 +23,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const apiSecret = requireEnv("CLOUDINARY_API_SECRET");
     const timestamp = Math.floor(Date.now() / 1000);
     const expiresAt = timestamp + 10 * 60;
-    const params = { attachment: "true", expires_at: expiresAt, format: evidence.format, public_id: evidence.storageKey, timestamp, type: "authenticated" };
-    const signature = signCloudinaryParams(params, apiSecret);
-    const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([key, value]) => [key, String(value)])), api_key: apiKey, signature });
+    const signedParams = { attachment: "true", expires_at: expiresAt, format: evidence.format, public_id: evidence.storageKey, timestamp, type: "authenticated" };
+    const signature = signCloudinaryParams(signedParams, apiSecret);
+    const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(signedParams).map(([key, value]) => [key, String(value)])), api_key: apiKey, signature });
     const url = `https://api.cloudinary.com/v1_1/${cloudName}/${evidence.resourceType}/download?${query.toString()}`;
     return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
   } catch (error) {
