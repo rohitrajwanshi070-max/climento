@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/email/send";
+import { escapeNotificationHtml, resolveNotificationDestination } from "@/lib/notifications/email-content";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,10 +13,6 @@ function authorized(request: NextRequest) {
   const supplied = Buffer.from(request.headers.get("authorization") ?? "");
   const expected = Buffer.from(secret ? `Bearer ${secret}` : "");
   return Boolean(secret) && supplied.length === expected.length && timingSafeEqual(supplied, expected);
-}
-
-function escapeHtml(value: string) {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 /** Dispatches a bounded batch of verified-account notification emails.
@@ -78,16 +75,9 @@ export async function POST(request: NextRequest) {
     const body = delivery.notification.body ?? "You have a new update on Climento.";
     const link = delivery.notification.link;
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_SITE_URL;
-    let destination: string | null = null;
-    if (link && baseUrl) {
-      try {
-        const appOrigin = new URL(baseUrl).origin;
-        const candidate = new URL(link, appOrigin);
-        if (candidate.origin === appOrigin) destination = candidate.toString();
-      } catch { destination = null; }
-    }
+    const destination = resolveNotificationDestination(link, baseUrl);
     const text = [title, "", body, destination ? `Open Climento: ${destination}` : "", "", "You are receiving this email because notifications are enabled for your Climento account."].filter(Boolean).join("\n");
-    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#18263f"><h2>${escapeHtml(title)}</h2><p style="line-height:1.6">${escapeHtml(body)}</p>${destination ? `<p><a href="${escapeHtml(destination)}">Open Climento</a></p>` : ""}<p style="font-size:12px;color:#64748b">You are receiving this email because notifications are enabled for your Climento account.</p></div>`;
+    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#18263f"><h2>${escapeNotificationHtml(title)}</h2><p style="line-height:1.6">${escapeNotificationHtml(body)}</p>${destination ? `<p><a href="${escapeHtml(destination)}">Open Climento</a></p>` : ""}<p style="font-size:12px;color:#64748b">You are receiving this email because notifications are enabled for your Climento account.</p></div>`;
     try {
       const result = await sendEmail({ to: recipient.email, subject: `Climento: ${title}`, text, html });
       await prisma.notificationDelivery.update({
