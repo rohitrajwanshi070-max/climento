@@ -19,7 +19,11 @@ export function middleware(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
   const protectedPrefixes = ["/customer", "/provider", "/agency", "/admin", "/account", "/messages", "/notifications", "/support"];
-  const isProtectedPath = protectedPrefixes.some(
+  // Invitation links are intentionally public: an invited person may need
+  // to create an account before they can accept. The page validates the
+  // high-entropy token and only grants membership after verified sign-in.
+  const isPublicAgencyInvitation = pathname.startsWith("/agency/invitations/");
+  const isProtectedPath = !isPublicAgencyInvitation && protectedPrefixes.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 
