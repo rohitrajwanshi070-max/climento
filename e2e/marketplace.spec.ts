@@ -102,6 +102,7 @@ test.describe("agency invitation token boundaries", () => {
     const token = "A".repeat(48);
     const response = await page.goto(`/agency/invitations/${token}`);
     expect(response?.status()).toBe(200);
+    expect(response?.headers()["cache-control"]).toContain("no-store");
     await expect(page.getByRole("heading", { name: "Invitation unavailable" })).toBeVisible();
     await expect(page.getByText(/expired, been revoked or already used/i)).toBeVisible();
     await expect(page.getByRole("button", { name: "Accept agency invitation" })).toHaveCount(0);
