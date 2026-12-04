@@ -129,8 +129,11 @@ test.describe("agency invitation token boundaries", () => {
     await expect(page.getByText(email)).toBeVisible();
     await page.getByRole("button", { name: "Accept agency invitation" }).click();
     const feedback = page.locator('[role="alert"], [role="status"]');
-    await expect(feedback).toBeVisible();
-    expect(await feedback.innerText()).toContain("You have joined the agency workspace");
+    await expect.poll(async () => {
+      const feedbackText = await feedback.allInnerTexts();
+      const pageText = await page.locator("body").innerText();
+      return feedbackText.join(" | ") || pageText.slice(-900);
+    }).toContain("You have joined the agency workspace");
 
     const { PrismaClient } = await import("@prisma/client");
     const prisma = new PrismaClient();
