@@ -64,24 +64,29 @@ export async function revokeAgencyInvitationAction(_previous: FormState, formDat
 }
 
 export async function acceptAgencyInvitationAction(_previous: FormState, formData: FormData): Promise<FormState> {
-  const session = await getSession();
-  if (!session) return { error: "Your session has expired. Sign in again with the invited team-member account." };
-  if (session.user.role !== "AGENCY_MEMBER") return { error: "Sign in with the invited agency team-member account to accept this invitation." };
-  const { user } = session;
-  const parsed = acceptAgencyInvitationSchema.safeParse(formDataToObject(formData));
-  if (!parsed.success) return { error: "This invitation link is not valid." };
-  const limited = await limitedMessage(user.id);
-  if (limited) return { error: limited };
-  let result;
   try {
-    result = await acceptAgencyInvitation(user.id, parsed.data.token);
+    const session = await getSession();
+    if (!session) return { error: "Your session has expired. Sign in again with the invited team-member account." };
+    if (session.user.role !== "AGENCY_MEMBER") return { error: "Sign in with the invited agency team-member account to accept this invitation." };
+
+    const { user } = session;
+    const parsed = acceptAgencyInvitationSchema.safeParse(formDataToObject(formData));
+    if (!parsed.success) return { error: "This invitation link is not valid." };
+
+    const limited = await limitedMessage(user.id);
+    if (limited) return { error: limited };
+
+    const result = await acceptAgencyInvitation(user.id, parsed.data.token);
+    if (!result.ok) return { error: result.error };
+
+    revalidatePath("/agency");
+    return { success: "You have joined the agency workspace. Open your agency dashboard to continue." };
   } catch (error) {
+    // Server actions must return a serializable state even when session lookup,
+    // persistence, or cache invalidation fails. Never leak database details.
     console.error("[agency-invitation] acceptance action failed", error);
     return { error: "We couldn't accept this invitation right now. Please refresh and try again, or contact the agency owner." };
   }
-  if (!result.ok) return { error: result.error };
-  revalidatePath("/agency");
-  return { success: "You have joined the agency workspace. Open your agency dashboard to continue." };
 }
 
 export async function registerFromAgencyInvitationAction(_previous: FormState, formData: FormData): Promise<FormState> {
