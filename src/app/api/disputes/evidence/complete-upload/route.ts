@@ -18,7 +18,7 @@ const FORMATS: Record<string, { resourceType: "image" | "video" | "raw"; mimeTyp
   webm: { resourceType: "video", mimeType: "video/webm", maxBytes: 50 * 1024 * 1024 },
   pdf: { resourceType: "raw", mimeType: "application/pdf", maxBytes: 10 * 1024 * 1024 },
 };
-function safeName(value: string) { return value.replace(/[\\/\\0-\\x1f\\x7f]/g, "_").trim().slice(0, 180) || "evidence"; }
+function safeName(value: string) { return value.replaceAll("\\", "_").replace(/[\/\x00-\x1f\x7f]/g, "_").trim().slice(0, 180) || "evidence"; }
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
