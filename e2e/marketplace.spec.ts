@@ -108,6 +108,17 @@ test.describe("agency invitation token boundaries", () => {
     await expect(page.getByRole("button", { name: "Accept agency invitation" })).toHaveCount(0);
   });
 
+  for (const state of ["revoked", "expired"] as const) {
+    test(`${state} invitations are unavailable and cannot be accepted`, async ({ page }, testInfo) => {
+      const project = testInfo.project.name === "mobile" ? "mobile" : "desktop";
+      const token = `e2e-agency-${state}-${project}-${"B".repeat(32)}`;
+      const response = await page.goto(`/agency/invitations/${token}`);
+      expect(response?.status()).toBe(200);
+      await expect(page.getByRole("heading", { name: "Invitation unavailable" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Accept agency invitation" })).toHaveCount(0);
+    });
+  }
+
   test("verified invited member sees the correct invitation and acceptance action", async ({ page, context }, testInfo) => {
     const project = testInfo.project.name === "mobile" ? "mobile" : "desktop";
     const email = `e2e-agency-member-${project}@climento.invalid`;
