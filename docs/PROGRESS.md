@@ -39,7 +39,7 @@ Last updated: Added a read-only finance reconciliation control room and CSV exce
 ### Dispute evidence and response workflow (code implemented; CI verification pending)
 - Customers, assigned professionals, permitted agency members/owners and administrators can attach JPG, PNG, WEBP, MP4, MOV, WEBM and PDF evidence to an active dispute.
 - Upload signatures are issued server-side only after role, verified-email, dispute-participant, file-type and size checks. Files are uploaded as Cloudinary authenticated assets rather than public portfolio media.
-- Cloudinary upload completion is independently verified against the Admin API before metadata is stored. Evidence is limited to 10 files per dispute; image/PDF files are capped at 10 MB and videos at 50 MB.
+- Cloudinary upload completion is independently verified against the Admin API before metadata is stored. Evidence is limited to 10 files and 100 MB combined per dispute; image/PDF files are capped at 10 MB and videos at 50 MB. Signed uploads disallow overwriting an existing evidence object.
 - Evidence download requests re-check dispute participation and issue a short-lived (10-minute) authenticated Cloudinary download URL. Evidence metadata is private and audit logged.
 - Customer, professional, agency and admin dispute views show the evidence list; only active disputes accept new evidence. Admins can review files and record decisions. A dispute decision never directly issues a refund; the separate gateway refund workflow remains the financial authority.
 - Remaining external checks: production Cloudinary credentials/account settings and browser-level tests of authenticated uploads, cross-party denial, file limits, expired download links and mobile upload UX.
