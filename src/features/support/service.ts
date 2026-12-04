@@ -100,7 +100,7 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
             subject: { startsWith: "[PAID CANCELLATION]" },
             status: { in: ["OPEN", "IN_PROGRESS", "WAITING_ON_CUSTOMER"] },
           },
-          select: { id: true },
+          select: { id: true, reference: true },
         });
         if (existing) return existing;
       }
@@ -110,7 +110,7 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
           subject: input.requestType === "PAID_CANCELLATION" ? `[PAID CANCELLATION] ${input.subject}` : input.subject,
           messages: { create: { authorId: userId, body: input.message } },
         },
-        select: { id: true },
+        select: { id: true, reference: true },
       });
       await tx.auditLog.create({
         data: {
@@ -137,10 +137,11 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
       }
       return created;
     });
-    return { ok: true, reference, ticketId: ticket.id };
+    return { ok: true, reference: ticket.reference, ticketId: ticket.id };
   } catch (error) {
     console.error("[support] ticket creation failed", error);
-    return { ok: false, error: "We couldn't create your support request. Please try again." };
+    const safeMessage = error instanceof Error && ["This booking is not eligible for a cancellation review.", "This booking has no recorded or pending online payment. Use the regular booking cancellation option instead."].includes(error.message) ? error.message : "We couldn't create your support request. Please try again.";
+    return { ok: false, error: safeMessage };
   }
 }
 
