@@ -144,11 +144,11 @@ test.describe("agency invitation token boundaries", () => {
           select: { status: true, role: true },
         }),
         prisma.agencyInvitation.findFirst({
-          where: { agencyId: agency.id, email, status: "ACCEPTED" },
-          select: { status: true },
+          where: { agencyId: agency.id, email },
+          select: { status: true, expiresAt: true },
         }),
       ]);
-      expect(invitation).toEqual({ status: "ACCEPTED" });
+      expect(invitation?.status).toBe("ACCEPTED");
       expect(memberships).toContainEqual({ status: "ACTIVE", role: "COORDINATOR" });
     } finally {
       await prisma.$disconnect();
