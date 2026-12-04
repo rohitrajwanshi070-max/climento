@@ -645,3 +645,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Before deletion, the job checks every candidate against persisted `DisputeEvidence.storageKey` references. Referenced and recent assets are retained; Cloudinary list failures stop the cleanup safely.
 - Deletes use signed Cloudinary destroy requests and each completed run writes an audit event. The endpoint is intentionally inactive until Cloudinary and CRON_SECRET credentials are configured and an operator schedules it.
 - Added unit coverage for grace-period, referenced-asset, private-delivery and signature behavior. Real Cloudinary deletion still requires sandbox credentials and should be verified against a dedicated test folder before production scheduling.
+
+
+### Protected worker endpoint browser regression coverage — 4 Dec 2026
+- Extended desktop and mobile Playwright coverage to POST both the notification email dispatcher and dispute-evidence orphan cleanup endpoint without credentials.
+- Both endpoints must return HTTP 401, a no-store response and the generic Unauthorized payload. This guards against accidentally exposing scheduled worker operations as public APIs.
+- This test covers the unauthenticated boundary only; authenticated dispatch and Cloudinary cleanup still require configured secrets and provider sandbox credentials.
