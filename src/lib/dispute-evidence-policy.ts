@@ -10,9 +10,10 @@ const MIME_RULES: Record<string, DisputeEvidenceRule> = {
   "application/pdf": { resourceType: "raw", formats: "pdf", mimeType: "application/pdf", maxBytes: 10 * 1024 * 1024 },
 };
 
-const FORMAT_RULES: Record<string, DisputeEvidenceRule> = Object.fromEntries(
-  Object.values(MIME_RULES).flatMap((rule) => rule.formats.split(",").map((format) => [format, rule])),
-);
+const FORMAT_RULES: Record<string, DisputeEvidenceRule> = Object.values(MIME_RULES).reduce((result, rule) => {
+  for (const format of rule.formats.split(",")) result[format] = rule;
+  return result;
+}, {} as Record<string, DisputeEvidenceRule>);
 
 export function getDisputeEvidenceRuleForMime(mimeType: string, sizeBytes: number): DisputeEvidenceRule | null {
   const rule = MIME_RULES[mimeType];
