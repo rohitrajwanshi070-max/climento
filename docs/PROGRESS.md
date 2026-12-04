@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Subscription expiry now handles scheduled end-of-period cancellations, uses row-level skip-locked claims to prevent duplicate concurrent processing, and atomically records audit events plus in-app/email-queue notifications. Gateway-backed recurring billing is still not enabled.
+Last updated: Added a read-only finance reconciliation control room and CSV exception export covering payment-ledger mismatches, delayed webhooks/refunds and payout exceptions. Subscription expiry handles scheduled end-of-period cancellations with skip-locked claims and atomic audit/notification records; recurring billing is still not enabled.
 
 ## Phases
 
