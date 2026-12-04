@@ -6,6 +6,8 @@ import { AgencyInvitationRegisterForm } from "@/components/auth/agency-invitatio
 import { getAgencyInvitationDetails } from "@/features/agencies/team-service";
 import { logoutAction } from "@/features/auth/actions";
 import { prisma } from "@/lib/prisma";
+import { Container } from "@/components/ui/container";
+import { Logo } from "@/components/ui/logo";
 import { getSession } from "@/lib/auth/session";
 
 export default async function AgencyInvitationPage({ params }: { params: Promise<{ token: string }> }) {
@@ -24,7 +26,8 @@ export default async function AgencyInvitationPage({ params }: { params: Promise
   }
   if (session) return <DashboardHome roleLabel="Agency invitation" heading="Use your team-member account" description="You are signed in with a different account type. Sign out and use the email address invited by the agency owner." nextStepTitle="Invited email" nextStepDescription={invitation.email}><form action={logoutAction}><button className="min-h-11 rounded-full bg-midnight px-5 text-sm font-bold text-white">Sign out</button></form></DashboardHome>;
   if (invitation.accountExists) return <DashboardHome roleLabel="Agency invitation" heading={`Join ${invitation.agencyName}`} description={`This invitation was sent to your existing CLIMENTO team-member account: ${invitation.email}.`} nextStepTitle="Sign in to accept" nextStepDescription="After signing in and verifying this email address, reopen the invitation."><Link href={`/login?next=${encodeURIComponent(`/agency/invitations/${token}`)}`} className="inline-flex min-h-11 items-center rounded-full bg-midnight px-5 text-sm font-bold text-white">Sign in to continue</Link></DashboardHome>;
-  return <DashboardHome roleLabel="Agency invitation" heading={`Join ${invitation.agencyName}`} description={`You have been invited as ${invitation.role.toLowerCase().replace(/_/g, " ")}.`} nextStepTitle="Create your team-member account" nextStepDescription="Your account will be linked only after you verify this invited email address and accept the invitation.">
-    <div className="mt-8 max-w-2xl rounded-2xl border border-midnight/10 bg-white p-6"><AgencyInvitationRegisterForm token={token} email={invitation.email} /></div>
-  </DashboardHome>;
+  return <div className="min-h-screen bg-ivory">
+    <header className="border-b border-midnight/10 bg-white"><Container className="flex min-h-20 items-center"><Logo /></Container></header>
+    <main><Container className="py-12 sm:py-16"><div className="max-w-3xl"><p className="text-xs font-extrabold uppercase tracking-[0.18em] text-peach-deep">Agency invitation</p><h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-midnight sm:text-4xl">Join {invitation.agencyName}</h1><p className="mt-4 text-sm leading-7 text-slate-600">You have been invited as {invitation.role.toLowerCase().replace(/_/g, " ")}. Create your account using the invited email address.</p></div><section className="mt-8 max-w-2xl rounded-2xl border border-midnight/10 bg-white p-6 shadow-[0_16px_50px_rgba(16,28,44,0.06)]"><AgencyInvitationRegisterForm token={token} email={invitation.email} /></section><p className="mt-8 text-xs text-slate-500">CLIMENTO · Click Memory Forever</p></Container></main>
+  </div>;
 }
