@@ -99,6 +99,7 @@ export async function getAdminDisputes() {
     select: {
       id: true, reason: true, description: true, status: true, resolution: true, financialReconciledAt: true, financialReconciledById: true, financialReconciliationNote: true, createdAt: true, updatedAt: true,
       messages: { orderBy: { createdAt: "asc" }, take: 50, select: { id: true, body: true, evidenceNotes: true, createdAt: true, author: { select: { name: true, role: true } } } },
+      evidence: { orderBy: { createdAt: "asc" }, select: { id: true, originalName: true, format: true, sizeBytes: true, createdAt: true, uploadedBy: { select: { name: true } } } },
       openedBy: { select: { name: true, email: true } },
       booking: {
         select: {
@@ -363,4 +364,89 @@ export async function updateDisputeByAdmin(adminId: string, input: UpdateDispute
     console.error("[disputes] admin update failed", error);
     return { ok: false, error: "We couldn't update this dispute. Please try again." };
   }
+}
+
+
+const DISPUTE_PARTICIPANT_ROLES = ["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER", "ADMIN", "SUPER_ADMIN"] as const;
+
+function disputeParticipantWhere(userId: string) {
+  return {
+    OR: [
+      { customer: { userId } },
+      { provider: { userId } },
+      { agency: { ownerId: userId } },
+      { assignedMember: { userId } },
+      { agency: { members: { some: { userId, status: "ACTIVE", permissions: { has: "agency.bookings.view" } } } } },
+    ],
+  };
+}
+
+/** Checks dispute participation on the server; a client-supplied dispute ID never grants access. */
+export async function getDisputeEvidenceUploadContext(userId: string, role: string, disputeId: string) {
+  if (!DISPUTE_PARTICIPANT_ROLES.includes(role as (typeof DISPUTE_PARTICIPANT_ROLES)[number])) return null;
+  return prisma.dispute.findFirst({
+    where: {
+      id: disputeId,
+      status: { in: ACTIVE_DISPUTE_STATUSES },
+      ...(role === "ADMIN" || role === "SUPER_ADMIN" ? {} : { booking: disputeParticipantWhere(userId) }),
+    },
+    select: { id: true, booking: { select: { reference: true } } },
+  });
+}
+
+export async function createDisputeEvidenceRecord(input: {
+  userId: string;
+  role: string;
+  disputeId: string;
+  storageKey: string;
+  resourceType: string;
+  format: string;
+  mimeType: string;
+  originalName: string;
+  sizeBytes: number;
+}): Promise<Result> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Dispute" WHERE "id" = ${input.disputeId} FOR UPDATE`);
+      const dispute = await tx.dispute.findFirst({
+        where: {
+          id: input.disputeId,
+          status: { in: ACTIVE_DISPUTE_STATUSES },
+          ...(input.role === "ADMIN" || input.role === "SUPER_ADMIN" ? {} : { booking: disputeParticipantWhere(input.userId) }),
+        },
+        select: { id: true, booking: { select: { reference: true } } },
+      });
+      if (!dispute) return { ok: false as const, error: "Active dispute not found in your account." };
+      await tx.disputeEvidence.create({
+        data: {
+          disputeId: dispute.id, uploadedById: input.userId, storage: "CLOUDINARY",
+          storageKey: input.storageKey, resourceType: input.resourceType, format: input.format,
+          mimeType: input.mimeType, originalName: input.originalName, sizeBytes: input.sizeBytes,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: input.userId, action: "dispute.evidence.upload", entityType: "Dispute", entityId: dispute.id,
+          metadata: { bookingReference: dispute.booking.reference, format: input.format, sizeBytes: input.sizeBytes },
+        },
+      });
+      return { ok: true as const };
+    });
+  } catch (error) {
+    console.error("[disputes] evidence record failed", error);
+    return { ok: false, error: "We couldn't attach this evidence. Please try again." };
+  }
+}
+
+export async function getDisputeEvidenceForDownload(userId: string, role: string, evidenceId: string) {
+  return prisma.disputeEvidence.findFirst({
+    where: {
+      id: evidenceId,
+      ...(role === "ADMIN" || role === "SUPER_ADMIN" ? {} : { dispute: { booking: disputeParticipantWhere(userId) } }),
+    },
+    select: {
+      id: true, storage: true, storageKey: true, resourceType: true, format: true, originalName: true,
+      dispute: { select: { id: true } },
+    },
+  });
 }
