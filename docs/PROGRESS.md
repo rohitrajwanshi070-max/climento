@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Fixed the agency invitation access boundary: unauthenticated invitees can now open the high-entropy invitation route to register or sign in, while the page continues to validate the token and does not grant membership before verified acceptance. Added desktop/mobile E2E assertions for generic unknown-token handling and no-store caching. The first CI run exposed the middleware redirect regression; rerun CI after the fix.
+Last updated: Expanded the desktop/mobile agency-invitation E2E flow to use the seeded database-backed team-member session, accept the invitation through the real server action, assert the success state, and replay the consumed link to verify it cannot be accepted twice. CI verification pending.
 
 ### Paid cancellation admin review visibility
 - Admin support inbox now identifies paid-booking cancellation review tickets separately, removes the internal classification prefix from the displayed subject, and shows the linked booking context.
