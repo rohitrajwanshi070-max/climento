@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Added a read-only finance reconciliation control room and CSV exception export covering payment-ledger mismatches, delayed webhooks/refunds and payout exceptions. Admin dispute management now includes SLA/financial-hold counters and a privacy-conscious CSV dispute register export. Subscription expiry handles scheduled end-of-period cancellations with skip-locked claims and atomic audit/notification records; recurring billing is still not enabled.
+Last updated: Fixed the agency invitation access boundary: unauthenticated invitees can now open the high-entropy invitation route to register or sign in, while the page continues to validate the token and does not grant membership before verified acceptance. Added desktop/mobile E2E assertions for generic unknown-token handling and no-store caching. The first CI run exposed the middleware redirect regression; rerun CI after the fix.
 
 ## Phases
 
