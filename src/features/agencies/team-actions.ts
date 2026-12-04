@@ -79,7 +79,8 @@ export async function acceptAgencyInvitationAction(_previous: FormState, formDat
     const result = await acceptAgencyInvitation(user.id, parsed.data.token);
     if (!result.ok) return { error: result.error };
 
-    revalidatePath("/agency");
+    // The acceptance response is rendered in-place; the agency dashboard reads
+    // fresh database state on navigation, so no cache invalidation is required here.
     return { success: "You have joined the agency workspace. Open your agency dashboard to continue." };
   } catch (error) {
     // Server actions must return a serializable state even when session lookup,
