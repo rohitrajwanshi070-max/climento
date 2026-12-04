@@ -69,7 +69,13 @@ export async function acceptAgencyInvitationAction(_previous: FormState, formDat
   if (!parsed.success) return { error: "This invitation link is not valid." };
   const limited = await limitedMessage(user.id);
   if (limited) return { error: limited };
-  const result = await acceptAgencyInvitation(user.id, parsed.data.token);
+  let result;
+  try {
+    result = await acceptAgencyInvitation(user.id, parsed.data.token);
+  } catch (error) {
+    console.error("[agency-invitation] acceptance action failed", error);
+    return { error: "We couldn't accept this invitation right now. Please refresh and try again, or contact the agency owner." };
+  }
   if (!result.ok) return { error: result.error };
   revalidatePath("/agency");
   return { success: "You have joined the agency workspace. Open your agency dashboard to continue." };
