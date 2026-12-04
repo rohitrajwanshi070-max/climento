@@ -8,18 +8,9 @@ import { isSameOriginRequest } from "@/lib/security/origin";
 import { readJsonBody } from "@/lib/security/request-body";
 import { signCloudinaryParams } from "@/lib/cloudinary-signature";
 import { getDisputeEvidenceUploadContext } from "@/features/disputes/service";
+import { getDisputeEvidenceRuleForMime } from "@/lib/dispute-evidence-policy";
 
 export const runtime = "nodejs";
-const FILE_RULES: Record<string, { resourceType: "image" | "video" | "raw"; formats: string; maxBytes: number }> = {
-  "image/jpeg": { resourceType: "image", formats: "jpg,jpeg", maxBytes: 10 * 1024 * 1024 },
-  "image/png": { resourceType: "image", formats: "png", maxBytes: 10 * 1024 * 1024 },
-  "image/webp": { resourceType: "image", formats: "webp", maxBytes: 10 * 1024 * 1024 },
-  "video/mp4": { resourceType: "video", formats: "mp4", maxBytes: 50 * 1024 * 1024 },
-  "video/quicktime": { resourceType: "video", formats: "mov", maxBytes: 50 * 1024 * 1024 },
-  "video/webm": { resourceType: "video", formats: "webm", maxBytes: 50 * 1024 * 1024 },
-  "application/pdf": { resourceType: "raw", formats: "pdf", maxBytes: 10 * 1024 * 1024 },
-};
-
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
   try {
@@ -32,8 +23,8 @@ export async function POST(request: Request) {
       typeof body.fileName !== "string" || body.fileName.length < 1 || body.fileName.length > 180) {
       return NextResponse.json({ error: "Invalid evidence upload request." }, { status: 400 });
     }
-    const rule = FILE_RULES[body.mimeType];
-    if (!rule || body.sizeBytes <= 0 || body.sizeBytes > rule.maxBytes) {
+    const rule = getDisputeEvidenceRuleForMime(body.mimeType, body.sizeBytes);
+    if (!rule) {
       return NextResponse.json({ error: "Supported evidence: JPG, PNG, WEBP, MP4, MOV, WEBM or PDF within the stated size limit." }, { status: 400 });
     }
     const dispute = await getDisputeEvidenceUploadContext(session.user.id, session.user.role, body.disputeId);
