@@ -80,6 +80,27 @@ describe("Razorpay refund webhook matching", () => {
     expect(matchesRefundWebhook({ ...valid, incomingCurrency: "USD" })).toBe(false);
   });
 
+
+
+  it("rejects missing or mismatched linked payment identifiers", () => {
+    expect(matchesRefundWebhook({ ...valid, gatewayPaymentId: null })).toBe(false);
+    expect(matchesRefundWebhook({ ...valid, incomingPaymentId: undefined })).toBe(false);
+    expect(matchesRefundWebhook({ ...valid, incomingPaymentId: "pay_other" })).toBe(false);
+  });
+
+  it("rejects a non-INR stored payment even when the incoming refund says INR", () => {
+    expect(matchesRefundWebhook({ ...valid, paymentCurrency: "USD" })).toBe(false);
+  });
+
+  it("rejects zero, negative, fractional and unsafe refund amounts", () => {
+    for (const incomingAmount of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(matchesRefundWebhook({ ...valid, incomingAmount })).toBe(false);
+    }
+    for (const expectedAmountPaise of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN]) {
+      expect(matchesRefundWebhook({ ...valid, expectedAmountPaise })).toBe(false);
+    }
+  });
+
   it("rejects a refund amount that differs from the reserved amount", async () => {
     const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
     expect(matchesRefundWebhook({ ...valid, incomingAmount: 12499 })).toBe(false);
