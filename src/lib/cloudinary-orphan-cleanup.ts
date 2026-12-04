@@ -12,9 +12,12 @@ export function isEligibleCloudinaryOrphan(
   referencedStorageKeys: ReadonlySet<string>,
   cutoff: Date,
 ): asset is CloudinaryListedAsset & { public_id: string; created_at: string } {
-  if (asset.type !== "authenticated" || typeof asset.public_id !== "string" ||
-      !asset.public_id.startsWith("climento/disputes/") || referencedStorageKeys.has(asset.public_id) ||
-      typeof asset.created_at !== "string") return false;
+  const publicId = asset.public_id;
+  if (asset.type !== "authenticated" || typeof publicId !== "string" ||
+      !publicId.startsWith("climento/disputes/") ||
+      publicId.includes("\\") || /[\u0000-\u001f\u007f]/.test(publicId) ||
+      publicId.slice("climento/disputes/".length).split("/").some((part) => !part || part === "." || part === "..") ||
+      referencedStorageKeys.has(publicId) || typeof asset.created_at !== "string") return false;
   const createdAt = new Date(asset.created_at);
   return Number.isFinite(createdAt.getTime()) && createdAt < cutoff;
 }
