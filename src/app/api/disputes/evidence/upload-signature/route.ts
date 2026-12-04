@@ -45,10 +45,10 @@ export async function POST(request: Request) {
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = `climento/disputes/${dispute.id}`;
     const publicId = randomUUID();
-    const params = { allowed_formats: rule.formats, folder, public_id: publicId, timestamp };
+    const params = { allowed_formats: rule.formats, folder, overwrite: "false", public_id: publicId, timestamp };
     const signature = signCloudinaryParams(params, apiSecret);
     const uploadUrl = `https://api.cloudinary.com/v1_1/${cloudName}/${rule.resourceType}/authenticated`;
-    return NextResponse.json({ uploadUrl, cloudName, apiKey, timestamp, folder, publicId, allowedFormats: rule.formats, signature, resourceType: rule.resourceType }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ uploadUrl, cloudName, apiKey, timestamp, folder, publicId, allowedFormats: rule.formats, overwrite: false, signature, resourceType: rule.resourceType }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const missingConfig = error instanceof Error && error.message.includes("Missing required environment");
     const limited = error instanceof RateLimitedError;
