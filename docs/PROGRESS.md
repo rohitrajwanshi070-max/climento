@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Added a read-only finance reconciliation control room and CSV exception export covering payment-ledger mismatches, delayed webhooks/refunds and payout exceptions. Subscription expiry handles scheduled end-of-period cancellations with skip-locked claims and atomic audit/notification records; recurring billing is still not enabled.
+Last updated: Added a read-only finance reconciliation control room and CSV exception export covering payment-ledger mismatches, delayed webhooks/refunds and payout exceptions. Admin dispute management now includes SLA/financial-hold counters and a privacy-conscious CSV dispute register export. Subscription expiry handles scheduled end-of-period cancellations with skip-locked claims and atomic audit/notification records; recurring billing is still not enabled.
 
 ## Phases
 
