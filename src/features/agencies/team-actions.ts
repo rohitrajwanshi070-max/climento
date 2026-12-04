@@ -1,6 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getRequestMeta } from "@/lib/auth/request";
+import { createSession } from "@/lib/auth/session";
+import { agencyMemberRegisterSchema } from "@/features/auth/schemas";
+import { registerInvitedAgencyMember } from "@/features/auth/service";
 import { requireRole } from "@/lib/auth/guards";
 import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
@@ -68,4 +73,23 @@ export async function acceptAgencyInvitationAction(_previous: FormState, formDat
   if (!result.ok) return { error: result.error };
   revalidatePath("/agency");
   return { success: "You have joined the agency workspace. Open your agency dashboard to continue." };
+}
+
+export async function registerFromAgencyInvitationAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const parsed = agencyMemberRegisterSchema.safeParse(formDataToObject(formData));
+  const token = formData.get("token");
+  if (!parsed.success || typeof token !== "string" || !/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+    return { error: "Please check the invitation details and complete every required field." };
+  }
+  const meta = await getRequestMeta();
+  try { await enforceSharedRateLimit("register", meta.ip); }
+  catch (error) {
+    if (error instanceof RateLimitedError) return { error: "Too many registration attempts. Please try again later." };
+    console.error("[agency-invitation] registration rate limit unavailable");
+    return { error: "Security checks are temporarily unavailable. Please try again shortly." };
+  }
+  const result = await registerInvitedAgencyMember({ name: parsed.data.name, email: parsed.data.email, phone: parsed.data.phone, password: parsed.data.password }, token);
+  if (!result.ok) return result.field ? { fieldErrors: { [result.field]: result.error } } : { error: result.error };
+  await createSession(result.userId, meta);
+  redirect(`/agency/invitations/${token}?registered=1`);
 }

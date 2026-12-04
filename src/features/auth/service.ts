@@ -144,7 +144,43 @@ export function registerAgencyMember(input: RegistrationBase): Promise<RegisterR
   });
 }
 
-export function registerAgency(input: RegistrationBase & { agencyName: string }): Promise<RegisterResult> {
+
+/** Creates a team-member account only when a live, email-bound agency invitation exists. */
+export async function registerInvitedAgencyMember(input: RegistrationBase, token: string): Promise<RegisterResult> {
+  const passwordHash = await hashPassword(input.password);
+  const verificationToken = generateToken();
+  try {
+    const user = await prisma.$transaction(async (tx) => {
+      const invitation = await tx.agencyInvitation.findUnique({
+        where: { tokenHash: hashToken(token) },
+        select: { email: true, status: true, expiresAt: true },
+      });
+      if (!invitation || invitation.status !== "PENDING" || invitation.expiresAt.getTime() <= Date.now()) {
+        throw new Error("INVITATION_INVALID_OR_EXPIRED");
+      }
+      if (input.email !== invitation.email) throw new Error("INVITATION_EMAIL_MISMATCH");
+      const created = await tx.user.create({
+        data: { email: invitation.email, name: input.name, phone: input.phone ?? null, passwordHash, role: "AGENCY_MEMBER", status: "PENDING_VERIFICATION" },
+        select: { id: true, email: true, name: true },
+      });
+      await tx.authToken.create({
+        data: { userId: created.id, type: "EMAIL_VERIFICATION", tokenHash: hashToken(verificationToken), expiresAt: new Date(Date.now() + VERIFY_TTL_MS) },
+      });
+      return created;
+    });
+    const url = `${appUrl()}/verify-email?token=${encodeURIComponent(verificationToken)}`;
+    const emailSent = (await sendEmail(verificationEmail({ to: user.email, name: user.name, url }))).delivered;
+    return { ok: true, userId: user.id, emailSent };
+  } catch (error) {
+    if (error instanceof Error && (error.message === "INVITATION_INVALID_OR_EXPIRED" || error.message === "INVITATION_EMAIL_MISMATCH")) {
+      return { ok: false, field: "email", error: error.message === "INVITATION_EMAIL_MISMATCH" ? "Use the exact email address this invitation was sent to." : "This invitation is invalid, expired or has been revoked." };
+    }
+    const conflict = describeConflict(error);
+    if (conflict) return conflict;
+    throw error;
+  }
+}
+\nexport function registerAgency(input: RegistrationBase & { agencyName: string }): Promise<RegisterResult> {
   return registerAccount(input, "AGENCY_OWNER", async (tx, userId) => {
     const slug = await uniqueSlug(
       (candidate) => tx.agency.findUnique({ where: { slug: candidate }, select: { id: true } }),

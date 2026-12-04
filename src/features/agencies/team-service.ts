@@ -23,11 +23,11 @@ export async function createAgencyInvitation(ownerId: string, input: InviteInput
     where: { email: input.email },
     select: { id: true, email: true, name: true, role: true, status: true, emailVerifiedAt: true, deletedAt: true },
   });
-  if (!target || target.deletedAt || target.status !== "ACTIVE" || !target.emailVerifiedAt) {
-    return { ok: false, field: "email", error: "This email must belong to an existing, active, email-verified CLIMENTO team-member account." };
+  if (target && (target.deletedAt || target.role !== "AGENCY_MEMBER")) {
+    return { ok: false, field: "email", error: "This email is already registered with a different account type. Customer and professional roles are never changed by an invitation." };
   }
-  if (target.role !== "AGENCY_MEMBER") {
-    return { ok: false, field: "email", error: "This account is not registered as an agency team-member account. Customer and professional roles are never changed by an invitation." };
+  if (target && target.status === "SUSPENDED") {
+    return { ok: false, field: "email", error: "This account is suspended and cannot join an agency." };
   }
   const existing = await prisma.agencyMember.findUnique({ where: { agencyId_userId: { agencyId: agency.id, userId: target.id } }, select: { status: true } });
   if (existing?.status === "ACTIVE") return { ok: false, field: "email", error: "This person is already an active member of your agency." };
@@ -56,8 +56,8 @@ export async function createAgencyInvitation(ownerId: string, input: InviteInput
   }
   const invitationUrl = `${appUrl()}/agency/invitations/${token}`;
   const email = await sendEmail(agencyInvitationEmail({
-    to: target.email,
-    name: target.name,
+    to: input.email,
+    name: target?.name ?? "there",
     agencyName: agency.name,
     role: input.role,
     url: invitationUrl,
@@ -65,8 +65,8 @@ export async function createAgencyInvitation(ownerId: string, input: InviteInput
   return {
     ok: true,
     message: email.delivered
-      ? `Invitation email sent to ${target.email}. The link expires in 7 days.`
-      : `Invitation created for ${target.email}, but email delivery is unavailable. Copy and share the invitation link securely.`,
+      ? `Invitation email sent to ${input.email}. The link expires in 7 days.`
+      : `Invitation created for ${input.email}, but email delivery is unavailable. Copy and share the invitation link securely.`,
     invitationUrl,
   };
 }
@@ -177,4 +177,14 @@ export async function acceptAgencyInvitation(userId: string, token: string): Pro
     }
     throw error;
   }
+}
+
+export async function getAgencyInvitationDetails(token: string) {
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return null;
+  const invitation = await prisma.agencyInvitation.findUnique({
+    where: { tokenHash: hashToken(token) },
+    select: { email: true, role: true, status: true, expiresAt: true, agency: { select: { name: true, isActive: true } } },
+  });
+  if (!invitation || invitation.status !== "PENDING" || invitation.expiresAt.getTime() <= Date.now() || !invitation.agency.isActive) return null;
+  return { email: invitation.email, role: invitation.role, agencyName: invitation.agency.name, expiresAt: invitation.expiresAt };
 }
