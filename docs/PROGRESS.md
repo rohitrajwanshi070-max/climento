@@ -2,6 +2,12 @@
 
 Last updated: Fixed the agency invitation access boundary: unauthenticated invitees can now open the high-entropy invitation route to register or sign in, while the page continues to validate the token and does not grant membership before verified acceptance. Added desktop/mobile E2E assertions for generic unknown-token handling and no-store caching. The first CI run exposed the middleware redirect regression; rerun CI after the fix.
 
+### Paid cancellation admin review visibility
+- Admin support inbox now identifies paid-booking cancellation review tickets separately, removes the internal classification prefix from the displayed subject, and shows the linked booking context.
+- The inbox explicitly reminds staff to review captured payments, dispute holds and the applicable cancellation policy; opening a review request does not cancel the booking or issue a refund.
+- Added unit coverage for the paid-cancellation ticket classification and subject presentation.
+- CI verification pending for this branch head.
+
 ### Notification email safety regression coverage
 - Same-origin notification destination resolution and HTML escaping are isolated in pure helpers and covered by unit tests for relative URLs, cross-origin URLs, protocol-relative URLs, JavaScript URLs, malformed base URLs and HTML metacharacters.
 - The dispatcher uses these helpers before composing notification emails; untrusted notification titles and bodies remain escaped and external links are omitted.
