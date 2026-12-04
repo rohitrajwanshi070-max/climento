@@ -48,6 +48,23 @@ async function main() {
         permissions: [], tokenHash: hash(invitationToken), invitedById: owner.id, expiresAt,
       },
     });
+    for (const state of ["REVOKED", "EXPIRED"] as const) {
+      const boundaryToken = `e2e-agency-${state.toLowerCase()}-${project}-${"B".repeat(32)}`;
+      await prisma.agencyInvitation.upsert({
+        where: { tokenHash: hash(boundaryToken) },
+        update: {
+          agencyId: agency.id, email: memberEmail, role: "COORDINATOR" as AgencyMemberRole,
+          permissions: [], status: state, invitedById: owner.id,
+          expiresAt: state === "EXPIRED" ? new Date(now.getTime() - 60_000) : expiresAt,
+          acceptedAt: null,
+        },
+        create: {
+          agencyId: agency.id, email: memberEmail, role: "COORDINATOR",
+          permissions: [], tokenHash: hash(boundaryToken), invitedById: owner.id,
+          status: state, expiresAt: state === "EXPIRED" ? new Date(now.getTime() - 60_000) : expiresAt,
+        },
+      });
+    }
     await prisma.session.upsert({
       where: { tokenHash: hash(sessionToken) },
       update: { userId: member.id, expiresAt, revokedAt: null, lastUsedAt: now },
