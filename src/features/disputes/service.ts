@@ -369,7 +369,7 @@ export async function updateDisputeByAdmin(adminId: string, input: UpdateDispute
 
 const DISPUTE_PARTICIPANT_ROLES = ["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER", "ADMIN", "SUPER_ADMIN"] as const;
 
-function disputeParticipantWhere(userId: string) {
+function disputeParticipantWhere(userId: string): Prisma.BookingWhereInput {
   return {
     OR: [
       { customer: { userId } },
@@ -384,14 +384,17 @@ function disputeParticipantWhere(userId: string) {
 /** Checks dispute participation on the server; a client-supplied dispute ID never grants access. */
 export async function getDisputeEvidenceUploadContext(userId: string, role: string, disputeId: string) {
   if (!DISPUTE_PARTICIPANT_ROLES.includes(role as (typeof DISPUTE_PARTICIPANT_ROLES)[number])) return null;
-  return prisma.dispute.findFirst({
+  const dispute = await prisma.dispute.findFirst({
     where: {
       id: disputeId,
       status: { in: ACTIVE_DISPUTE_STATUSES },
-      ...(role === "ADMIN" || role === "SUPER_ADMIN" ? {} : { booking: disputeParticipantWhere(userId) }),
+      ...(role === "ADMIN" || role === "SUPER_ADMIN" ? {} : { booking: { is: disputeParticipantWhere(userId) } }),
     },
-    select: { id: true, booking: { select: { reference: true } }, evidence: { select: { sizeBytes: true } } },
+    select: { id: true },
   });
+  if (!dispute) return null;
+  const evidence = await prisma.disputeEvidence.findMany({ where: { disputeId: dispute.id }, select: { sizeBytes: true } });
+  return { id: dispute.id, evidence };
 }
 
 export async function createDisputeEvidenceRecord(input: {
@@ -412,11 +415,13 @@ export async function createDisputeEvidenceRecord(input: {
         where: {
           id: input.disputeId,
           status: { in: ACTIVE_DISPUTE_STATUSES },
-          ...(input.role === "ADMIN" || input.role === "SUPER_ADMIN" ? {} : { booking: disputeParticipantWhere(input.userId) }),
+          ...(input.role === "ADMIN" || input.role === "SUPER_ADMIN" ? {} : { booking: { is: disputeParticipantWhere(input.userId) } }),
         },
-        select: { id: true, booking: { select: { reference: true } } },
+        select: { id: true, bookingId: true },
       });
       if (!dispute) return { ok: false as const, error: "Active dispute not found in your account." };
+      const booking = await tx.booking.findUnique({ where: { id: dispute.bookingId }, select: { reference: true } });
+      if (!booking) return { ok: false as const, error: "Booking not found." };
       const existingEvidence = await tx.disputeEvidence.findMany({ where: { disputeId: dispute.id }, select: { sizeBytes: true } });
       if (existingEvidence.length >= 10) return { ok: false as const, error: "A dispute can contain at most 10 evidence files." };
       const existingBytes = existingEvidence.reduce((total, item) => total + item.sizeBytes, 0);
@@ -431,7 +436,7 @@ export async function createDisputeEvidenceRecord(input: {
       await tx.auditLog.create({
         data: {
           actorId: input.userId, action: "dispute.evidence.upload", entityType: "Dispute", entityId: dispute.id,
-          metadata: { bookingReference: dispute.booking.reference, format: input.format, sizeBytes: input.sizeBytes },
+          metadata: { bookingReference: booking.reference, format: input.format, sizeBytes: input.sizeBytes },
         },
       });
       return { ok: true as const };
@@ -443,14 +448,17 @@ export async function createDisputeEvidenceRecord(input: {
 }
 
 export async function getDisputeEvidenceForDownload(userId: string, role: string, evidenceId: string) {
-  return prisma.disputeEvidence.findFirst({
-    where: {
-      id: evidenceId,
-      ...(role === "ADMIN" || role === "SUPER_ADMIN" ? {} : { dispute: { booking: disputeParticipantWhere(userId) } }),
-    },
-    select: {
-      id: true, storage: true, storageKey: true, resourceType: true, format: true, originalName: true,
-      dispute: { select: { id: true } },
-    },
+  const evidence = await prisma.disputeEvidence.findUnique({
+    where: { id: evidenceId },
+    select: { id: true, storage: true, storageKey: true, resourceType: true, format: true, disputeId: true },
   });
+  if (!evidence) return null;
+  if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
+    const participant = await prisma.dispute.findFirst({
+      where: { id: evidence.disputeId, booking: { is: disputeParticipantWhere(userId) } },
+      select: { id: true },
+    });
+    if (!participant) return null;
+  }
+  return evidence;
 }
