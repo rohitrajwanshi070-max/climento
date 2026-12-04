@@ -417,6 +417,8 @@ export async function createDisputeEvidenceRecord(input: {
         select: { id: true, booking: { select: { reference: true } } },
       });
       if (!dispute) return { ok: false as const, error: "Active dispute not found in your account." };
+      const evidenceCount = await tx.disputeEvidence.count({ where: { disputeId: dispute.id } });
+      if (evidenceCount >= 10) return { ok: false as const, error: "A dispute can contain at most 10 evidence files." };
       await tx.disputeEvidence.create({
         data: {
           disputeId: dispute.id, uploadedById: input.userId, storage: "CLOUDINARY",
