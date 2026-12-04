@@ -651,3 +651,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Extended desktop and mobile Playwright coverage to POST both the notification email dispatcher and dispute-evidence orphan cleanup endpoint without credentials.
 - Both endpoints must return HTTP 401, a no-store response and the generic Unauthorized payload. This guards against accidentally exposing scheduled worker operations as public APIs.
 - This test covers the unauthenticated boundary only; authenticated dispatch and Cloudinary cleanup still require configured secrets and provider sandbox credentials.
+
+
+### Agency invitation browser security coverage — 4 Dec 2026
+- Added desktop and mobile browser coverage for malformed and unknown agency invitation tokens.
+- Malformed tokens must resolve to 404 before invitation lookup; well-formed but unknown tokens show only the generic unavailable state and never expose an accept control.
+- Authenticated invitation acceptance and registration still require seeded account fixtures and full invitation lifecycle browser coverage.
