@@ -25,7 +25,8 @@ export function getDisputeEvidenceRuleForFormat(format: string): DisputeEvidence
 }
 
 export function sanitizeDisputeEvidenceFileName(value: string): string {
-  return value.replaceAll("\\", "_").replace(/[\/\x00-\x1f\x7f]/g, "_").trim().slice(0, 180) || "evidence";
+  const sanitized = value.replaceAll("\\", "_").replace(/[\/\x00-\x1f\x7f]/g, "_").trim().slice(0, 180);
+  return sanitized.replace(/[_\s]/g, "") ? sanitized : "evidence";
 }
 
 export function isValidDisputeEvidenceStorageKey(value: string, disputeId: string): boolean {
