@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { requireEnv } from "@/lib/env";
 import { isEligibleCloudinaryOrphan, cloudinaryDestroyParams, type CloudinaryListedAsset } from "@/lib/cloudinary-orphan-cleanup";
 
 export const runtime = "nodejs";
