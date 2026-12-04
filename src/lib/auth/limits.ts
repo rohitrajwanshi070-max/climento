@@ -38,7 +38,7 @@ export function enforceRateLimit(name: LimiterName, key: string): void {
 /** Shared, atomic auth limiter. Development may use memory without Redis; production never does. */
 export async function enforceSharedRateLimit(name: LimiterName, key: string): Promise<void> {
   const env = getEnv();
-  if (env.NODE_ENV !== "production" && (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN)) {
+  // CI may explicitly opt into a process-local adapter for disposable browser-test databases.\n  // This switch is ignored unless GitHub Actions sets CI=true; production never falls back.\n  const isolatedCiMemoryStore = process.env.CI === "true" && process.env.CI_RATE_LIMIT_STORE === "memory";\n  if (isolatedCiMemoryStore || (env.NODE_ENV !== "production" && (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN))) {
     enforceRateLimit(name, key);
     return;
   }
