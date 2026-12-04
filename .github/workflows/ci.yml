@@ -80,6 +80,9 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Seed isolated agency invitation browser fixtures
+        run: npx tsx scripts/seed-e2e-agency-invitations.ts
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
