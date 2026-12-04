@@ -85,7 +85,7 @@ export function agencyInvitationEmail(input: {
 }): EmailMessage {
   const safeAgency = escapeHtml(input.agencyName);
   const safeRole = escapeHtml(input.role.toLowerCase().replace(/_/g, " "));
-  const intro = `You have been invited to join <strong>${safeAgency}</strong> on CLIMENTO as a ${safeRole}. Sign in with this email address to accept the invitation.`;
+  const intro = `You have been invited to join <strong>${safeAgency}</strong> on CLIMENTO as a ${safeRole}. Create an account or sign in with this email address to accept the invitation.`;
   const outro = "This invitation link expires in 7 days and can only be accepted by the verified CLIMENTO account invited at this email address. If you were not expecting this invitation, you can ignore this email.";
   return {
     to: input.to,
@@ -94,7 +94,7 @@ export function agencyInvitationEmail(input: {
       `Hi ${input.name},`,
       "",
       `You have been invited to join ${input.agencyName} on CLIMENTO as a ${input.role.toLowerCase().replace(/_/g, " ")}.`,
-      "Sign in with the verified CLIMENTO account invited at this email address to accept:",
+      "Create an account or sign in with the verified CLIMENTO account invited at this email address to accept:",
       "",
       input.url,
       "",

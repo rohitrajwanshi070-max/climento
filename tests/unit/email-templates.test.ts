@@ -14,6 +14,7 @@ describe("agency invitation email", () => {
     expect(message.subject).toContain("North Star Studio");
     expect(message.text).toContain("videographer");
     expect(message.text).toContain("7 days");
+    expect(message.text).toContain("Create an account or sign in");
     expect(message.text).toContain("https://climento.example/agency/invitations/opaque-token");
     expect(message.html).toContain("North Star Studio");
     expect(message.html).toContain("View invitation");
