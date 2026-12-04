@@ -91,6 +91,23 @@ test.describe("authentication and private route boundaries", () => {
     }
   });
 
+
+test.describe("agency invitation token boundaries", () => {
+  test("rejects malformed invitation tokens without exposing an invitation", async ({ request }) => {
+    const response = await request.get("/agency/invitations/not-a-valid-token", { maxRedirects: 0 });
+    expect(response.status()).toBe(404);
+  });
+
+  test("unknown well-formed invitation tokens show a generic unavailable state", async ({ page }) => {
+    const token = "A".repeat(48);
+    const response = await page.goto(`/agency/invitations/${token}`);
+    expect(response?.status()).toBe(200);
+    await expect(page.getByRole("heading", { name: "Invitation unavailable" })).toBeVisible();
+    await expect(page.getByText(/expired, been revoked or already used/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Accept agency invitation" })).toHaveCount(0);
+  });
+});
+
 test.describe("search engine boundaries", () => {
   test("robots allows public discovery but disallows private workspaces", async ({ request }) => {
     const response = await request.get("/robots.txt");
