@@ -674,3 +674,8 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Both customers and staff see an explicit explanation that submitting a request does not cancel the booking or issue a refund. The page shows the current booking status; staff additionally see the required payment-ledger, gateway, dispute-hold and policy checks before a separately audited financial action.
 - Removed a duplicated private-note label in the support conversation renderer. Internal notes remain visible only to staff under the existing server-side query boundary.
 - This improves review visibility and operator guidance; it does not invent a cancellation/refund policy or automate a refund.
+
+### Authenticated agency invitation lifecycle browser coverage — 4 Dec 2026
+- CI now seeds isolated, disposable desktop/mobile invitation fixtures only when running against the `climento_ci` database; the fixture script refuses other environments.
+- Playwright signs in through pre-created verified member sessions, opens a real pending invitation, accepts it, verifies the persisted ACTIVE agency membership and confirms the one-time token is no longer reusable.
+- This covers the authenticated acceptance and membership-creation path in both desktop and mobile projects without creating production users or relying on outbound email delivery.
