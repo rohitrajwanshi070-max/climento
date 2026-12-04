@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import { RateLimitedError } from "@/lib/errors";
 import { createMemoryRateLimiter, RATE_LIMIT_PRESETS, type RateLimiter } from "@/lib/rate-limit";
+import { getEnv } from "@/lib/env";
+import { consumeSharedRateLimit } from "@/lib/shared-rate-limit";
 
-export type LimiterName = "loginIp" | "loginEmail" | "register" | "passwordReset" | "verificationEmail" | "account";
+export type LimiterName = "loginIp" | "loginEmail" | "register" | "passwordReset" | "verificationEmail" | "account" | "message" | "messageHistory" | "messageRead";
 
 const CONFIG: Record<LimiterName, { limit: number; windowMs: number }> = {
   loginIp: { limit: 20, windowMs: 15 * 60 * 1000 },
@@ -10,16 +13,36 @@ const CONFIG: Record<LimiterName, { limit: number; windowMs: number }> = {
   passwordReset: RATE_LIMIT_PRESETS.passwordReset,
   verificationEmail: { limit: 5, windowMs: 60 * 60 * 1000 },
   account: { limit: 20, windowMs: 60 * 60 * 1000 },
+  message: { limit: 60, windowMs: 10 * 60 * 1000 },
+  messageHistory: { limit: 120, windowMs: 10 * 60 * 1000 },
+  messageRead: { limit: 90, windowMs: 10 * 60 * 1000 },
 };
 
-// One set of counters per server process (also survives hot reloads in development).
-// With more than one server instance, replace these with a shared store such as Redis.
+// Local counters are retained for development only. Production auth limits must
+// use the shared atomic store; a missing Redis configuration fails closed.
 const globalStore = globalThis as unknown as { __climentoLimiters?: Partial<Record<LimiterName, RateLimiter>> };
 const limiters = (globalStore.__climentoLimiters ??= {});
 
-/** Throws RateLimitedError when `key` has used up its allowance for this limiter. */
+function privacySafeKey(name: LimiterName, value: string): string {
+  const digest = createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
+  return `${name}:${digest}`;
+}
+
+/** Synchronous local limiter retained for non-auth legacy callers. */
 export function enforceRateLimit(name: LimiterName, key: string): void {
   const limiter = (limiters[name] ??= createMemoryRateLimiter(CONFIG[name]));
   const result = limiter.consume(key);
+  if (!result.allowed) throw new RateLimitedError(result.retryAfterSeconds);
+}
+
+/** Shared, atomic auth limiter. Development may use memory without Redis; production never does. */
+export async function enforceSharedRateLimit(name: LimiterName, key: string): Promise<void> {
+  const env = getEnv();
+  if (env.NODE_ENV !== "production" && (!env.UPSTASH_REDIS_REST_URL || !env.UPSTASH_REDIS_REST_TOKEN)) {
+    enforceRateLimit(name, key);
+    return;
+  }
+
+  const result = await consumeSharedRateLimit({ ...CONFIG[name], key: privacySafeKey(name, key) });
   if (!result.allowed) throw new RateLimitedError(result.retryAfterSeconds);
 }

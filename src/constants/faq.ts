@@ -3,40 +3,41 @@ export interface FaqEntry {
   answer: string;
 }
 
-/** Launch copy. Moves to the FaqItem table (editable by admins) with the CMS in a later phase. */
+/** Public launch FAQs. Keep these aligned with features that are actually available. */
 export const HOME_FAQ: readonly FaqEntry[] = [
   {
-    question: "How do I book a professional?",
+    question: "Can I book a photographer or videographer right now?",
     answer:
-      "Search by category and location, compare packages, then send a booking request with your date and event details. Once the professional accepts, you pay the deposit to confirm.",
+      "Climento is currently preparing its professional directory and booking experience. You can explore the service catalogue and create an account; booking requests will open as the marketplace launches.",
   },
   {
-    question: "When do I pay?",
+    question: "Is online payment available?",
     answer:
-      "Nothing is charged when you send a request. After the professional accepts, you pay a deposit to confirm the booking. The remaining balance follows the terms shown on your booking.",
+      "Online checkout is not open yet. When booking and payments launch, the available payment methods and payment terms will be shown clearly before you confirm a booking.",
   },
   {
-    question: "Which payment methods can I use?",
-    answer: "UPI, cards, net banking and supported wallets, processed by our payment gateway partners.",
-  },
-  {
-    question: "Can I cancel or reschedule?",
+    question: "Where will Climento be available?",
     answer:
-      "Yes. Request a cancellation or a new date from your booking page. Refunds follow the cancellation policy shown before you book.",
+      "Climento is being built for customers and creative professionals across India. Actual service availability will depend on professionals joining and being approved in each location.",
   },
   {
     question: "How are professionals verified?",
     answer:
-      "Professionals submit their details and work for review by our team. A verified badge appears on their profile once approved, and you can filter search results to verified professionals only.",
+      "Professional verification is part of the marketplace rollout. A verified label will only be shown on profiles that have completed the platform's review process.",
   },
   {
-    question: "Where does CLIMENTO operate?",
+    question: "Can independent creators and small studios join?",
     answer:
-      "We are launching in Bihar and Jharkhand. The platform is built to list professionals in every Indian state and district.",
+      "Yes. Independent photographers, videographers, editors, studios, equipment providers and larger creative agencies are all part of the audience Climento is being built for.",
   },
   {
-    question: "How do I join as a professional?",
+    question: "How do I register as a creative professional?",
     answer:
-      "Create a professional profile, add your portfolio, packages and availability, then submit it for verification. Agencies and studios can register a team account and invite members.",
+      "Choose “Register as a professional” and complete the registration form. Agencies and studios can use the separate agency registration option.",
+  },
+  {
+    question: "Can I cancel a booking or request a refund?",
+    answer:
+      "Bookings and payments are not open yet, so cancellation and refund requests are not currently being processed. The applicable policies will be displayed before booking becomes available.",
   },
 ];

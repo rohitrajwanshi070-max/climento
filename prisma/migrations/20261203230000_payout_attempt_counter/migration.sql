@@ -1,0 +1,1 @@
+ALTER TABLE "Payout" ADD COLUMN "gatewayAttempt" INTEGER NOT NULL DEFAULT 0;

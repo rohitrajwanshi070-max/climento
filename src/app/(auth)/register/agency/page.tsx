@@ -22,7 +22,8 @@ export default async function RegisterAgencyPage() {
           <Link href="/register/professional" className="font-semibold text-midnight underline underline-offset-2">
             Join as a professional
           </Link>
-          .
+          . Need to join an existing agency?{" "}
+          <Link href="/register/team-member" className="font-semibold text-midnight underline underline-offset-2">Register as a team member</Link>.
         </p>
       }
     >

@@ -1,15 +1,18 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth/guards";
-import { enforceRateLimit, type LimiterName } from "@/lib/auth/limits";
+import { requireRole, requireUser } from "@/lib/auth/guards";
+import { enforceSharedRateLimit, type LimiterName } from "@/lib/auth/limits";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getRequestMeta } from "@/lib/auth/request";
 import { createSession, destroyCurrentSession, revokeOtherSessions } from "@/lib/auth/session";
 import { RateLimitedError } from "@/lib/errors";
+import { prisma } from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
 import { dashboardPathFor } from "@/lib/permissions";
 import { echoValues, formDataToObject, zodFieldErrors, type FormState } from "./form-state";
 import {
+  agencyMemberRegisterSchema,
   agencyRegisterSchema,
   changePasswordSchema,
   customerRegisterSchema,
@@ -24,6 +27,7 @@ import {
   authenticate,
   changePassword,
   registerAgency,
+  registerAgencyMember,
   registerCustomer,
   registerProvider,
   requestPasswordReset,
@@ -36,16 +40,18 @@ import {
 
 /* Every action here checks its own input, rate limit and permission. Page-level checks do not protect actions. */
 
-function limitMessage(checks: ReadonlyArray<readonly [LimiterName, string]>): string | null {
+async function limitMessage(checks: ReadonlyArray<readonly [LimiterName, string]>): Promise<string | null> {
   try {
-    for (const [name, key] of checks) enforceRateLimit(name, key);
+    for (const [name, key] of checks) await enforceSharedRateLimit(name, key);
     return null;
   } catch (error) {
     if (error instanceof RateLimitedError) {
       const minutes = Math.max(1, Math.ceil(error.retryAfterSeconds / 60));
       return `Too many attempts. Please try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
     }
-    throw error;
+    // Fail closed without exposing Redis/network diagnostics to the browser.
+    console.error("[auth] shared rate-limit service unavailable");
+    return "Security checks are temporarily unavailable. Please try again shortly.";
   }
 }
 
@@ -63,7 +69,7 @@ export async function loginAction(_previous: FormState, formData: FormData): Pro
 
   const { email, password, next } = parsed.data;
   const meta = await getRequestMeta();
-  const limited = limitMessage([
+  const limited = await limitMessage([
     ["loginIp", meta.ip],
     ["loginEmail", email],
   ]);
@@ -96,7 +102,7 @@ export async function registerCustomerAction(_previous: FormState, formData: For
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([["register", meta.ip]]);
+  const limited = await limitMessage([["register", meta.ip]]);
   if (limited) return { error: limited, values: echoValues(formData) };
 
   const { name, email, phone, password } = parsed.data;
@@ -112,7 +118,7 @@ export async function registerProviderAction(_previous: FormState, formData: For
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([["register", meta.ip]]);
+  const limited = await limitMessage([["register", meta.ip]]);
   if (limited) return { error: limited, values: echoValues(formData) };
 
   const { name, email, phone, password, displayName, type } = parsed.data;
@@ -123,12 +129,28 @@ export async function registerProviderAction(_previous: FormState, formData: For
   redirect(dashboardPathFor("PROVIDER"));
 }
 
+export async function registerAgencyMemberAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const parsed = agencyMemberRegisterSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
+
+  const meta = await getRequestMeta();
+  const limited = await limitMessage([["register", meta.ip]]);
+  if (limited) return { error: limited, values: echoValues(formData) };
+
+  const { name, email, phone, password } = parsed.data;
+  const result = await registerAgencyMember({ name, email, phone, password });
+  if (!result.ok) return failureState(result, formData);
+
+  await createSession(result.userId, meta);
+  redirect(dashboardPathFor("AGENCY_MEMBER"));
+}
+
 export async function registerAgencyAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const parsed = agencyRegisterSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([["register", meta.ip]]);
+  const limited = await limitMessage([["register", meta.ip]]);
   if (limited) return { error: limited, values: echoValues(formData) };
 
   const { name, email, phone, password, agencyName } = parsed.data;
@@ -155,7 +177,7 @@ export async function forgotPasswordAction(_previous: FormState, formData: FormD
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([
+  const limited = await limitMessage([
     ["passwordReset", meta.ip],
     ["passwordReset", parsed.data.email],
   ]);
@@ -176,7 +198,7 @@ export async function resetPasswordAction(_previous: FormState, formData: FormDa
   }
 
   const meta = await getRequestMeta();
-  const limited = limitMessage([["passwordReset", meta.ip]]);
+  const limited = await limitMessage([["passwordReset", meta.ip]]);
   if (limited) return { error: limited };
 
   const result = await resetPassword(parsed.data.token, parsed.data.password);
@@ -189,7 +211,7 @@ export async function resetPasswordAction(_previous: FormState, formData: FormDa
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- useActionState always passes (state, formData)
 export async function resendVerificationAction(_previous: FormState, _formData: FormData): Promise<FormState> {
   const { user } = await requireUser("/account");
-  const limited = limitMessage([["verificationEmail", user.id]]);
+  const limited = await limitMessage([["verificationEmail", user.id]]);
   if (limited) return { error: limited };
 
   const result = await resendVerification(user.id);
@@ -206,7 +228,7 @@ export async function updateProfileAction(_previous: FormState, formData: FormDa
   const parsed = profileSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error), values: echoValues(formData) };
 
-  const limited = limitMessage([["account", user.id]]);
+  const limited = await limitMessage([["account", user.id]]);
   if (limited) return { error: limited, values: echoValues(formData) };
 
   const result = await updateProfile(user.id, parsed.data);
@@ -219,7 +241,7 @@ export async function changePasswordAction(_previous: FormState, formData: FormD
   const parsed = changePasswordSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
 
-  const limited = limitMessage([["account", session.user.id]]);
+  const limited = await limitMessage([["account", session.user.id]]);
   if (limited) return { error: limited };
 
   const result = await changePassword(session.user.id, parsed.data.currentPassword, parsed.data.password);
@@ -235,4 +257,16 @@ export async function signOutOtherDevicesAction(_previous: FormState, _formData:
   const session = await requireUser("/account");
   await revokeOtherSessions(session.user.id, session.sessionId);
   return { success: "You were signed out of all other devices." };
+}
+
+
+export async function updateCustomerMarketingPreferencesAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["CUSTOMER"]);
+  const limited = await limitMessage([["account", user.id]]);
+  if (limited) return { error: limited };
+  const marketingOptIn = formData.get("marketingOptIn") === "on";
+  const updated = await prisma.customer.updateMany({ where: { userId: user.id }, data: { marketingOptIn } });
+  if (updated.count !== 1) return { error: "Your customer profile could not be updated. Please contact support." };
+  revalidatePath("/account");
+  return { success: marketingOptIn ? "Product and offer updates enabled." : "Product and offer updates disabled." };
 }

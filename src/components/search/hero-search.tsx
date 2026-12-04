@@ -1,29 +1,26 @@
-import { Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ViewfinderFrame } from "@/components/ui/viewfinder-frame";
 import type { CategoryGroupDTO } from "@/features/services/types";
 import { cn } from "@/utils/cn";
 
-const fieldLabel = "mb-1.5 block text-xs font-medium text-mist";
+const fieldLabel = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-mist";
 const fieldControl =
   "h-12 w-full rounded-lg border border-ivory/15 bg-midnight-deep px-4 text-base text-ivory placeholder:text-mist/70 " +
   "focus:border-peach focus:outline-none [color-scheme:dark]";
 
-/**
- * Plain GET form: it works without JavaScript and lands on /explore?category=...&location=...
- * Location autocomplete is added with the search phase; until then it is free text.
- */
+/** Server-rendered GET form: usable without client-side JavaScript. */
 export function HeroSearch({ groups, className }: { groups: CategoryGroupDTO[]; className?: string }) {
   return (
     <form action="/explore" method="get" role="search" className={cn("max-w-2xl", className)}>
       <ViewfinderFrame>
-        <div className="grid gap-4 bg-midnight-raised/70 p-4 sm:grid-cols-[1.1fr_1fr_auto] sm:items-end">
+        <div className="grid gap-4 bg-midnight-raised/80 p-4 sm:grid-cols-[1fr_auto] sm:items-end sm:p-5">
           <div>
             <label htmlFor="hero-category" className={fieldLabel}>
-              What do you need?
+              Find a creative service
             </label>
             <select id="hero-category" name="category" defaultValue="" className={fieldControl}>
-              <option value="">All services</option>
+              <option value="">Browse all services</option>
               {groups.map((group) => (
                 <optgroup key={group.group} label={group.label}>
                   {group.categories.map((category) => (
@@ -35,28 +32,16 @@ export function HeroSearch({ groups, className }: { groups: CategoryGroupDTO[]; 
               ))}
             </select>
           </div>
-
-          <div>
-            <label htmlFor="hero-location" className={fieldLabel}>
-              Where?
-            </label>
-            <input
-              id="hero-location"
-              name="location"
-              type="text"
-              autoComplete="off"
-              placeholder="City or district"
-              maxLength={80}
-              className={fieldControl}
-            />
-          </div>
-
           <Button type="submit" size="lg" className="w-full sm:w-auto">
             <Search className="h-4 w-4" aria-hidden="true" />
-            Find professionals
+            Explore services
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       </ViewfinderFrame>
+      <p className="mt-3 text-xs leading-relaxed text-mist/75">
+        Choose a service category to discover matching verified creative professionals on Climento.
+      </p>
     </form>
   );
 }

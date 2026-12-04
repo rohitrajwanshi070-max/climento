@@ -29,7 +29,8 @@ export default async function RegisterPage() {
             <Link href="/register/agency" className="font-semibold text-midnight underline underline-offset-2">
               register an agency
             </Link>
-            .
+            . Need to join an existing studio?{" "}
+            <Link href="/register/team-member" className="font-semibold text-midnight underline underline-offset-2">Create a team-member account</Link>.
           </p>
         </div>
       }

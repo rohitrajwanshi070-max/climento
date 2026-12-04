@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import { decideWebhookClaim, isSameWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
+
+describe("Razorpay webhook event identity", () => {
+  it("accepts an identical event redelivery", () => {
+    const payload = { event: "payment.captured", payload: { payment: { entity: { id: "pay_1", amount: 25000 } } } };
+    expect(isSameWebhookEvent({
+      storedEventType: "payment.captured",
+      storedPayload: payload,
+      incomingEventType: "payment.captured",
+      incomingPayload: payload,
+    })).toBe(true);
+  });
+
+  it("ignores JSON object key ordering when comparing a redelivery", () => {
+    expect(isSameWebhookEvent({
+      storedEventType: "payment.captured",
+      storedPayload: { event: "payment.captured", payload: { id: "pay_1", amount: 25000 } },
+      incomingEventType: "payment.captured",
+      incomingPayload: { payload: { amount: 25000, id: "pay_1" }, event: "payment.captured" },
+    })).toBe(true);
+  });
+
+  it("rejects a reused event ID with a different event type", () => {
+    expect(isSameWebhookEvent({
+      storedEventType: "payment.failed",
+      storedPayload: { event: "payment.failed" },
+      incomingEventType: "payment.captured",
+      incomingPayload: { event: "payment.captured" },
+    })).toBe(false);
+  });
+
+  it("rejects a reused event ID with changed payment details", () => {
+    expect(isSameWebhookEvent({
+      storedEventType: "payment.captured",
+      storedPayload: { paymentId: "pay_1", amount: 25000 },
+      incomingEventType: "payment.captured",
+      incomingPayload: { paymentId: "pay_2", amount: 25000 },
+    })).toBe(false);
+  });
+});
+
+describe("Razorpay webhook processing lease", () => {
+  it("processes an event when this worker successfully claims it", async () => {
+    expect(decideWebhookClaim({ claimed: true, processedAt: false })).toBe("PROCESS");
+  });
+
+  it("acknowledges only when a competing worker has completed the event", async () => {
+    expect(decideWebhookClaim({ claimed: false, processedAt: true })).toBe("ACKNOWLEDGE");
+  });
+
+  it("requests a gateway retry while another worker holds an unfinished lease", async () => {
+    expect(decideWebhookClaim({ claimed: false, processedAt: false })).toBe("RETRY");
+  });
+});
+
+describe("Razorpay refund webhook matching", () => {
+  const valid = {
+    gatewayPaymentId: "pay_123",
+    paymentCurrency: "INR",
+    incomingPaymentId: "pay_123",
+    incomingCurrency: "INR",
+    incomingAmount: 12500,
+    expectedAmountPaise: 12500,
+  };
+
+  it("accepts the exact linked payment and refund amount", async () => {
+    expect(matchesRefundWebhook(valid)).toBe(true);
+  });
+
+  it("rejects a refund linked to a different payment", async () => {
+    const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
+    expect(matchesRefundWebhook({ ...valid, incomingPaymentId: "pay_other" })).toBe(false);
+  });
+
+  it("rejects missing or non-INR currency and amount fields", async () => {
+    const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
+    expect(matchesRefundWebhook({ ...valid, incomingCurrency: undefined })).toBe(false);
+    expect(matchesRefundWebhook({ ...valid, incomingAmount: undefined })).toBe(false);
+    expect(matchesRefundWebhook({ ...valid, incomingCurrency: "USD" })).toBe(false);
+  });
+
+  it("rejects a refund amount that differs from the reserved amount", async () => {
+    const { matchesRefundWebhook } = await import("@/lib/payment-webhook");
+    expect(matchesRefundWebhook({ ...valid, incomingAmount: 12499 })).toBe(false);
+  });
+});
+
+
+describe("Razorpay event state consistency", () => {
+  it("requires each supported event to match the entity status", () => {
+    expect(matchesPaymentWebhookStatus("payment.captured", "captured")).toBe(true);
+    expect(matchesPaymentWebhookStatus("payment.captured", "failed")).toBe(false);
+    expect(matchesPaymentWebhookStatus("payment.failed", "failed")).toBe(true);
+    expect(matchesPaymentWebhookStatus("refund.processed", "processed")).toBe(true);
+    expect(matchesPaymentWebhookStatus("refund.processed", "failed")).toBe(false);
+    expect(matchesPaymentWebhookStatus("refund.failed", "failed")).toBe(true);
+    expect(matchesPaymentWebhookStatus("unsupported.event", "processed")).toBe(false);
+  });
+});

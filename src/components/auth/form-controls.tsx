@@ -34,7 +34,7 @@ export function TextField({
   error,
   hint,
   ...rest
-}: FieldBase & InputExtras & { type?: "text" | "email" | "tel" }) {
+}: FieldBase & InputExtras & { type?: "text" | "email" | "tel" | "number" }) {
   const id = useId();
   const hintId = hint && !error ? `${id}-hint` : null;
   const errorId = error ? `${id}-error` : null;
