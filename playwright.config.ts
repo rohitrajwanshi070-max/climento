@@ -3,6 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // The CI database is a single shared disposable instance. Keep cross-project
+  // authenticated mutations sequential to avoid test-only contention.
+  workers: process.env.CI === "true" ? 1 : undefined,
   reporter: [["list"]],
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",
