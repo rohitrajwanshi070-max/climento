@@ -59,7 +59,7 @@ describe("server-action rate-limit coverage", () => {
       expect(source, file).toMatch(/enforceSharedRateLimit/);
     }
 
-    const webhook = readFileSync(infrastructureExemptions[0], "utf8");
+    const webhook = readFileSync(infrastructureExemptions[0]!, "utf8");
     expect(webhook).toMatch(/verifyRazorpayWebhookSignature/);
     for (const cronRoute of infrastructureExemptions.slice(1, 3)) {
       expect(readFileSync(cronRoute, "utf8"), cronRoute).toMatch(/CRON_SECRET/);
