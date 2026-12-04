@@ -2,6 +2,11 @@
 
 Last updated: Fixed the agency invitation access boundary: unauthenticated invitees can now open the high-entropy invitation route to register or sign in, while the page continues to validate the token and does not grant membership before verified acceptance. Added desktop/mobile E2E assertions for generic unknown-token handling and no-store caching. The first CI run exposed the middleware redirect regression; rerun CI after the fix.
 
+### Notification email safety regression coverage
+- Same-origin notification destination resolution and HTML escaping are isolated in pure helpers and covered by unit tests for relative URLs, cross-origin URLs, protocol-relative URLs, JavaScript URLs, malformed base URLs and HTML metacharacters.
+- The dispatcher uses these helpers before composing notification emails; untrusted notification titles and bodies remain escaped and external links are omitted.
+- CI verification is pending for the current branch head.
+
 ## Phases
 
 | # | Phase | Status |
