@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getRequestMeta } from "@/lib/auth/request";
-import { createSession } from "@/lib/auth/session";
+import { createSession, getSession } from "@/lib/auth/session";
 import { agencyMemberRegisterSchema } from "@/features/auth/schemas";
 import { registerInvitedAgencyMember } from "@/features/auth/service";
 import { requireRole } from "@/lib/auth/guards";
@@ -64,7 +64,10 @@ export async function revokeAgencyInvitationAction(_previous: FormState, formDat
 }
 
 export async function acceptAgencyInvitationAction(_previous: FormState, formData: FormData): Promise<FormState> {
-  const { user } = await requireRole(["AGENCY_MEMBER"]);
+  const session = await getSession();
+  if (!session) return { error: "Your session has expired. Sign in again with the invited team-member account." };
+  if (session.user.role !== "AGENCY_MEMBER") return { error: "Sign in with the invited agency team-member account to accept this invitation." };
+  const { user } = session;
   const parsed = acceptAgencyInvitationSchema.safeParse(formDataToObject(formData));
   if (!parsed.success) return { error: "This invitation link is not valid." };
   const limited = await limitedMessage(user.id);
