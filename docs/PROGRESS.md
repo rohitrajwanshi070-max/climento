@@ -668,3 +668,9 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added desktop and mobile browser coverage for malformed and unknown agency invitation tokens.
 - Malformed tokens must resolve to 404 before invitation lookup; well-formed but unknown tokens show only the generic unavailable state and never expose an accept control.
 - Authenticated invitation acceptance and registration still require seeded account fixtures and full invitation lifecycle browser coverage.
+
+### Paid cancellation support detail workflow — 4 Dec 2026
+- Support ticket detail pages now identify paid cancellation reviews consistently and display the customer-facing subject without the internal routing prefix.
+- Both customers and staff see an explicit explanation that submitting a request does not cancel the booking or issue a refund. The page shows the current booking status; staff additionally see the required payment-ledger, gateway, dispute-hold and policy checks before a separately audited financial action.
+- Removed a duplicated private-note label in the support conversation renderer. Internal notes remain visible only to staff under the existing server-side query boundary.
+- This improves review visibility and operator guidance; it does not invent a cancellation/refund policy or automate a refund.
