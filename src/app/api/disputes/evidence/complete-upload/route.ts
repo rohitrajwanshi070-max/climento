@@ -6,20 +6,9 @@ import { requireEnv } from "@/lib/env";
 import { isSameOriginRequest } from "@/lib/security/origin";
 import { readJsonBody } from "@/lib/security/request-body";
 import { createDisputeEvidenceRecord, getDisputeEvidenceUploadContext } from "@/features/disputes/service";
+import { getDisputeEvidenceRuleForFormat, isValidDisputeEvidenceStorageKey, sanitizeDisputeEvidenceFileName } from "@/lib/dispute-evidence-policy";
 
 export const runtime = "nodejs";
-const FORMATS: Record<string, { resourceType: "image" | "video" | "raw"; mimeType: string; maxBytes: number }> = {
-  jpg: { resourceType: "image", mimeType: "image/jpeg", maxBytes: 10 * 1024 * 1024 },
-  jpeg: { resourceType: "image", mimeType: "image/jpeg", maxBytes: 10 * 1024 * 1024 },
-  png: { resourceType: "image", mimeType: "image/png", maxBytes: 10 * 1024 * 1024 },
-  webp: { resourceType: "image", mimeType: "image/webp", maxBytes: 10 * 1024 * 1024 },
-  mp4: { resourceType: "video", mimeType: "video/mp4", maxBytes: 50 * 1024 * 1024 },
-  mov: { resourceType: "video", mimeType: "video/quicktime", maxBytes: 50 * 1024 * 1024 },
-  webm: { resourceType: "video", mimeType: "video/webm", maxBytes: 50 * 1024 * 1024 },
-  pdf: { resourceType: "raw", mimeType: "application/pdf", maxBytes: 10 * 1024 * 1024 },
-};
-function safeName(value: string) { return value.replaceAll("\\", "_").replace(/[\/\x00-\x1f\x7f]/g, "_").trim().slice(0, 180) || "evidence"; }
-
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
   try {
@@ -36,9 +25,7 @@ export async function POST(request: Request) {
     if (!dispute) return NextResponse.json({ error: "Active dispute not found in your account." }, { status: 404 });
     const cloudName = requireEnv("CLOUDINARY_CLOUD_NAME");
     const apiKey = requireEnv("CLOUDINARY_API_KEY");
-    const prefix = `climento/disputes/${dispute.id}/`;
-    if (!body.publicId.startsWith(prefix) || body.publicId.split("/").some(part => !part || part === "." || part === ".." || !/^[A-Za-z0-9_-]+$/.test(part)) ||
-      !/^[0-9a-f-]{36}$/i.test(body.publicId.slice(prefix.length))) {
+    if (!isValidDisputeEvidenceStorageKey(body.publicId, dispute.id)) {
       return NextResponse.json({ error: "Evidence ownership could not be verified." }, { status: 403 });
     }
     if (!["image", "video", "raw"].includes(body.resourceType)) return NextResponse.json({ error: "Unsupported evidence type." }, { status: 400 });
@@ -47,15 +34,15 @@ export async function POST(request: Request) {
     if (!response.ok) return NextResponse.json({ error: "Cloud storage could not verify this private upload." }, { status: 400 });
     const asset = await response.json() as { public_id?: string; resource_type?: string; type?: string; format?: string; bytes?: number; folder?: string };
     const format = typeof asset.format === "string" ? asset.format.toLowerCase() : "";
-    const rule = FORMATS[format];
+    const rule = getDisputeEvidenceRuleForFormat(format);
     if (!rule || asset.public_id !== body.publicId || asset.resource_type !== body.resourceType || asset.type !== "authenticated" ||
       rule.resourceType !== body.resourceType || !Number.isSafeInteger(asset.bytes) || (asset.bytes ?? 0) <= 0 || (asset.bytes ?? 0) > rule.maxBytes ||
-      (asset.folder && asset.folder !== prefix.slice(0, -1))) {
+      (asset.folder && asset.folder !== `climento/disputes/${dispute.id}`)) {
       return NextResponse.json({ error: "Evidence failed file type, size or privacy verification." }, { status: 400 });
     }
     const result = await createDisputeEvidenceRecord({
       userId: session.user.id, role: session.user.role, disputeId: dispute.id, storageKey: body.publicId,
-      resourceType: body.resourceType, format, mimeType: rule.mimeType, originalName: safeName(body.originalName), sizeBytes: asset.bytes!,
+      resourceType: body.resourceType, format, mimeType: rule.mimeType, originalName: sanitizeDisputeEvidenceFileName(body.originalName), sizeBytes: asset.bytes!,
     });
     if (!result.ok) return NextResponse.json({ error: result.error }, { status: 409 });
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
