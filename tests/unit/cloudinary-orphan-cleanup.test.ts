@@ -16,6 +16,27 @@ describe("Cloudinary dispute orphan cleanup policy", () => {
     expect(isEligibleCloudinaryOrphan({ ...old, public_id: "other/folder/file" }, new Set(), cutoff)).toBe(false);
   });
 
+  it("rejects malformed, traversal-like and control-character public IDs", () => {
+    const old = { type: "authenticated", created_at: "2026-12-01T00:00:00Z" };
+    for (const public_id of [
+      "climento/disputes/",
+      "climento/disputes//file",
+      "climento/disputes/./file",
+      "climento/disputes/../other/file",
+      "climento/disputes/d1\\file",
+      "climento/disputes/d1/fi\u0000le",
+    ]) {
+      expect(isEligibleCloudinaryOrphan({ ...old, public_id }, new Set(), cutoff)).toBe(false);
+    }
+    expect(isEligibleCloudinaryOrphan({ ...old, public_id: "climento/disputes/d1/file" }, new Set(), cutoff)).toBe(true);
+  });
+
+  it("rejects invalid timestamps and assets exactly on the cutoff", () => {
+    const old = { public_id: "climento/disputes/d1/file", type: "authenticated" };
+    expect(isEligibleCloudinaryOrphan({ ...old, created_at: "not-a-date" }, new Set(), cutoff)).toBe(false);
+    expect(isEligibleCloudinaryOrphan({ ...old, created_at: cutoff.toISOString() }, new Set(), cutoff)).toBe(false);
+  });
+
   it("signs authenticated destroy parameters deterministically", () => {
     const signed = cloudinaryDestroyParams("climento/disputes/d1/file", 123, "secret");
     expect(signed.type).toBe("authenticated");
