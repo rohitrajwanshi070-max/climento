@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_SITE_URL;
     const destination = resolveNotificationDestination(link, baseUrl);
     const text = [title, "", body, destination ? `Open Climento: ${destination}` : "", "", "You are receiving this email because notifications are enabled for your Climento account."].filter(Boolean).join("\n");
-    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#18263f"><h2>${escapeNotificationHtml(title)}</h2><p style="line-height:1.6">${escapeNotificationHtml(body)}</p>${destination ? `<p><a href="${escapeHtml(destination)}">Open Climento</a></p>` : ""}<p style="font-size:12px;color:#64748b">You are receiving this email because notifications are enabled for your Climento account.</p></div>`;
+    const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:24px;color:#18263f"><h2>${escapeNotificationHtml(title)}</h2><p style="line-height:1.6">${escapeNotificationHtml(body)}</p>${destination ? `<p><a href="${escapeNotificationHtml(destination)}">Open Climento</a></p>` : ""}<p style="font-size:12px;color:#64748b">You are receiving this email because notifications are enabled for your Climento account.</p></div>`;
     try {
       const result = await sendEmail({ to: recipient.email, subject: `Climento: ${title}`, text, html });
       await prisma.notificationDelivery.update({
