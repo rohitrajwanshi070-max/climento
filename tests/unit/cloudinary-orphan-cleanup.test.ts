@@ -10,7 +10,7 @@ describe("Cloudinary dispute orphan cleanup policy", () => {
 
   it("retains recent, referenced, non-private and out-of-scope assets", () => {
     const old = { public_id: "climento/disputes/d1/file", type: "authenticated", created_at: "2026-12-01T00:00:00Z" };
-    expect(isEligibleCloudinaryOrphan({ ...old, created_at: "2026-12-02T23:59:59Z" }, new Set(), cutoff)).toBe(false);
+    expect(isEligibleCloudinaryOrphan({ ...old, created_at: "2026-12-03T00:00:01Z" }, new Set(), cutoff)).toBe(false);
     expect(isEligibleCloudinaryOrphan(old, new Set([old.public_id]), cutoff)).toBe(false);
     expect(isEligibleCloudinaryOrphan({ ...old, type: "upload" }, new Set(), cutoff)).toBe(false);
     expect(isEligibleCloudinaryOrphan({ ...old, public_id: "other/folder/file" }, new Set(), cutoff)).toBe(false);
