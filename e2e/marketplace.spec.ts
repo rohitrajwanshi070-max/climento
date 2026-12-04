@@ -75,6 +75,22 @@ test.describe("authentication and private route boundaries", () => {
   });
 });
 
+
+  test("notification and dispute-evidence cron workers reject unauthenticated requests", async ({ request }) => {
+    for (const route of [
+      "/api/cron/notifications/dispatch",
+      "/api/cron/dispute-evidence/cleanup",
+    ]) {
+      const response = await request.post(route, {
+        headers: { "content-type": "application/json" },
+        data: {},
+      });
+      expect(response.status(), route).toBe(401);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      expect(await response.json()).toMatchObject({ error: "Unauthorized" });
+    }
+  });
+
 test.describe("search engine boundaries", () => {
   test("robots allows public discovery but disallows private workspaces", async ({ request }) => {
     const response = await request.get("/robots.txt");
