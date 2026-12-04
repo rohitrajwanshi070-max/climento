@@ -39,7 +39,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/climento_ci?schema=public
       NEXT_PUBLIC_APP_URL: http://localhost:3000
-      SESSION_SECRET: ci-only-session-secret-not-for-production\n      CI_RATE_LIMIT_STORE: memory
+      SESSION_SECRET: ci-only-session-secret-not-for-production
+      CI_RATE_LIMIT_STORE: memory
     steps:
       - name: Checkout
         uses: actions/checkout@v4
