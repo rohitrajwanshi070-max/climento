@@ -65,11 +65,10 @@ export async function revokeAgencyInvitationAction(_previous: FormState, formDat
 
 export async function acceptAgencyInvitationAction(_previous: FormState, formData: FormData): Promise<FormState> {
   try {
-    const session = await getSession();
-    if (!session) return { error: "Your session has expired. Sign in again with the invited team-member account." };
-    if (session.user.role !== "AGENCY_MEMBER") return { error: "Sign in with the invited agency team-member account to accept this invitation." };
-
-    const { user } = session;
+    // Use the same role guard as the other authenticated mutations. This keeps
+    // Server Action auth on the standard request path instead of manually
+    // resolving a cached session in the invitation form action.
+    const { user } = await requireRole(["AGENCY_MEMBER"]);
     const parsed = acceptAgencyInvitationSchema.safeParse(formDataToObject(formData));
     if (!parsed.success) return { error: "This invitation link is not valid." };
 
