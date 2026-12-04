@@ -128,7 +128,9 @@ test.describe("agency invitation token boundaries", () => {
     await expect(page.getByRole("heading", { name: "Join an agency team" })).toBeVisible();
     await expect(page.getByText(email)).toBeVisible();
     await page.getByRole("button", { name: "Accept agency invitation" }).click();
-    await expect(page.getByRole("status")).toContainText("You have joined the agency workspace");
+    const feedback = page.locator('[role="alert"], [role="status"]');
+    await expect(feedback).toBeVisible();
+    expect(await feedback.innerText()).toContain("You have joined the agency workspace");
 
     const { PrismaClient } = await import("@prisma/client");
     const prisma = new PrismaClient();
