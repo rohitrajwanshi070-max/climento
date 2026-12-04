@@ -29,6 +29,9 @@ export async function POST(request: Request) {
     }
     const dispute = await getDisputeEvidenceUploadContext(session.user.id, session.user.role, body.disputeId);
     if (!dispute) return NextResponse.json({ error: "Active dispute not found in your account." }, { status: 404 });
+    const usedBytes = dispute.evidence.reduce((total, file) => total + file.sizeBytes, 0);
+    if (dispute.evidence.length >= 10) return NextResponse.json({ error: "A dispute can contain at most 10 evidence files." }, { status: 409 });
+    if (usedBytes + body.sizeBytes > 100 * 1024 * 1024) return NextResponse.json({ error: "The combined evidence size for a dispute cannot exceed 100 MB." }, { status: 409 });
     if (getEnv().STORAGE_PROVIDER !== "cloudinary") return NextResponse.json({ error: "Private evidence uploads require Cloudinary storage configuration." }, { status: 503 });
     const cloudName = requireEnv("CLOUDINARY_CLOUD_NAME");
     const apiKey = requireEnv("CLOUDINARY_API_KEY");
