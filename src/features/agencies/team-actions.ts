@@ -64,26 +64,33 @@ export async function revokeAgencyInvitationAction(_previous: FormState, formDat
 }
 
 export async function acceptAgencyInvitationAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  // Do not wrap authentication in a catch that can swallow Next.js redirect
+  // control-flow exceptions. Server Actions should return form state for auth
+  // failures instead of attempting a page redirect.
+  let session;
   try {
-    // Use the same role guard as the other authenticated mutations. This keeps
-    // Server Action auth on the standard request path instead of manually
-    // resolving a cached session in the invitation form action.
-    const { user } = await requireRole(["AGENCY_MEMBER"]);
-    const parsed = acceptAgencyInvitationSchema.safeParse(formDataToObject(formData));
-    if (!parsed.success) return { error: "This invitation link is not valid." };
+    session = await getSession();
+  } catch (error) {
+    console.error("[agency-invitation] session lookup failed", error);
+    return { error: "Your session could not be verified. Refresh the page and sign in again." };
+  }
+  if (!session) return { error: "Your session has expired. Sign in again with the invited team-member account." };
+  if (session.user.role !== "AGENCY_MEMBER") {
+    return { error: "Sign in with the invited agency team-member account to accept this invitation." };
+  }
 
-    const limited = await limitedMessage(user.id);
+  const parsed = acceptAgencyInvitationSchema.safeParse(formDataToObject(formData));
+  if (!parsed.success) return { error: "This invitation link is not valid." };
+
+  try {
+    const limited = await limitedMessage(session.user.id);
     if (limited) return { error: limited };
 
-    const result = await acceptAgencyInvitation(user.id, parsed.data.token);
+    const result = await acceptAgencyInvitation(session.user.id, parsed.data.token);
     if (!result.ok) return { error: result.error };
 
-    // The acceptance response is rendered in-place; the agency dashboard reads
-    // fresh database state on navigation, so no cache invalidation is required here.
     return { success: "You have joined the agency workspace. Open your agency dashboard to continue." };
   } catch (error) {
-    // Server actions must return a serializable state even when session lookup,
-    // persistence, or cache invalidation fails. Never leak database details.
     console.error("[agency-invitation] acceptance action failed", error);
     return { error: "We couldn't accept this invitation right now. Please refresh and try again, or contact the agency owner." };
   }
