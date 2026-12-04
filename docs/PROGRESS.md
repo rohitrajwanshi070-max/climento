@@ -28,6 +28,14 @@ Last updated: Added a read-only finance reconciliation control room and CSV exce
 - Shared libraries for money calculations, permissions, rate limiting, API errors, environment validation and booking state rules.
 - Marketing homepage, category catalogue at `/explore`, header/footer, FAQ, SEO metadata, sitemap, robots and health endpoint.
 
+### Agency onboarding completion (code implemented; CI verification pending)
+- Agency owners can invite an email address even when the invitee has not registered yet. Existing accounts with a non-team role are rejected rather than silently converted.
+- Invitation tokens are high-entropy, stored only as hashes, expire after seven days, and are checked again inside the account-creation transaction.
+- New invitees create an `AGENCY_MEMBER` account from the token page; the submitted email must match the invitation. The account receives a separate email-verification token and does not gain agency access until the verified account explicitly accepts the invitation.
+- Existing team-member accounts can sign in and accept; wrong-role accounts are asked to sign out. Expired, revoked, used and mismatched-email invitations do not create memberships.
+- Acceptance is serialized per user and the invitation is claimed atomically to prevent duplicate or cross-agency acceptance races. Team permissions remain tenant-scoped and owner-controlled.
+- Remaining external checks: production Resend sender/domain verification and full Playwright coverage of new account → verify email → sign in → accept, plus revoked/expired/duplicate invitation cases.
+
 ### Production hardening
 - Cookie-authenticated payment and portfolio JSON endpoints now reject cross-origin requests, enforce JSON content type and bounded request bodies, and return no-store responses for sensitive operations.
 - Cloudinary completion checks now validate the resource type, expected account URL, safe public-ID segments, supported format, ownership and byte-size ceiling before storing an asset.
