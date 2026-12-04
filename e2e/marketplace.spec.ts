@@ -128,6 +128,10 @@ test.describe("agency invitation token boundaries", () => {
     await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByRole("button", { name: "Accept agency invitation" })).toBeVisible();
     await page.getByRole("button", { name: "Accept agency invitation" }).click();
+    const acceptanceError = page.getByRole("alert");
+    if (await acceptanceError.isVisible().catch(() => false)) {
+      throw new Error(`Agency invitation acceptance failed: ${await acceptanceError.innerText()}`);
+    }
     await expect(page.getByRole("status")).toContainText("You have joined the agency workspace");
   });});
 
