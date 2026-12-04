@@ -638,3 +638,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Added protected `/admin/subscriptions` with subscription status totals, scheduled end-of-period cancellation visibility, plan and partner details, billing-period dates and gateway subscription references.
 - The workspace is read-only by design: it does not create charges, extend billing periods, or manually mark subscriptions paid. The admin plan catalogue remains separately available at `/admin/plans`.
 - The view is capped to the latest 200 records; summary status totals are calculated across all subscription records.
+
+### Automated dispute evidence orphan cleanup — 4 Dec 2026
+- Added a CRON_SECRET-protected POST endpoint at `/api/cron/dispute-evidence/cleanup` for Cloudinary authenticated dispute assets.
+- Cleanup considers only assets under `climento/disputes/`, requires authenticated delivery type, and waits at least 24 hours before considering an asset orphaned.
+- Before deletion, the job checks every candidate against persisted `DisputeEvidence.storageKey` references. Referenced and recent assets are retained; Cloudinary list failures stop the cleanup safely.
+- Deletes use signed Cloudinary destroy requests and each completed run writes an audit event. The endpoint is intentionally inactive until Cloudinary and CRON_SECRET credentials are configured and an operator schedules it.
+- Added unit coverage for grace-period, referenced-asset, private-delivery and signature behavior. Real Cloudinary deletion still requires sandbox credentials and should be verified against a dedicated test folder before production scheduling.
