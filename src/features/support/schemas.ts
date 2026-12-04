@@ -4,6 +4,7 @@ export const createSupportTicketSchema = z.object({
   subject: z.string().trim().min(5, "Enter a subject with at least 5 characters.").max(120),
   message: z.string().trim().min(10, "Please describe the issue in at least 10 characters.").max(4000),
   bookingId: z.string().trim().max(64).optional().default(""),
+  requestType: z.enum(["PAID_CANCELLATION"]).optional(),
 });
 
 export const supportMessageSchema = z.object({
