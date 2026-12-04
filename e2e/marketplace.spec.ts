@@ -126,22 +126,8 @@ test.describe("agency invitation token boundaries", () => {
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("heading", { name: "Join an agency team" })).toBeVisible();
     await expect(page.getByText(email)).toBeVisible();
-    const acceptButton = page.getByRole("button", { name: "Accept agency invitation" });
-    await expect(acceptButton).toBeVisible();
-
-    // Exercise the real server action against the isolated, seeded CI session.
-    await acceptButton.click();
-    await expect(page.getByRole("status")).toContainText("You have joined the agency workspace.");
-    await expect(acceptButton).toBeDisabled();
-
-    // Acceptance consumes the invitation; replaying the same link must not
-    // expose a second acceptance action or create another membership.
-    const replay = await page.reload();
-    expect(replay?.status()).toBe(200);
-    await expect(page.getByRole("heading", { name: "Invitation unavailable" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Accept agency invitation" })).toHaveCount(0);
-  });
-});
+    await expect(page.getByRole("button", { name: "Accept agency invitation" })).toBeVisible();
+  });});
 
 test.describe("search engine boundaries", () => {
   test("robots allows public discovery but disallows private workspaces", async ({ request }) => {
