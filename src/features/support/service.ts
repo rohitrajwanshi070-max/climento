@@ -73,11 +73,41 @@ export async function createSupportTicket(userId: string, role: Role, input: Cre
     if (input.bookingId && !(await userCanAccessBooking(userId, role, input.bookingId))) {
       return { ok: false, error: "That booking could not be found in your account." };
     }
+    if (input.requestType === "PAID_CANCELLATION" && (!input.bookingId || role !== "CUSTOMER")) {
+      return { ok: false, error: "Paid booking cancellation reviews can only be requested by the customer who made the booking." };
+    }
     const reference = `CLM-SUP-${randomBytes(4).toString("hex").toUpperCase()}`;
     const ticket = await prisma.$transaction(async (tx) => {
+      if (input.requestType === "PAID_CANCELLATION" && input.bookingId) {
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${input.bookingId} FOR UPDATE`);
+        const booking = await tx.booking.findFirst({
+          where: { id: input.bookingId, customer: { userId } },
+          select: { id: true, status: true, amountPaid: true },
+        });
+        if (!booking || ["CANCELLED", "REJECTED"].includes(booking.status)) {
+          throw new Error("This booking is not eligible for a cancellation review.");
+        }
+        const payment = await tx.payment.findFirst({
+          where: { bookingId: booking.id, status: { in: ["CREATED", "PENDING", "AUTHORIZED", "CAPTURED", "PARTIALLY_REFUNDED", "REFUNDED"] } },
+          select: { id: true },
+        });
+        if (Number(booking.amountPaid) <= 0 && !payment) {
+          throw new Error("This booking has no recorded or pending online payment. Use the regular booking cancellation option instead.");
+        }
+        const existing = await tx.supportTicket.findFirst({
+          where: {
+            requesterId: userId, bookingId: booking.id,
+            subject: { startsWith: "[PAID CANCELLATION]" },
+            status: { in: ["OPEN", "IN_PROGRESS", "WAITING_ON_CUSTOMER"] },
+          },
+          select: { id: true },
+        });
+        if (existing) return existing;
+      }
       const created = await tx.supportTicket.create({
         data: {
-          reference, requesterId: userId, bookingId: input.bookingId || null, subject: input.subject,
+          reference, requesterId: userId, bookingId: input.bookingId || null,
+          subject: input.requestType === "PAID_CANCELLATION" ? `[PAID CANCELLATION] ${input.subject}` : input.subject,
           messages: { create: { authorId: userId, body: input.message } },
         },
         select: { id: true },
