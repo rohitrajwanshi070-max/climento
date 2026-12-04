@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 export type CloudinaryListedAsset = {
   public_id?: string;
   type?: string;
@@ -22,6 +24,5 @@ export function cloudinaryDestroyParams(publicId: string, timestamp: number, api
   const canonical = Object.entries(params).sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => `${key}=${String(value)}`).join("&");
   // Cloudinary destroy signatures use SHA-1 over sorted parameters + API secret.
-  const { createHash } = require("node:crypto") as typeof import("node:crypto");
   return { ...params, signature: createHash("sha1").update(canonical + apiSecret).digest("hex") };
 }
