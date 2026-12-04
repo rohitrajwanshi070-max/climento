@@ -128,6 +128,8 @@ test.describe("agency invitation token boundaries", () => {
     await expect(page.getByRole("heading", { name: "Join an agency team" })).toBeVisible();
     await expect(page.getByText(email)).toBeVisible();
     await page.getByRole("button", { name: "Accept agency invitation" }).click();
+    const actionAlert = page.locator('[role="alert"]');
+    if (await actionAlert.count()) throw new Error(`Invitation acceptance failed: ${await actionAlert.first().innerText()}`);
     const { PrismaClient } = await import("@prisma/client");
     const prisma = new PrismaClient();
     try {
