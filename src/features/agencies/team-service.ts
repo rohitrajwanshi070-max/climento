@@ -132,6 +132,22 @@ export async function acceptAgencyInvitation(userId: string, token: string): Pro
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Serialize invitation acceptance for this account. Without this lock,
+      // two invitations from different agencies could be accepted concurrently
+      // and leave the account attached to multiple agency workspaces.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`);
+
+      const activeMembership = await tx.agencyMember.findFirst({
+        where: { userId, status: "ACTIVE" },
+        select: { id: true, agencyId: true },
+      });
+      if (activeMembership && activeMembership.agencyId !== invitation.agencyId) {
+        throw new Error("ACCOUNT_ALREADY_LINKED_TO_ANOTHER_AGENCY");
+      }
+      if (activeMembership?.agencyId === invitation.agencyId) {
+        throw new Error("ALREADY_ACTIVE_IN_THIS_AGENCY");
+      }
+
       const claimed = await tx.agencyInvitation.updateMany({
         where: { id: invitation.id, status: "PENDING", expiresAt: { gt: new Date() } },
         data: { status: "ACCEPTED", acceptedAt: new Date() },
@@ -147,11 +163,17 @@ export async function acceptAgencyInvitation(userId: string, token: string): Pro
           role: invitation.role, permissions: invitation.permissions, status: "ACTIVE", joinedAt: new Date(),
         },
       });
-    });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
     return { ok: true };
   } catch (error) {
     if (error instanceof Error && error.message === "INVITATION_ALREADY_CLAIMED") {
       return { ok: false, error: "This invitation has already been used." };
+    }
+    if (error instanceof Error && error.message === "ACCOUNT_ALREADY_LINKED_TO_ANOTHER_AGENCY") {
+      return { ok: false, error: "This account is already an active member of another agency. Contact Climento support if you need to change agencies." };
+    }
+    if (error instanceof Error && error.message === "ALREADY_ACTIVE_IN_THIS_AGENCY") {
+      return { ok: false, error: "You are already an active member of this agency." };
     }
     throw error;
   }
