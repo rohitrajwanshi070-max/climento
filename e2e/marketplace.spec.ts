@@ -127,6 +127,8 @@ test.describe("agency invitation token boundaries", () => {
     await expect(page.getByRole("heading", { name: "Join an agency team" })).toBeVisible();
     await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByRole("button", { name: "Accept agency invitation" })).toBeVisible();
+    await page.getByRole("button", { name: "Accept agency invitation" }).click();
+    await expect(page.getByRole("status")).toContainText("You have joined the agency workspace");
   });});
 
 test.describe("search engine boundaries", () => {
