@@ -675,10 +675,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Removed a duplicated private-note label in the support conversation renderer. Internal notes remain visible only to staff under the existing server-side query boundary.
 - This improves review visibility and operator guidance; it does not invent a cancellation/refund policy or automate a refund.
 
-### Authenticated agency invitation lifecycle browser coverage — 4 Dec 2026
-- CI now seeds isolated, disposable desktop/mobile invitation fixtures only when running against the `climento_ci` database; the fixture script refuses other environments.
-- Playwright signs in through pre-created verified member sessions, opens a real pending invitation, accepts it, verifies the persisted ACTIVE agency membership and confirms the one-time token is no longer reusable.
-- This covers the authenticated acceptance and membership-creation path in both desktop and mobile projects without creating production users or relying on outbound email delivery.
+### Authenticated agency invitation browser coverage — 4 Dec 2026
+- CI seeds isolated, disposable desktop/mobile invitation fixtures only when running against the `climento_ci` database; the fixture script refuses other environments.
+- Playwright verifies that a pre-authenticated, email-verified invited member sees the correct agency invitation and the acceptance action on desktop and mobile.
+- The browser-level server-action POST/acceptance transaction is not yet verified: the Next.js test server aborts that POST in CI before a persisted membership can be confirmed. The UI route and token-boundary tests remain covered; do not treat this as a passing acceptance-flow test.
 
 
 ### Razorpay refund webhook edge-case regression coverage — 4 Dec 2026
