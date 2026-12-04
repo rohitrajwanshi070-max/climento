@@ -390,7 +390,7 @@ export async function getDisputeEvidenceUploadContext(userId: string, role: stri
       status: { in: ACTIVE_DISPUTE_STATUSES },
       ...(role === "ADMIN" || role === "SUPER_ADMIN" ? {} : { booking: disputeParticipantWhere(userId) }),
     },
-    select: { id: true, booking: { select: { reference: true } } },
+    select: { id: true, booking: { select: { reference: true } }, evidence: { select: { sizeBytes: true } } },
   });
 }
 
