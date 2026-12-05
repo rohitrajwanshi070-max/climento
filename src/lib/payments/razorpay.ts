@@ -113,3 +113,32 @@ export function createRazorpayRefund(paymentId: string, amount: number, reason: 
     { method: "POST", body: JSON.stringify({ amount, notes: { climento_reason: reason.slice(0, 200) } }) },
   );
 }
+
+export function createRazorpayPlan(input: { name: string; description: string; amountPaise: number; period: "monthly" | "yearly" }) {
+  return razorpayRequest<{ id: string; period: string; interval: number; item: { amount: number; currency: string } }>("plans", {
+    method: "POST",
+    body: JSON.stringify({
+      period: input.period,
+      interval: 1,
+      item: { name: input.name.slice(0, 100), amount: input.amountPaise, currency: "INR", description: input.description.slice(0, 200) },
+      notes: { platform: "Climento" },
+    }),
+  });
+}
+
+export function createRazorpaySubscription(input: { planId: string; accountId: string; accountType: "provider" | "agency"; planCode: string }) {
+  return razorpayRequest<{ id: string; status: string; short_url?: string; plan_id: string }>("subscriptions", {
+    method: "POST",
+    body: JSON.stringify({
+      plan_id: input.planId,
+      total_count: 120,
+      quantity: 1,
+      customer_notify: 1,
+      notes: { climento_account_id: input.accountId, climento_account_type: input.accountType, climento_plan_code: input.planCode },
+    }),
+  });
+}
+
+export function fetchRazorpaySubscription(subscriptionId: string) {
+  return razorpayRequest<{ id: string; plan_id: string; status: string; current_start?: number; current_end?: number }>(`subscriptions/${encodeURIComponent(subscriptionId)}`, { method: "GET" });
+}
