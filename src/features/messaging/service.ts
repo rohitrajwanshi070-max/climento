@@ -73,7 +73,7 @@ export async function getBookingConversation(userId: string, bookingId: string) 
     });
     if (!participant) return null;
 
-    const [messages, total, unreadIncoming] = await Promise.all([
+    const [messages, total, unreadIncoming, attachments] = await Promise.all([
       tx.message.findMany({
         where: { conversationId: conversation.id },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -88,6 +88,7 @@ export async function getBookingConversation(userId: string, bookingId: string) 
           createdAt: { gt: participant.lastReadAt ?? new Date(0) },
         },
       }),
+      tx.mediaAsset.findMany({ where: { bookingId: access.booking.id, visibility: "PRIVATE", status: "READY" }, orderBy: { createdAt: "asc" }, take: 50, select: { id: true, type: true, mimeType: true, sizeBytes: true, altText: true, createdAt: true, owner: { select: { name: true } } } }),
     ]);
     await tx.conversationParticipant.update({
       where: { id: participant.id },
@@ -119,6 +120,7 @@ export async function getBookingConversation(userId: string, bookingId: string) 
         currentUserId: userId,
         readBy,
         messages: messages.slice(0, 50).reverse(),
+        attachments,
         hasMore: total > 50,
       },
     };
