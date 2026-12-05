@@ -125,3 +125,27 @@ When Razorpay confirms a refund, the webhook transaction now reduces `Booking.am
 - Admin support triage now supports LOW/NORMAL/HIGH/URGENT priority, notifies the requester of changes and orders high-priority work first.
 - These text filters are not a substitute for moderation: they cannot reliably detect phone numbers embedded in images, deliberate obfuscation or contact exchanged outside Climento. Do not market them as fraud-proof.
 - Before production, add adversarial tests for Unicode/spacing obfuscation, concurrent ticket transitions, unauthorized cross-account access, and message retention/legal policy. No production deployment or live payment activation is implied.
+
+
+## 9. Automated production environment preflight
+
+Run `npm run check:production-env` against the production environment configuration before any release. The script validates the presence and basic shape of the production URL, PostgreSQL connection string, long session/cron secrets, Upstash Redis credentials, Resend sender configuration, selected payment gateway credentials and selected storage-provider credentials. It never prints secret values.
+
+Optional provider groups (Twilio and WhatsApp) must be either fully configured or entirely absent. Missing RazorpayX credentials produce a warning only: partner payouts must remain disabled until the payout product, KYC, fund-account verification, sandbox lifecycle and bank reconciliation are independently approved.
+
+A passing preflight is not a provider connectivity test and does not establish that merchant accounts, sender domains, WhatsApp templates, Indian DLT registration, Cloudinary permissions, Redis monitoring, legal documents or backup restoration are approved. Those require external account access and recorded operator evidence. Do not paste credentials into GitHub, source files, chat or commit history.
+
+### Operator evidence to record outside the repository
+
+- [ ] Razorpay test-mode order, capture, duplicate webhook, partial refund and full refund results.
+- [ ] RazorpayX sandbox payout lifecycle, idempotency and bank statement reconciliation; keep payout initiation disabled until approved.
+- [ ] Resend sender-domain DNS verification and delivered/bounced test messages.
+- [ ] Twilio sender and Indian DLT registration evidence, plus OTP/SMS delivery tests.
+- [ ] Meta WhatsApp Business account, approved template and successful opted-in test delivery.
+- [ ] Cloudinary authenticated upload/download/delete test using disposable test assets.
+- [ ] Upstash Redis production connectivity, rate-limit behavior, dashboards and alert routing.
+- [ ] Scheduled CRON_SECRET worker execution and failure alerting.
+- [ ] Encrypted off-host PostgreSQL backup and a successful isolated restore drill.
+- [ ] Independent security review, accessibility/performance review, legal sign-off and named incident owner.
+
+No production deployment, live charge, refund or payout is initiated by this preflight.
