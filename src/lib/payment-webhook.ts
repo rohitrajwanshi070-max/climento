@@ -67,3 +67,15 @@ export function matchesPaymentWebhookStatus(eventType: string, entityStatus: str
   if (eventType === "refund.failed") return entityStatus === "failed";
   return false;
 }
+
+
+/** Reject malformed signed envelopes before they reach persistence or event dispatch. */
+export function isValidWebhookEnvelope(value: unknown): value is { event: string } {
+  return value !== null
+    && typeof value === "object"
+    && !Array.isArray(value)
+    && typeof (value as Record<string, unknown>).event === "string"
+    && (value as Record<string, string>).event.length > 0
+    && (value as Record<string, string>).event.length <= 100
+    && !(value as Record<string, string>).event.includes("\\u0000");
+}
