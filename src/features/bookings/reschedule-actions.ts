@@ -15,7 +15,7 @@ export async function requestCustomerRescheduleAction(_previous: FormState, form
   if (!parsed.success) return { fieldErrors: zodFieldErrors(parsed.error) };
   const result = await createCustomerRescheduleRequest(user.id, parsed.data);
   if (!result.ok) return { error: result.error };
-  revalidatePath("/customer"); revalidatePath(`/customer/bookings/${parsed.data.bookingId}`); revalidatePath("/provider/bookings"); revalidatePath("/notifications");
+  revalidatePath("/customer"); revalidatePath(`/customer/bookings/${parsed.data.bookingId}`); revalidatePath("/provider/bookings"); revalidatePath("/agency/bookings"); revalidatePath("/notifications");
   return { success: "Your reschedule request has been sent to the professional. Your original booking time remains reserved until they approve it." };
 }
 
