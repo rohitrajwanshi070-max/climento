@@ -1,7 +1,7 @@
 import { getAdminDisputes } from "@/features/disputes/service";
 import { assertSession } from "@/lib/auth/guards";
 import { enforceSharedRateLimit } from "@/lib/auth/limits";
-import { AppError } from "@/lib/errors";
+import { AppError, RateLimitedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import { serializeCsv } from "@/lib/csv";
 
@@ -72,7 +72,7 @@ export async function GET(): Promise<Response> {
     if (status >= 500) console.error("[admin] dispute export failed", error);
     return Response.json({ error: status === 429 ? "Too many exports. Please wait and try again." : status === 401 ? "Sign in to continue." : status === 403 ? "You do not have access to this report." : "The report could not be generated." }, {
       status,
-      headers: { "Cache-Control": "no-store", ...(status === 429 ? { "Retry-After": String(error instanceof AppError && error.details && typeof error.details === "object" && "retryAfterSeconds" in error.details ? error.details.retryAfterSeconds : 60) } : {}) },
+      headers: { "Cache-Control": "no-store", ...(status === 429 ? { "Retry-After": String(error instanceof RateLimitedError ? error.retryAfterSeconds : 60) } : {}) },
     });
   }
 }
