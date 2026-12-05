@@ -2,6 +2,7 @@ import "server-only";
 import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
+import { parseIdentityRetentionDays } from "@/lib/verification-document-policy";
 import type { ReviewVerificationInput, SubmitVerificationInput } from "./schemas";
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -58,6 +59,13 @@ export async function reviewVerificationRequest(adminId: string,input:ReviewVeri
    const req=await tx.verificationRequest.findUnique({where:{id:input.requestId},select:{id:true,status:true,submittedById:true,providerId:true,agencyId:true,legalName:true}});
    if(!req||req.status!=="PENDING") return {ok:false as const,error:"This request is no longer waiting for review."};
    const approved=input.decision==="APPROVE";
+   if (approved) {
+    const documents = await tx.verificationDocument.findMany({ where: { verificationRequestId: req.id, deletedAt: null }, select: { scanStatus: true } });
+    if (!documents.length || documents.some((document) => document.scanStatus !== "CLEAN")) return { ok:false as const,error:"At least one identity/business document must pass malware scanning before verification can be approved." };
+   }
+   const retentionDays = parseIdentityRetentionDays(process.env.IDENTITY_DOCUMENT_RETENTION_DAYS);
+   const retentionUntil = retentionDays ? new Date(Date.now() + retentionDays * 24 * 60 * 60 * 1000) : null;
+   await tx.verificationDocument.updateMany({ where: { verificationRequestId: req.id, deletedAt: null }, data: { retentionUntil } });
    await tx.verificationRequest.update({where:{id:req.id},data:{status:approved?"APPROVED":"REJECTED",adminNote:input.adminNote||null,reviewedById:adminId,reviewedAt:new Date()}});
    if(req.providerId) await tx.provider.update({where:{id:req.providerId},data:{verificationStatus:approved?"VERIFIED":"REJECTED",verifiedAt:approved?new Date():null}});
    if(req.agencyId) await tx.agency.update({where:{id:req.agencyId},data:{verificationStatus:approved?"VERIFIED":"REJECTED",verifiedAt:approved?new Date():null}});
