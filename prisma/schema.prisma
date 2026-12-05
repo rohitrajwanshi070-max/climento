@@ -1260,7 +1260,8 @@ model SubscriptionPlan {
   description            String?
   priceMonthly           Decimal  @db.Decimal(12, 2)
   priceYearly            Decimal? @db.Decimal(12, 2)
-  gatewayPlanId          String?  @unique
+  gatewayPlanMonthlyId   String?  @unique
+  gatewayPlanYearlyId    String?  @unique
   commissionRateOverride Decimal? @db.Decimal(5, 2)
   features               Json?
   isActive               Boolean  @default(true)
