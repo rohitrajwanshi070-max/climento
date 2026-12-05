@@ -84,3 +84,18 @@ export function isValidWebhookEventId(value: string): boolean {
     && value.trim() === value
     && !/[\u0000-\u001f\u007f]/.test(value);
 }
+
+/** Only event types with implemented, audited reconciliation handlers are persisted. */
+export function isSupportedRazorpayWebhookEvent(event: string): boolean {
+  return new Set([
+    "payment.captured",
+    "payment.failed",
+    "refund.processed",
+    "refund.failed",
+    "payout.queued",
+    "payout.initiated",
+    "payout.processed",
+    "payout.failed",
+    "payout.reversed",
+  ]).has(event);
+}
