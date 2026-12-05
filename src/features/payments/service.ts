@@ -9,6 +9,7 @@ import { canApplyBookingRefund, canReserveRefundAmount, isBookingFullyRefunded }
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
 import { evaluateLedgerIntegrity } from "@/lib/ledger-reconciliation";
+import { matchesRazorpaySubscriptionCharge } from "@/lib/razorpay-subscription-charge";
 import { decideCaptureReplay } from "@/lib/payment-capture";
 import { isValidRazorpayOrderResponse, isValidRazorpayRefundResponse } from "@/lib/razorpay-contracts";
 import { canAdminRetryWebhookEvent, decideWebhookClaim, isSameWebhookEvent, isSupportedRazorpayWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
@@ -446,9 +447,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
       if (eventType === "subscription.charged") {
         const payment = root.payload?.payment?.entity;
         const expectedPrice = subscription.billingInterval === "yearly" ? subscription.plan.priceYearly : subscription.plan.priceMonthly;
-        if (!payment?.id || payment.subscription_id !== entity.id || payment.status !== "captured" || payment.currency !== "INR" ||
-          !Number.isSafeInteger(payment.amount) || (payment.amount ?? 0) <= 0 || !expectedPrice ||
-          BigInt(payment.amount!) !== parseRupees(expectedPrice.toString())) {
+        if (!expectedPrice || !matchesRazorpaySubscriptionCharge({ subscriptionId: entity.id, expectedAmountPaise: expectedPrice ? parseRupees(expectedPrice.toString()) : 0n, payment })) {
           throw new Error("Razorpay recurring charge does not match the linked subscription, plan amount or INR currency.");
         }
         const capturedAmount = toDecimalString(BigInt(payment.amount!));
