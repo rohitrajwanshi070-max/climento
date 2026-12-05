@@ -1,8 +1,6 @@
 export type OffPlatformSignal = "PHONE_NUMBER" | "EMAIL_ADDRESS" | "UPI_ID" | "DIRECT_PAYMENT_REQUEST";
 
 const patterns: Array<[OffPlatformSignal, RegExp]> = [
-  // Accept common formatting (spaces, brackets, dots and hyphens) so a phone
-  // number cannot bypass the booking-chat guard simply by being split up.
   ["PHONE_NUMBER", /(?:\+91[\s().-]*)?(?:[6-9](?:[\s().-]*\d){9})\b/i],
   ["EMAIL_ADDRESS", /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i],
   ["EMAIL_ADDRESS", /\b[A-Z0-9._%+-]+\s+(?:at|\(at\))\s+[A-Z0-9.-]+\s+(?:dot|\(dot\))\s+[A-Z]{2,}\b/i],
@@ -14,11 +12,11 @@ const patterns: Array<[OffPlatformSignal, RegExp]> = [
 function normalizeForDetection(value: string): string {
   return value
     .normalize("NFKC")
-    // Remove zero-width characters sometimes inserted to split addresses.
     .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
-    // Normalize common bracketed spellings without changing ordinary prose.
     .replace(/\[(?:at)\]/gi, "@")
-    .replace(/\[(?:dot)\]/gi, ".");
+    .replace(/\[(?:dot)\]/gi, ".")
+    .replace(/\s*@\s*/g, "@")
+    .replace(/\s*\.\s*/g, ".");
 }
 
 export function detectOffPlatformContact(text: string): OffPlatformSignal[] {
