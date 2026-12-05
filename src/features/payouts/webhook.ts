@@ -5,41 +5,20 @@ import { createInAppNotification } from "@/features/notifications/service";
 import { parseRupees } from "@/lib/money";
 import { persistBalancedLedgerMovement } from "@/lib/ledger";
 import { prisma } from "@/lib/prisma";
+import {
+  isValidRazorpayPayoutEntity,
+  matchesRazorpayPayoutReservation,
+  resolveRazorpayPayoutTransition,
+  type RazorpayPayoutEntity,
+} from "@/lib/payout-webhook";
 
 type RazorpayPayoutPayload = {
   payload?: {
     payout?: {
-      entity?: {
-        id?: string;
-        status?: string;
-        amount?: number;
-        currency?: string;
-        fund_account_id?: string;
-        failure_reason?: string;
-        utr?: string | null;
-      };
+      entity?: RazorpayPayoutEntity;
     };
   };
 };
-
-const STATUS_BY_EVENT: Record<string, "PROCESSING" | "PAID" | "FAILED" | "ON_HOLD"> = {
-  "payout.queued": "PROCESSING",
-  "payout.initiated": "PROCESSING",
-  "payout.processed": "PAID",
-  "payout.failed": "FAILED",
-  "payout.reversed": "ON_HOLD",
-};
-
-function eventMatchesStatus(eventType: string, gatewayStatus: string | undefined) {
-  const expected: Record<string, string[]> = {
-    "payout.queued": ["queued"],
-    "payout.initiated": ["processing", "initiated"],
-    "payout.processed": ["processed"],
-    "payout.failed": ["failed", "rejected"],
-    "payout.reversed": ["reversed"],
-  };
-  return Boolean(gatewayStatus && expected[eventType]?.includes(gatewayStatus.toLowerCase()));
-}
 
 /**
  * Reconcile signed RazorpayX payout events against a previously reserved Climento
@@ -51,12 +30,8 @@ export async function reconcileRazorpayPayoutWebhook(
   payload: RazorpayPayoutPayload,
 ) {
   const entity = payload.payload?.payout?.entity;
-  const nextStatus = STATUS_BY_EVENT[eventType];
-  if (!entity?.id || !nextStatus || !eventMatchesStatus(eventType, entity.status)) {
-    throw new Error("RazorpayX payout event is missing a valid payout ID or has a mismatched status.");
-  }
-  if (!Number.isSafeInteger(entity.amount) || (entity.amount ?? 0) <= 0 || entity.currency !== "INR" || !entity.fund_account_id) {
-    throw new Error("RazorpayX payout event has an invalid amount, currency or fund account.");
+  if (!isValidRazorpayPayoutEntity(entity)) {
+    throw new Error("RazorpayX payout event has an invalid payout identity, amount, currency or fund account.");
   }
 
   await prisma.$transaction(async (tx) => {
@@ -70,33 +45,35 @@ export async function reconcileRazorpayPayoutWebhook(
     const payout = await tx.payout.findUnique({
       where: { id: initial.id },
       select: {
-        id: true, amount: true, currency: true, status: true, failureReason: true, gatewayUtr: true,
+        id: true, amount: true, currency: true, status: true,
         provider: { select: { userId: true } },
         agency: { select: { ownerId: true } },
         payoutAccount: { select: { gatewayFundAccountId: true } },
       },
     });
     if (!payout) throw new Error("Climento payout reservation disappeared during reconciliation.");
-    if (
-      payout.currency !== entity.currency
-      || parseRupees(payout.amount.toString()) !== BigInt(entity.amount ?? 0)
-      || payout.payoutAccount?.gatewayFundAccountId !== entity.fund_account_id
-    ) {
+
+    if (!matchesRazorpayPayoutReservation({
+      gatewayAmountPaise: entity.amount,
+      gatewayCurrency: entity.currency,
+      gatewayFundAccountId: entity.fund_account_id,
+      reservedAmountPaise: parseRupees(payout.amount.toString()),
+      reservedCurrency: payout.currency,
+      reservedFundAccountId: payout.payoutAccount?.gatewayFundAccountId,
+    })) {
       throw new Error("RazorpayX payout amount, currency or destination does not match the reserved Climento payout.");
     }
 
-    const terminal = ["PAID", "FAILED", "ON_HOLD"].includes(payout.status);
-    const isDuplicateTerminalEvent =
-      (payout.status === "PAID" && nextStatus === "PAID")
-      || (payout.status === "FAILED" && nextStatus === "FAILED")
-      || (payout.status === "ON_HOLD" && nextStatus === "ON_HOLD");
-    if (terminal && isDuplicateTerminalEvent) return;
-    // A reversal is a new financial event that may legitimately follow a paid
-    // transfer. Keep the payout visible but move it to ON_HOLD for reconciliation.
-    const reversalAfterPaid = payout.status === "PAID" && nextStatus === "ON_HOLD";
-    if (terminal && !reversalAfterPaid) {
-      throw new Error("Conflicting payout event received after a terminal payout state; manual financial review is required.");
+    const transition = resolveRazorpayPayoutTransition({
+      eventType,
+      gatewayStatus: entity.status,
+      currentStatus: payout.status as "PENDING" | "PROCESSING" | "PAID" | "FAILED" | "ON_HOLD",
+    });
+    if (!transition) {
+      throw new Error("Conflicting or out-of-order RazorpayX payout event; manual financial review is required.");
     }
+    if (transition.duplicate) return;
+    const { nextStatus, reversalAfterPaid } = transition;
 
     const changed = await tx.payout.updateMany({
       where: { id: payout.id, status: reversalAfterPaid ? "PAID" : { in: ["PENDING", "PROCESSING"] } },
@@ -110,6 +87,7 @@ export async function reconcileRazorpayPayoutWebhook(
       },
     });
     if (changed.count !== 1) throw new Error("Payout state changed while the gateway event was being reconciled.");
+
     if (nextStatus === "PAID") {
       await persistBalancedLedgerMovement(tx, {
         sourceType: "PAYOUT_PROCESSED",
@@ -120,8 +98,6 @@ export async function reconcileRazorpayPayoutWebhook(
         creditAccount: "RAZORPAY_CLEARING",
       });
     } else if (reversalAfterPaid) {
-      // A reversal returns the funds to the gateway clearing balance and
-      // restores the amount owed to the service partner.
       await persistBalancedLedgerMovement(tx, {
         sourceType: "PAYOUT_REVERSED",
         sourceId: payout.id,
