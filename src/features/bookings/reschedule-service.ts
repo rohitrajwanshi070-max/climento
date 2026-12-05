@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { BOOKING_PAYMENT_REVIEW_STATUSES, hasPositiveBookingPayment } from "@/lib/booking-payment-safety";
 import { createInAppNotification } from "@/features/notifications/service";
+import { agencyMemberCan } from "@/lib/permissions";
 import type { CustomerRescheduleRequestInput } from "./reschedule-schemas";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -83,14 +84,18 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
   try {
     return await prisma.$transaction(async (tx) => {
       const initial = await tx.rescheduleRequest.findFirst({
-        where: { id: requestId, booking: { provider: { userId } } },
+        where: { id: requestId, OR: [{ booking: { provider: { userId } } }, { booking: { agency: { ownerId: userId } } }, { booking: { agency: { members: { some: { userId, status: "ACTIVE", permissions: { has: "agency.bookings.assign" } } } } } }] },
         select: {
           id: true, status: true, proposedAvailabilityId: true, proposedStartAt: true,
           proposedEndAt: true, previousStartAt: true, previousEndAt: true,
-          booking: { select: { id: true, reference: true, providerId: true, status: true, amountPaid: true, startAt: true, endAt: true, customer: { select: { userId: true } } } },
+          booking: { select: { id: true, reference: true, providerId: true, agencyId: true, status: true, amountPaid: true, startAt: true, endAt: true, customer: { select: { userId: true } }, agency: { select: { ownerId: true, members: { where: { userId, status: "ACTIVE" }, select: { agencyId: true, status: true, role: true, permissions: true } } } } } },
         },
       });
-      if (!initial || !initial.booking.providerId) return { ok: false as const, error: "Reschedule request not found for your account." };
+      if (!initial || (!initial.booking.providerId && !initial.booking.agencyId)) return { ok: false as const, error: "Reschedule request not found for your account." };
+      const isProvider = Boolean(initial.booking.providerId);
+      const agencyMembership = initial.booking.agency?.members[0];
+      const canManageAgency = Boolean(initial.booking.agency && (initial.booking.agency.ownerId === userId || agencyMemberCan(agencyMembership, initial.booking.agencyId!, "agency.bookings.assign")));
+      if (!isProvider && !canManageAgency) return { ok: false as const, error: "You do not have permission to manage this agency booking." };
       if (initial.status !== "PENDING") return { ok: false as const, error: "This reschedule request has already been processed." };
       if (initial.booking.status !== "ACCEPTED") return { ok: false as const, error: "This booking is no longer eligible for rescheduling." };
 
@@ -101,9 +106,10 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
       if (decision === "APPROVE") {
         // Serialize approval with provider calendar mutations before locking
         // either availability row (same Provider -> Availability lock order).
-        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Provider" WHERE "id" = ${initial.booking.providerId} FOR UPDATE`);
+        if (isProvider) await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Provider" WHERE "id" = ${initial.booking.providerId} FOR UPDATE`);
+        else await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${initial.booking.agencyId} FOR UPDATE`);
         const oldSlot = await tx.availability.findFirst({
-          where: { providerId: initial.booking.providerId, startsAt: initial.previousStartAt, endsAt: initial.previousEndAt, status: "BOOKED" },
+          where: { ...(isProvider ? { providerId: initial.booking.providerId } : { agencyId: initial.booking.agencyId }), startsAt: initial.previousStartAt, endsAt: initial.previousEndAt, status: "BOOKED" },
           select: { id: true },
         });
         if (!oldSlot) return { ok: false as const, error: "The original reserved time could not be found. Please contact support." };
@@ -117,14 +123,14 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "RescheduleRequest" WHERE "id" = ${initial.id} FOR UPDATE`);
 
       const current = await tx.rescheduleRequest.findFirst({
-        where: { id: initial.id, status: "PENDING", booking: { provider: { userId }, status: "ACCEPTED" } },
+        where: { id: initial.id, status: "PENDING", booking: { status: "ACCEPTED", ...(isProvider ? { provider: { userId } } : { agency: { OR: [{ ownerId: userId }, { members: { some: { userId, status: "ACTIVE", permissions: { has: "agency.bookings.assign" } } } }] } }) } },
         select: {
           id: true, proposedAvailabilityId: true, proposedStartAt: true, proposedEndAt: true,
           previousStartAt: true, previousEndAt: true,
-          booking: { select: { id: true, providerId: true, status: true, amountPaid: true, startAt: true, endAt: true, customer: { select: { userId: true } } } },
+          booking: { select: { id: true, providerId: true, agencyId: true, status: true, amountPaid: true, startAt: true, endAt: true, customer: { select: { userId: true } } } },
         },
       });
-      if (!current || !current.booking.providerId) return { ok: false as const, error: "This request or booking was updated before your decision. Refresh the inbox." };
+      if (!current || (!current.booking.providerId && !current.booking.agencyId)) return { ok: false as const, error: "This request or booking was updated before your decision. Refresh the inbox." };
       if (current.booking.startAt.getTime() !== current.previousStartAt.getTime() || current.booking.endAt.getTime() !== current.previousEndAt.getTime()) {
         return { ok: false as const, error: "The original booking time has changed. Refresh the inbox and contact support if needed." };
       }
@@ -158,12 +164,12 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
       if (payment) return { ok: false as const, error: "A payment is in progress or recorded. Please contact support before changing this booking." };
 
       const oldSlot = await tx.availability.findFirst({
-        where: { providerId: current.booking.providerId, startsAt: current.previousStartAt, endsAt: current.previousEndAt, status: "BOOKED" },
+        where: { ...(isProvider ? { providerId: current.booking.providerId } : { agencyId: current.booking.agencyId }), startsAt: current.previousStartAt, endsAt: current.previousEndAt, status: "BOOKED" },
         select: { id: true },
       });
       const newSlot = await tx.availability.findFirst({
         where: {
-          id: current.proposedAvailabilityId, providerId: current.booking.providerId,
+          id: current.proposedAvailabilityId, ...(isProvider ? { providerId: current.booking.providerId } : { agencyId: current.booking.agencyId }),
           status: "AVAILABLE", startsAt: { equals: current.proposedStartAt, gt: new Date() },
           endsAt: current.proposedEndAt,
         },
@@ -173,7 +179,7 @@ export async function decideRescheduleRequest(userId: string, requestId: string,
 
       const conflict = await tx.booking.findFirst({
         where: {
-          id: { not: current.booking.id }, providerId: current.booking.providerId,
+          id: { not: current.booking.id }, ...(isProvider ? { providerId: current.booking.providerId } : { agencyId: current.booking.agencyId }),
           status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] },
           startAt: { lt: current.proposedEndAt }, endAt: { gt: current.proposedStartAt },
         },
