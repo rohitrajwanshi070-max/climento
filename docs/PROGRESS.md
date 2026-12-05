@@ -1,5 +1,12 @@
 
 
+### Agency booking rescheduling permissions and calendar ownership (5 Dec 2026)
+- Customer reschedule requests now support both individual-provider bookings and agency-owned bookings, selecting the correct provider or agency calendar and notifying the listing owner.
+- Reschedule decisions now support agency owners and active team members only when they hold the existing `agency.bookings.assign` permission; tenant ownership is checked again when the request is re-read under lock.
+- Agency reschedule approval locks the agency calendar, then the original/proposed availability rows, booking and request; overlap checks remain scoped to the same agency. Payment-positive or payment-review bookings remain blocked and routed to support.
+- Server actions accept agency roles and revalidate agency booking views. Automated typecheck, unit, browser and CI verification is pending for this commit; do not treat this module as verified until the workflow is green.
+
+
 ### Double-entry journal integrity monitor (5 Dec 2026)
 - Added a read-only journal integrity evaluator for positive exact-paise amounts, balanced debit/credit totals, INR currency consistency, minimum journal line count, valid directions and duplicate immutable source references.
 - Admin Payments now shows a separate integrity panel over the latest 500 journal transactions alongside the existing captured-payment/refund reconciliation sample.
