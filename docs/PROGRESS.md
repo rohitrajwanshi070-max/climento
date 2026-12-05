@@ -1,3 +1,10 @@
+
+
+### Payout create-response finality guard (5 Dec 2026)
+- RazorpayX create-transfer responses now always leave a valid payout in PROCESSING, including responses whose status text says processed, failed or rejected.
+- The create response never posts payout ledger movements, sets processedAt or tells the partner that funds have arrived. Signed payout lifecycle webhooks remain the only path to PAID/FAILED transitions and financial postings.
+- Unknown response statuses are placed ON_HOLD for manual reconciliation.
+- Added unit coverage for terminal-looking and unknown create-response statuses. This does not activate live payouts or replace RazorpayX sandbox verification.
 # CLIMENTO build progress
 
 Last updated: Added a guarded administrator retry workflow for failed or abandoned Razorpay webhook events. The previous payout webhook hardening remains in this document; no live payouts or deployment are enabled.

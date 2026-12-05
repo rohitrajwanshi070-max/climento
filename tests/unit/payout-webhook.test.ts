@@ -3,6 +3,7 @@ import {
   isValidRazorpayPayoutEntity,
   matchesRazorpayPayoutReservation,
   resolveRazorpayPayoutTransition,
+  resolvePayoutCreateResponseStatus,
 } from "@/lib/payout-webhook";
 
 const validEntity = {
@@ -65,5 +66,19 @@ describe("RazorpayX payout webhook state transitions", () => {
       .toMatchObject({ nextStatus: "ON_HOLD", reversalAfterPaid: true });
     expect(resolveRazorpayPayoutTransition({ eventType: "payout.queued", gatewayStatus: "queued", currentStatus: "PAID" })).toBeNull();
     expect(resolveRazorpayPayoutTransition({ eventType: "payout.initiated", gatewayStatus: "processing", currentStatus: "ON_HOLD" })).toBeNull();
+  });
+});
+
+
+describe("RazorpayX create-transfer response safety", () => {
+  it("never treats a create-transfer response as final payment confirmation", () => {
+    for (const status of ["queued", "processing", "pending", "initiated", "processed", "failed", "rejected"]) {
+      expect(resolvePayoutCreateResponseStatus(status)).toBe("PROCESSING");
+    }
+  });
+
+  it("holds unknown gateway statuses for manual reconciliation", () => {
+    expect(resolvePayoutCreateResponseStatus("mystery")).toBeNull();
+    expect(resolvePayoutCreateResponseStatus("")).toBeNull();
   });
 });

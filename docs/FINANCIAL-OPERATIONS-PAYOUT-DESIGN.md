@@ -22,7 +22,7 @@ Exceptional states: `ON_HOLD`, `FAILED`, `REVERSED`, and `CANCELLED`.
 - Approval and execution are separate actions. The person who initiates a payout must not be the only person who approves it (maker-checker); SUPER_ADMIN policy controls thresholds and emergency holds.
 - Before execution, lock the payable allocation and re-check the current ledger balance, dispute/refund state, verified destination, and available platform settlement balance inside a database transaction.
 - Execute the gateway call with the persisted idempotency key. Do not hold a database transaction open while making a network request.
-- Treat the provider's signed webhook or a verified server-to-server status lookup as the source of truth for final transfer status. A successful HTTP response to a create-transfer call is only `PROCESSING`, never `PAID`.
+- Treat the provider's signed webhook or a verified server-to-server status lookup as the source of truth for final transfer status. A successful HTTP response to a create-transfer call is only `PROCESSING`, never `PAID` or `FAILED`; even a terminal-looking create response must not post a financial ledger movement.
 - Webhook processing must verify the exact raw request body/signature, enforce event-ID uniqueness, tolerate duplicate and out-of-order events, and update the payout plus ledger atomically.
 - A failed transfer must not silently release the liability or be retried with a new idempotency key. Reconcile the gateway's transfer state first.
 - Every state transition records actor, timestamp, reason, gateway reference, and before/after values in the immutable audit trail.

@@ -5,7 +5,7 @@ import { createInAppNotification } from "@/features/notifications/service";
 import { requireEnv } from "@/lib/env";
 import { parseRupees } from "@/lib/money";
 import { payoutAttemptIdempotencyKey } from "@/lib/payout-attempt";
-import { persistBalancedLedgerMovement } from "@/lib/ledger";
+import { resolvePayoutCreateResponseStatus } from "@/lib/payout-webhook";
 import { prisma } from "@/lib/prisma";
 import { createRazorpayXPayout } from "@/lib/payments/razorpay";
 
@@ -239,14 +239,10 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
       amountPaise: reservation.amountPaise,
       referenceId: `CLM-${reservation.id}-${reservation.gatewayAttempt}`,
     });
-    const responseStatus = gateway.status.toLowerCase();
-    const status = responseStatus === "processed"
-      ? "PAID" as const
-      : responseStatus === "failed" || responseStatus === "rejected"
-        ? "FAILED" as const
-        : ["queued", "processing", "pending", "initiated"].includes(responseStatus)
-          ? "PROCESSING" as const
-          : null;
+    // The create-transfer response is not a signed lifecycle event. It
+    // must never mark money as paid or failed, even if its status field looks
+    // terminal. Only the signed webhook may post the payout ledger movement.
+    const status = resolvePayoutCreateResponseStatus(gateway.status);
 
     if (
       !gateway.id
@@ -294,24 +290,14 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
         data: {
           gatewayPayoutId: gateway.id,
           gatewayUtr: gateway.utr?.slice(0, 64) ?? undefined,
-          status,
-          processedAt: status === "PAID" ? new Date() : null,
-          failureReason: status === "FAILED" ? (gateway.failure_reason?.slice(0, 500) || "RazorpayX reported payout failure.") : null,
+          status: "PROCESSING",
+          processedAt: null,
+          failureReason: null,
         },
       });
       if (changed.count !== 1) {
         const current = await tx.payout.findUnique({ where: { id: reservation.id }, select: { gatewayPayoutId: true } });
         if (current?.gatewayPayoutId !== gateway.id) throw new Error("Payout changed while the gateway response was being saved.");
-      }
-      if (status === "PAID" && changed.count === 1) {
-        await persistBalancedLedgerMovement(tx, {
-          sourceType: "PAYOUT_PROCESSED",
-          sourceId: reservation.id,
-          description: "Partner payout confirmed by RazorpayX",
-          amount: BigInt(reservation.amountPaise),
-          debitAccount: "SERVICE_PARTNER_PAYABLE",
-          creditAccount: "RAZORPAY_CLEARING",
-        });
       }
       await tx.auditLog.create({
         data: {
@@ -322,14 +308,12 @@ export async function initiatePartnerPayout(adminId: string, payoutId: string): 
           metadata: { gatewayPayoutId: gateway.id, status, amountPaise: reservation.amountPaise, attempt: reservation.gatewayAttempt },
         },
       });
-      if (reservation.recipientId && (status === "PAID" || status === "FAILED")) {
+      if (reservation.recipientId) {
         await createInAppNotification(tx, {
           userId: reservation.recipientId,
           type: "PAYOUT_UPDATE",
-          title: status === "PAID" ? "Payout completed" : "Payout failed",
-          body: status === "PAID"
-            ? "RazorpayX confirmed your Climento payout. Check your bank account for the credit."
-            : "RazorpayX reported that your payout could not be completed. Climento will review the failure before another attempt.",
+          title: "Payout transfer initiated",
+          body: "RazorpayX accepted the transfer request. The payout remains processing until Climento receives and verifies the signed bank-transfer status event.",
           link: "/notifications",
         });
       }

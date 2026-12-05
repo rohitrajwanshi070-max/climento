@@ -91,3 +91,16 @@ export function resolveRazorpayPayoutTransition(input: {
   if (input.currentStatus !== "PENDING" && input.currentStatus !== "PROCESSING") return null;
   return { nextStatus, duplicate: false, reversalAfterPaid: false };
 }
+
+
+/**
+ * A create-transfer HTTP response only acknowledges the request. Even a
+ * response that says "processed" or "failed" is not the signed lifecycle
+ * event used by Climento to post financial ledger movements.
+ */
+export function resolvePayoutCreateResponseStatus(gatewayStatus: string): "PROCESSING" | null {
+  const status = gatewayStatus.trim().toLowerCase();
+  return ["queued", "processing", "pending", "initiated", "processed", "failed", "rejected"].includes(status)
+    ? "PROCESSING"
+    : null;
+}
