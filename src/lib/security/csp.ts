@@ -12,7 +12,7 @@ export function buildContentSecurityPolicy(nonce: string, isProduction: boolean)
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob: https://res.cloudinary.com",
     "font-src 'self' data:",
-    `connect-src 'self' https://api.cloudinary.com https://res.cloudinary.com https://api.razorpay.com${isProduction ? "" : " ws: wss:"}`,
+    `connect-src 'self' https://api.cloudinary.com https://res.cloudinary.com https://api.razorpay.com https://rest.ably.io https://*.ably.io https://*.ably.net wss://*.ably.io wss://*.ably.net wss://*.ably-realtime.com${isProduction ? "" : " ws: wss:"}`,
     "media-src 'self' blob: https://res.cloudinary.com",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
