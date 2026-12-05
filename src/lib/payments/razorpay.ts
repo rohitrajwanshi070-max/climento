@@ -21,6 +21,8 @@ async function razorpayRequest<T>(path: string, init: RequestInit): Promise<T> {
       ...(init.headers ?? {}),
     },
     cache: "no-store",
+    // Bound gateway latency so a stalled provider cannot hold booking/payment locks indefinitely.
+    signal: AbortSignal.timeout(10_000),
   });
   const payload = await response.json().catch(() => ({})) as { error?: { description?: string; reason?: string } };
   if (!response.ok) {
