@@ -88,7 +88,7 @@ export async function createAccountSubscriptionCheckout(userId: string, role: Ro
   }
 }
 
-export async function verifyAccountSubscriptionCheckout(userId: string, role: AccountRole, input: { subscriptionId: string; paymentId: string; signature: string }): Promise<Result<{ status: string }>> {
+export async function verifyAccountSubscriptionCheckout(userId: string, role: Role, input: { subscriptionId: string; paymentId: string; signature: string }): Promise<Result<{ status: string }>> {
   if (!verifySubscriptionCheckoutSignatureWithSecret(input.subscriptionId, input.paymentId, input.signature, requireEnv("RAZORPAY_KEY_SECRET"))) {
     return { ok: false, error: "Subscription checkout signature is invalid." };
   }
@@ -119,7 +119,7 @@ export async function verifyAccountSubscriptionCheckout(userId: string, role: Ac
   return { ok: true, data: { status: nextStatus ?? subscription.status } };
 }
 
-export async function getAccountSubscription(userId: string, role: AccountRole) {
+export async function getAccountSubscription(userId: string, role: Role) {
   const where = role === "PROVIDER" ? { provider: { userId } } : { agency: { ownerId: userId } };
   const row = await prisma.subscription.findFirst({
     where: { ...where, status: { in: ["TRIALING", "ACTIVE", "PAST_DUE"] } },
@@ -129,7 +129,7 @@ export async function getAccountSubscription(userId: string, role: AccountRole) 
   return row ? { ...row, currentPeriodEnd: row.currentPeriodEnd.toISOString() } : null;
 }
 
-export async function cancelAccountSubscription(userId: string, role: AccountRole, subscriptionId: string): Promise<Result<{ cancelAtPeriodEnd: boolean }>> {
+export async function cancelAccountSubscription(userId: string, role: Role, subscriptionId: string): Promise<Result<{ cancelAtPeriodEnd: boolean }>> {
   if (role !== "PROVIDER" && role !== "AGENCY_OWNER") return { ok: false, error: "Only the subscription owner can cancel this plan." };
   const subscription = await prisma.subscription.findFirst({
     where: { id: subscriptionId, ...(role === "PROVIDER" ? { provider: { userId } } : { agency: { ownerId: userId } }), status: { in: ["TRIALING", "ACTIVE", "PAST_DUE"] } },
