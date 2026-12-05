@@ -28,7 +28,7 @@ export async function createAccountSubscriptionCheckout(userId: string, role: Ac
   if (role !== "PROVIDER" && role !== "AGENCY_OWNER") return { ok: false, error: "Only a provider or agency owner can purchase a professional plan." };
   if (!["monthly", "yearly"].includes(interval)) return { ok: false, error: "Choose a valid billing interval." };
   try {
-    const plan = await prisma.subscriptionPlan.findFirst({ where: { id: planId, isActive: true }, select: { id: true, code: true, name: true, description: true, priceMonthly: true, priceYearly: true, gatewayPlanId: true } });
+    const plan = await prisma.subscriptionPlan.findFirst({ where: { id: planId, isActive: true }, select: { id: true, code: true, name: true, description: true, priceMonthly: true, priceYearly: true, gatewayPlanMonthlyId: true, gatewayPlanYearlyId: true } });
     if (!plan) return { ok: false, error: "This subscription plan is no longer available." };
     const price = interval === "monthly" ? plan.priceMonthly : plan.priceYearly;
     if (!price || Number(price) <= 0) return { ok: false, error: "Annual billing is not available for this plan." };
@@ -43,14 +43,14 @@ export async function createAccountSubscriptionCheckout(userId: string, role: Ac
     const accountId = account.id;
     const accountType = role === "PROVIDER" ? "provider" : "agency";
 
-    let gatewayPlanId = plan.gatewayPlanId;
+    let gatewayPlanId = interval === "monthly" ? plan.gatewayPlanMonthlyId : plan.gatewayPlanYearlyId;
     if (!gatewayPlanId) {
       const gatewayPlan = await createRazorpayPlan({ name: plan.name, description: plan.description || `Climento ${plan.name} plan`, amountPaise, period: interval });
       if (!gatewayPlan.id || gatewayPlan.item?.amount !== amountPaise || gatewayPlan.item?.currency !== "INR" || gatewayPlan.period !== interval || gatewayPlan.interval !== 1) {
         throw new Error("Razorpay returned a plan that does not match the selected Climento price.");
       }
-      await prisma.subscriptionPlan.updateMany({ where: { id: plan.id, gatewayPlanId: null }, data: { gatewayPlanId: gatewayPlan.id } });
-      gatewayPlanId = (await prisma.subscriptionPlan.findUnique({ where: { id: plan.id }, select: { gatewayPlanId: true } }))?.gatewayPlanId ?? gatewayPlan.id;
+      await prisma.subscriptionPlan.updateMany({ where: { id: plan.id, ...(interval === "monthly" ? { gatewayPlanMonthlyId: null } : { gatewayPlanYearlyId: null }) }, data: interval === "monthly" ? { gatewayPlanMonthlyId: gatewayPlan.id } : { gatewayPlanYearlyId: gatewayPlan.id } });
+      gatewayPlanId = (await prisma.subscriptionPlan.findUnique({ where: { id: plan.id }, select: { gatewayPlanMonthlyId: true, gatewayPlanYearlyId: true } }))?(interval === "monthly" ? (await prisma.subscriptionPlan.findUnique({ where: { id: plan.id }, select: { gatewayPlanMonthlyId: true, gatewayPlanYearlyId: true } }))?.gatewayPlanMonthlyId : (await prisma.subscriptionPlan.findUnique({ where: { id: plan.id }, select: { gatewayPlanMonthlyId: true, gatewayPlanYearlyId: true } }))?.gatewayPlanYearlyId) ?? gatewayPlan.id;
     }
 
     const created = await prisma.$transaction(async (tx) => {
@@ -96,11 +96,11 @@ export async function verifyAccountSubscriptionCheckout(userId: string, role: Ac
       gatewaySubscriptionId: input.subscriptionId,
       ...(role === "PROVIDER" ? { provider: { userId } } : { agency: { ownerId: userId } }),
     },
-    select: { id: true, plan: { select: { gatewayPlanId: true } }, status: true },
+    select: { id: true, plan: { select: { gatewayPlanMonthlyId: true, gatewayPlanYearlyId: true } }, status: true },
   });
   if (!subscription) return { ok: false, error: "Subscription was not found in your account." };
   const remote = await fetchRazorpaySubscription(input.subscriptionId);
-  if (remote.id !== input.subscriptionId || remote.plan_id !== subscription.plan.gatewayPlanId) return { ok: false, error: "Razorpay subscription details do not match your Climento plan." };
+  if (remote.id !== input.subscriptionId || remote.plan_id !== (await prisma.subscription.findUnique({ where: { id: subscription.id }, select: { billingInterval: true, plan: { select: { gatewayPlanMonthlyId: true, gatewayPlanYearlyId: true } } } }))?.plan?.[subscription.billingInterval === "yearly" ? "gatewayPlanYearlyId" : "gatewayPlanMonthlyId"]) return { ok: false, error: "Razorpay subscription details do not match your Climento plan." };
   const statusMap: Record<string, "ACTIVE" | "PAST_DUE" | "CANCELLED" | "EXPIRED"> = { active: "ACTIVE", halted: "PAST_DUE", cancelled: "CANCELLED", completed: "EXPIRED" };
   const nextStatus = statusMap[remote.status];
   if (nextStatus) {
