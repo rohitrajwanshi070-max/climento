@@ -16,3 +16,9 @@ export function verifyWebhookSignatureWithSecret(rawBody: string, signature: str
   const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
   return safeHexEqual(expected, signature);
 }
+
+/** Razorpay subscription checkout signature: HMAC-SHA256(subscription_id|payment_id). */
+export function verifySubscriptionCheckoutSignatureWithSecret(subscriptionId: string, paymentId: string, signature: string, secret: string): boolean {
+  const expected = createHmac("sha256", secret).update(`${subscriptionId}|${paymentId}`).digest("hex");
+  return safeHexEqual(expected, signature);
+}
