@@ -1,20 +1,19 @@
 import "server-only";
 
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 const PAGE_SIZE = 25;
 
 export async function getAdminUsers(search = "", requestedPage = 1) {
   const term = search.trim().slice(0, 100);
-  const where = {
-    role: { in: ["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER"] as const },
+  const where: Prisma.UserWhereInput = {
+    role: { in: ["CUSTOMER", "PROVIDER", "AGENCY_OWNER", "AGENCY_MEMBER"] },
     ...(term ? {
       OR: [
         { name: { contains: term, mode: "insensitive" as const } },
         { email: { contains: term, mode: "insensitive" as const } },
         { phone: { contains: term } },
-        { provider: { is: { displayName: { contains: term, mode: "insensitive" as const } } } },
-        { ownedAgencies: { some: { name: { contains: term, mode: "insensitive" as const } } } },
       ],
     } : {}),
   };
@@ -30,9 +29,6 @@ export async function getAdminUsers(search = "", requestedPage = 1) {
     select: {
       id: true, name: true, email: true, phone: true, role: true, status: true,
       createdAt: true, lastLoginAt: true,
-      provider: { select: { displayName: true, verificationStatus: true } },
-      ownedAgencies: { select: { name: true, verificationStatus: true }, take: 1 },
-      _count: { select: { sessions: true, notifications: true } },
     },
   });
 
