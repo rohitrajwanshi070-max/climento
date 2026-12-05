@@ -730,3 +730,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Expanded the admin notification queue to show delivery state by channel. Added configuration entries for Twilio and WhatsApp Cloud API; no provider credentials are stored in source control.
 - Added unit coverage for phone verification code validation and desktop/mobile unauthenticated access coverage for the new admin workspaces.
 - External provider delivery is not claimed until Resend/Twilio/Meta credentials, approved WhatsApp template, sender registration/Indian DLT compliance and scheduled CRON_SECRET worker are configured and verified in provider sandboxes. Paid-booking cancellation/refund remains protected by manual support review until gateway refund execution is approved and end-to-end tested.
+
+
+### Partner-side booking cancellation controls — 5 Dec 2026
+- Added a provider and authorised agency-manager cancellation action for future accepted bookings that have no recorded or in-flight payment.
+- The cancellation transaction serializes against the provider/agency calendar and booking rows, rechecks payment state after locks, releases the booked availability slot, releases reserved promotion usage, cancels pending reschedule requests, records booking history/audit metadata and notifies the customer.
+- Agency members must still have active booking-management permission; read-only members cannot cancel.
+- Paid or payment-in-progress bookings remain blocked from self-service cancellation and must go through support for gateway/refund reconciliation. This action does not initiate refunds.

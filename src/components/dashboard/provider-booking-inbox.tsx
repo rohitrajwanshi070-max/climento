@@ -7,6 +7,7 @@ import { initialFormState } from "@/features/auth/form-state";
 import { decideProviderBookingAction, updateProviderBookingProgressAction } from "@/features/bookings/provider-actions";
 import { decideRescheduleRequestAction } from "@/features/bookings/reschedule-actions";
 import { DisputeConversation } from "@/components/dashboard/dispute-conversation";
+import { PartnerBookingCancellationForm } from "@/components/dashboard/partner-booking-cancellation-form";
 
 type BookingItem = {
   id: string;
@@ -132,6 +133,8 @@ function BookingCard({ booking }: { booking: BookingItem }) {
           </form>
         </div>
       ) : null}
+
+      <PartnerBookingCancellationForm bookingId={booking.id} status={booking.status} />
 
       {pending ? (
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
