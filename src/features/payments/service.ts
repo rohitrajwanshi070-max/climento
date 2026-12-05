@@ -438,6 +438,11 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
         : eventType === "subscription.pending" || eventType === "subscription.authenticated" ? "TRIALING" : "ACTIVE";
       const periodStart = entity.current_start;
       const periodEnd = entity.current_end;
+      if (eventType === "subscription.charged" || eventType === "subscription.activated") {
+        if (!Number.isSafeInteger(periodStart) || !Number.isSafeInteger(periodEnd) || (periodStart as number) <= 0 || (periodEnd as number) <= (periodStart as number)) {
+          throw new Error("Razorpay subscription renewal event has invalid billing period timestamps.");
+        }
+      }
       if (eventType === "subscription.charged") {
         const payment = root.payload?.payment?.entity;
         const expectedPrice = subscription.billingInterval === "yearly" ? subscription.plan.priceYearly : subscription.plan.priceMonthly;
@@ -464,11 +469,6 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
             const racedCharge = await prisma.subscriptionPayment.findUnique({ where: { gatewayPaymentId: payment.id }, select: { subscriptionId: true, amount: true, currency: true } });
             if (!racedCharge || racedCharge.subscriptionId !== subscription.id || racedCharge.amount.toString() !== capturedAmount || racedCharge.currency !== "INR") throw error;
           }
-        }
-      }
-      if (eventType === "subscription.charged" || eventType === "subscription.activated") {
-        if (!Number.isSafeInteger(periodStart) || !Number.isSafeInteger(periodEnd) || (periodStart as number) <= 0 || (periodEnd as number) <= (periodStart as number)) {
-          throw new Error("Razorpay subscription renewal event has invalid billing period timestamps.");
         }
       }
       const updated = await prisma.subscription.updateMany({
