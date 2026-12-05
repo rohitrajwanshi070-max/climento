@@ -22,13 +22,15 @@ export async function POST(request: Request) {
     if (!requestRecord) return NextResponse.json({ error: "Pending verification request not found in your account." }, { status: 404 });
     const rule = getVerificationDocumentRule(body.mimeType, body.sizeBytes);
     if (!rule || rule.resourceType !== body.resourceType || !isValidVerificationStorageKey(body.publicId, requestRecord.id)) return NextResponse.json({ error: "Identity document ownership or format could not be verified." }, { status: 400 });
+    const verifiedPublicId = body.publicId;
+    const verifiedFileName = body.fileName;
     const cloudName = requireEnv("CLOUDINARY_CLOUD_NAME"), apiKey = requireEnv("CLOUDINARY_API_KEY"), apiSecret = requireEnv("CLOUDINARY_API_SECRET");
     const metadataUrl = `https://api.cloudinary.com/v1_1/${cloudName}/resources/${rule.resourceType}/authenticated/${body.publicId.split("/").map(encodeURIComponent).join("/")}`;
     const metadataResponse = await fetch(metadataUrl, { headers: { Authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}` }, cache: "no-store", signal: AbortSignal.timeout(10000) });
     if (!metadataResponse.ok) return NextResponse.json({ error: "Private storage could not verify the uploaded file." }, { status: 400 });
     const asset = await metadataResponse.json() as { public_id?: string; resource_type?: string; type?: string; format?: string; bytes?: number; folder?: string };
     const format = (asset.format ?? "").toLowerCase();
-    if (asset.public_id !== body.publicId || asset.resource_type !== rule.resourceType || asset.type !== "authenticated" || !rule.format.split(",").includes(format) || !Number.isSafeInteger(asset.bytes) || (asset.bytes ?? 0) <= 0 || (asset.bytes ?? 0) > rule.maxBytes || (asset.folder && asset.folder !== `climento/verification/${requestRecord.id}`)) return NextResponse.json({ error: "Identity document failed privacy, format or size checks." }, { status: 400 });
+    if (asset.public_id !== verifiedPublicId || asset.resource_type !== rule.resourceType || asset.type !== "authenticated" || !rule.format.split(",").includes(format) || !Number.isSafeInteger(asset.bytes) || (asset.bytes ?? 0) <= 0 || (asset.bytes ?? 0) > rule.maxBytes || (asset.folder && asset.folder !== `climento/verification/${requestRecord.id}`)) return NextResponse.json({ error: "Identity document failed privacy, format or size checks." }, { status: 400 });
     const document = await prisma.$transaction(async (tx) => {
       // Serialize finalization per verification request. The upload-signature pre-check is
       // intentionally advisory; this locked check is the authoritative 5-file / 30 MB limit.
@@ -44,7 +46,7 @@ export async function POST(request: Request) {
         throw new Error("IDENTITY_DOCUMENT_UPLOAD_LIMIT");
       }
       return tx.verificationDocument.create({
-        data: { verificationRequestId: requestRecord.id, uploadedById: user.id, storage: "CLOUDINARY", storageKey: body.publicId, mimeType: rule.mimeType, originalName: sanitizeVerificationDocumentName(body.fileName), sizeBytes: asset.bytes!, scanStatus: "PENDING_SCAN" },
+        data: { verificationRequestId: requestRecord.id, uploadedById: user.id, storage: "CLOUDINARY", storageKey: verifiedPublicId, mimeType: rule.mimeType, originalName: sanitizeVerificationDocumentName(verifiedFileName), sizeBytes: asset.bytes!, scanStatus: "PENDING_SCAN" },
         select: { id: true },
       });
     });
@@ -53,7 +55,7 @@ export async function POST(request: Request) {
     const parsedScanner = new URL(scannerUrl);
     if (parsedScanner.protocol !== "https:" && parsedScanner.hostname !== "localhost") throw new Error("MALWARE_SCANNER_URL must use HTTPS.");
     const timestamp = Math.floor(Date.now() / 1000), expiresAt = timestamp + 5 * 60;
-    const downloadParams = { attachment: "true", expires_at: expiresAt, format, public_id: body.publicId, timestamp, type: "authenticated" };
+    const downloadParams = { attachment: "true", expires_at: expiresAt, format, public_id: verifiedPublicId, timestamp, type: "authenticated" };
     const signature = signCloudinaryParams(downloadParams, apiSecret);
     const downloadQuery = new URLSearchParams({ ...Object.fromEntries(Object.entries(downloadParams).map(([key, value]) => [key, String(value)])), api_key: apiKey, signature });
     const downloadUrl = `https://api.cloudinary.com/v1_1/${cloudName}/${rule.resourceType}/download?${downloadQuery.toString()}`;
@@ -62,7 +64,7 @@ export async function POST(request: Request) {
     const bytes = new Uint8Array(await fileResponse.arrayBuffer());
     if (bytes.byteLength !== asset.bytes) throw new Error("Identity document byte count did not match the verified storage record.");
     const form = new FormData();
-    form.append("file", new Blob([bytes], { type: rule.mimeType }), sanitizeVerificationDocumentName(body.fileName));
+    form.append("file", new Blob([bytes], { type: rule.mimeType }), sanitizeVerificationDocumentName(verifiedFileName));
     const scanResponse = await fetch(scannerUrl, { method: "POST", headers: { Authorization: `Bearer ${scannerToken}` }, body: form, cache: "no-store", signal: AbortSignal.timeout(30000) });
     if (!scanResponse.ok) throw new Error(`Malware scanner returned HTTP ${scanResponse.status}.`);
     const scan = await scanResponse.json() as { clean?: boolean; infected?: boolean; engine?: string; signature?: string };
