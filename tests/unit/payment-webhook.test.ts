@@ -178,3 +178,12 @@ describe("administrator webhook retry eligibility", () => {
   it("does not replay an untouched received event", () => expect(canAdminRetryWebhookEvent({ ...base, error: null })).toBe(false));
   it("rejects unsupported event types even when an error is present", () => expect(canAdminRetryWebhookEvent({ ...base, eventType: "payment.authorized" })).toBe(false));
 });
+
+describe("Razorpay subscription lifecycle support", () => {
+  it("accepts supported recurring subscription lifecycle events", () => {
+    for (const event of ["subscription.pending", "subscription.authenticated", "subscription.activated", "subscription.charged", "subscription.paused", "subscription.resumed", "subscription.halted", "subscription.cancelled", "subscription.completed"]) {
+      expect(isSupportedRazorpayWebhookEvent(event)).toBe(true);
+    }
+    expect(isSupportedRazorpayWebhookEvent("subscription.unknown")).toBe(false);
+  });
+});
