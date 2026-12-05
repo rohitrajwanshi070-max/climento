@@ -423,7 +423,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
       };
       const expected = expectedStatus[eventType];
       if (!expected || entity.status !== expected) throw new Error("Razorpay subscription event type does not match the subscription entity status.");
-      const subscription = await prisma.subscription.findUnique({
+      const subscription = await prisma.subscription.findFirst({
         where: { gatewaySubscriptionId: entity.id },
         select: { id: true, status: true, providerId: true, agencyId: true },
       });
