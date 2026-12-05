@@ -60,8 +60,8 @@ if (storageProvider === "cloudinary") {
   failures.push("Unsupported STORAGE_PROVIDER: " + storageProvider);
 }
 
-optionalGroup("Identity malware scanner", ["MALWARE_SCANNER_URL", "MALWARE_SCANNER_TOKEN"]);
-const malwareScannerUrl = process.env.MALWARE_SCANNER_URL?.trim();
+const malwareScannerUrl = required("MALWARE_SCANNER_URL");
+required("MALWARE_SCANNER_TOKEN");
 if (malwareScannerUrl) {
   try { if (new URL(malwareScannerUrl).protocol !== "https:") failures.push("MALWARE_SCANNER_URL must use HTTPS in production"); }
   catch { failures.push("MALWARE_SCANNER_URL must be a valid URL"); }
