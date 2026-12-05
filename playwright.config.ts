@@ -17,5 +17,5 @@ export default defineConfig({
   ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : { command: "npm run dev", url: "http://localhost:3000", reuseExistingServer: true, timeout: 120_000 },
+    : { command: process.env.CI === "true" ? "npm run start" : "npm run dev", url: "http://localhost:3000", reuseExistingServer: true, timeout: 120_000 },
 });
