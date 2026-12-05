@@ -1321,12 +1321,32 @@ model Subscription {
   updatedAt            DateTime           @updatedAt
 
   plan     SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments SubscriptionPayment[]
   provider Provider?        @relation(fields: [providerId], references: [id], onDelete: Cascade)
   agency   Agency?          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
   @@unique([gatewaySubscriptionId])
   @@index([providerId, status])
   @@index([agencyId, status])
+}
+
+
+/// Captured recurring subscription charges, reconciled from signed Razorpay subscription.charged events.
+model SubscriptionPayment {
+  id               String       @id @default(cuid())
+  subscriptionId   String
+  gatewayPaymentId String       @unique
+  amount           Decimal      @db.Decimal(12, 2)
+  currency         String       @default("INR")
+  status           PaymentStatus @default(CAPTURED)
+  periodStart      DateTime?
+  periodEnd        DateTime?
+  capturedAt       DateTime     @default(now())
+  createdAt        DateTime     @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId, capturedAt])
 }
 
 model Promotion {
