@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideWebhookClaim, isSameWebhookEvent, isValidWebhookEnvelope, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
+import { decideWebhookClaim, isSameWebhookEvent, isValidWebhookEnvelope, isValidWebhookEventId, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
 
 describe("Razorpay webhook event identity", () => {
   it("accepts an identical event redelivery", () => {
@@ -126,9 +126,25 @@ describe("Razorpay webhook envelope validation", () => {
     expect(isValidWebhookEnvelope({ event: "payment.captured", payload: {} })).toBe(true);
   });
 
-  it("rejects null, arrays, primitives, missing event names and oversized names", () => {
-    for (const value of [null, [], "payment.captured", 42, {}, { event: "" }, { event: "x".repeat(101) }]) {
+  it("rejects null, arrays, primitives, missing, malformed and oversized event names", () => {
+    for (const value of [
+      null, [], "payment.captured", 42, {}, { event: "" },
+      { event: " Payment.captured" }, { event: "payment captured" },
+      { event: "payment\\n.captured" }, { event: "payment..captured" },
+      { event: "x".repeat(101) },
+    ]) {
       expect(isValidWebhookEnvelope(value)).toBe(false);
+    }
+  });
+
+  it("accepts opaque bounded event IDs without control characters", () => {
+    expect(isValidWebhookEventId("evt_123-abc")).toBe(true);
+    expect(isValidWebhookEventId("a".repeat(255))).toBe(true);
+  });
+
+  it("rejects empty, padded, oversized and control-character event IDs", () => {
+    for (const value of ["", " evt_123", "evt_123 ", "evt\\n123", "evt\\t123", "a".repeat(256)]) {
+      expect(isValidWebhookEventId(value)).toBe(false);
     }
   });
 });
