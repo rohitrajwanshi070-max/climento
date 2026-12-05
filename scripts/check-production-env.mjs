@@ -20,7 +20,7 @@ const sessionSecret = required("SESSION_SECRET");
 const cronSecret = required("CRON_SECRET");
 const redisUrl = required("UPSTASH_REDIS_REST_URL");
 const redisToken = required("UPSTASH_REDIS_REST_TOKEN");
-const resendKey = required("RESEND_API_KEY");
+required("RESEND_API_KEY");
 const emailFrom = required("EMAIL_FROM");
 const storageProvider = process.env.STORAGE_PROVIDER || "cloudinary";
 const paymentGateway = process.env.PAYMENT_GATEWAY || "razorpay";
