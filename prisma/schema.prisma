@@ -1285,6 +1285,7 @@ model Subscription {
   provider Provider?        @relation(fields: [providerId], references: [id], onDelete: Cascade)
   agency   Agency?          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
+  @@unique([gatewaySubscriptionId])
   @@index([providerId, status])
   @@index([agencyId, status])
 }
