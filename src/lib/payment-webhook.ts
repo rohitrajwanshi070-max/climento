@@ -90,6 +90,11 @@ export function isSupportedRazorpayWebhookEvent(event: string): boolean {
   return new Set([
     "payment.captured",
     "payment.failed",
+    "subscription.activated",
+    "subscription.charged",
+    "subscription.cancelled",
+    "subscription.halted",
+    "subscription.completed",
     "refund.processed",
     "refund.failed",
     "payout.queued",

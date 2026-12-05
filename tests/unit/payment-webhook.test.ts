@@ -126,7 +126,7 @@ describe("Razorpay event state consistency", () => {
 describe("Razorpay supported webhook event allowlist", () => {
   it("accepts only event types with implemented reconciliation handlers", () => {
     for (const event of [
-      "payment.captured", "payment.failed", "refund.processed", "refund.failed",
+      "payment.captured", "payment.failed", "subscription.activated", "subscription.charged", "subscription.cancelled", "subscription.halted", "subscription.completed", "refund.processed", "refund.failed",
       "payout.queued", "payout.initiated", "payout.processed", "payout.failed", "payout.reversed",
     ]) {
       expect(isSupportedRazorpayWebhookEvent(event)).toBe(true);
@@ -134,7 +134,7 @@ describe("Razorpay supported webhook event allowlist", () => {
   });
 
   it("rejects syntactically valid but unsupported event types", () => {
-    for (const event of ["order.paid", "subscription.charged", "payment.authorized", "payout.updated"]) {
+    for (const event of ["order.paid", "subscription.paused", "subscription.updated", "payment.authorized", "payout.updated"]) {
       expect(isSupportedRazorpayWebhookEvent(event)).toBe(false);
     }
   });

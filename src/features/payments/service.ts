@@ -406,9 +406,58 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
   }
 
   try {
-    const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string; currency?: string } } } };
+    const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string; currency?: string } }; subscription?: { entity?: { id?: string; status?: string; current_start?: number; current_end?: number } } } };
     if (eventType.startsWith("payout.")) {
       await reconcileRazorpayPayoutWebhook(eventId, eventType, root as unknown as Parameters<typeof reconcileRazorpayPayoutWebhook>[2]);
+    }
+
+    if (eventType.startsWith("subscription.")) {
+      const entity = root.payload?.subscription?.entity;
+      if (!entity?.id || !entity.status) throw new Error("Razorpay subscription event is missing its subscription ID or status.");
+      const expectedStatus: Record<string, string> = {
+        "subscription.activated": "active",
+        "subscription.charged": "active",
+        "subscription.cancelled": "cancelled",
+        "subscription.halted": "halted",
+        "subscription.completed": "completed",
+      };
+      const expected = expectedStatus[eventType];
+      if (!expected || entity.status !== expected) throw new Error("Razorpay subscription event type does not match the subscription entity status.");
+      const subscription = await prisma.subscription.findUnique({
+        where: { gatewaySubscriptionId: entity.id },
+        select: { id: true, status: true, providerId: true, agencyId: true },
+      });
+      if (!subscription) throw new Error("Razorpay subscription is not linked to a Climento subscription.");
+      const nextStatus = eventType === "subscription.cancelled" ? "CANCELLED"
+        : eventType === "subscription.halted" ? "PAST_DUE"
+        : eventType === "subscription.completed" ? "EXPIRED" : "ACTIVE";
+      const periodStart = entity.current_start;
+      const periodEnd = entity.current_end;
+      if (eventType === "subscription.charged" || eventType === "subscription.activated") {
+        if (!Number.isSafeInteger(periodStart) || !Number.isSafeInteger(periodEnd) || (periodStart as number) <= 0 || (periodEnd as number) <= (periodStart as number)) {
+          throw new Error("Razorpay subscription renewal event has invalid billing period timestamps.");
+        }
+      }
+      const updated = await prisma.subscription.updateMany({
+        where: { id: subscription.id, gatewaySubscriptionId: entity.id },
+        data: {
+          status: nextStatus,
+          ...(eventType === "subscription.cancelled" ? { cancelAtPeriodEnd: false } : {}),
+          ...(eventType === "subscription.activated" || eventType === "subscription.charged"
+            ? { currentPeriodStart: new Date((periodStart as number) * 1000), currentPeriodEnd: new Date((periodEnd as number) * 1000) }
+            : {}),
+        },
+      });
+      if (updated.count !== 1) throw new Error("Climento subscription changed during Razorpay webhook reconciliation.");
+      await prisma.auditLog.create({
+        data: {
+          actorId: null,
+          action: "subscription.gateway_reconciled",
+          entityType: "Subscription",
+          entityId: subscription.id,
+          metadata: { gatewaySubscriptionId: entity.id, eventType, previousStatus: subscription.status, nextStatus, eventId, providerId: subscription.providerId, agencyId: subscription.agencyId },
+        },
+      });
     }
     if (eventType === "payment.captured" || eventType === "payment.failed") {
       const entity = root.payload?.payment?.entity;
