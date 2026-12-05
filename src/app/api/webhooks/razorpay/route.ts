@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { verifyRazorpayWebhookSignature } from "@/lib/payments/razorpay";
 import { processRazorpayWebhookEvent } from "@/features/payments/service";
+import { isValidWebhookEnvelope } from "@/lib/payment-webhook";
 
 export const runtime = "nodejs";
 
@@ -48,8 +49,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid webhook signature." }, { status: 401 });
     }
 
-    const payload = JSON.parse(rawBody) as { event?: unknown };
-    const eventType = typeof payload.event === "string" ? payload.event : "unknown";
+    let payload: unknown;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: "Webhook body must contain valid JSON." }, { status: 400 });
+    }
+    if (!isValidWebhookEnvelope(payload)) {
+      return NextResponse.json({ error: "Webhook event envelope is invalid." }, { status: 400 });
+    }
+    const eventType = payload.event;
     const suppliedEventId = request.headers.get("x-razorpay-event-id");
     if (suppliedEventId && (suppliedEventId.length > 255 || /[\r\n]/.test(suppliedEventId))) {
       return NextResponse.json({ error: "Invalid webhook event identifier." }, { status: 400 });
