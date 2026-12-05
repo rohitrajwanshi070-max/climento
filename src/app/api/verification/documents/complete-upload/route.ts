@@ -29,7 +29,25 @@ export async function POST(request: Request) {
     const asset = await metadataResponse.json() as { public_id?: string; resource_type?: string; type?: string; format?: string; bytes?: number; folder?: string };
     const format = (asset.format ?? "").toLowerCase();
     if (asset.public_id !== body.publicId || asset.resource_type !== rule.resourceType || asset.type !== "authenticated" || !rule.format.split(",").includes(format) || !Number.isSafeInteger(asset.bytes) || (asset.bytes ?? 0) <= 0 || (asset.bytes ?? 0) > rule.maxBytes || (asset.folder && asset.folder !== `climento/verification/${requestRecord.id}`)) return NextResponse.json({ error: "Identity document failed privacy, format or size checks." }, { status: 400 });
-    const document = await prisma.verificationDocument.create({ data: { verificationRequestId: requestRecord.id, uploadedById: user.id, storage: "CLOUDINARY", storageKey: body.publicId, mimeType: rule.mimeType, originalName: sanitizeVerificationDocumentName(body.fileName), sizeBytes: asset.bytes!, scanStatus: "PENDING_SCAN" }, select: { id: true } });
+    const document = await prisma.$transaction(async (tx) => {
+      // Serialize finalization per verification request. The upload-signature pre-check is
+      // intentionally advisory; this locked check is the authoritative 5-file / 30 MB limit.
+      await tx.$queryRaw`SELECT "id" FROM "VerificationRequest" WHERE "id" = ${requestRecord.id} AND "submittedById" = ${user.id} AND "status" = 'PENDING'::"VerificationRequestStatus" FOR UPDATE`;
+      const current = await tx.verificationDocument.aggregate({
+        where: { verificationRequestId: requestRecord.id, deletedAt: null },
+        _count: { _all: true },
+        _sum: { sizeBytes: true },
+      });
+      const count = current._count._all;
+      const totalBytes = current._sum.sizeBytes ?? 0;
+      if (count >= 5 || totalBytes + asset.bytes! > 30 * 1024 * 1024) {
+        throw new Error("IDENTITY_DOCUMENT_UPLOAD_LIMIT");
+      }
+      return tx.verificationDocument.create({
+        data: { verificationRequestId: requestRecord.id, uploadedById: user.id, storage: "CLOUDINARY", storageKey: body.publicId, mimeType: rule.mimeType, originalName: sanitizeVerificationDocumentName(body.fileName), sizeBytes: asset.bytes!, scanStatus: "PENDING_SCAN" },
+        select: { id: true },
+      });
+    });
     pendingDocumentId = document.id;
     const scannerUrl = requireEnv("MALWARE_SCANNER_URL"), scannerToken = requireEnv("MALWARE_SCANNER_TOKEN");
     const parsedScanner = new URL(scannerUrl);
@@ -55,8 +73,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: scan.clean, scanStatus, error: scan.clean ? undefined : "The file was flagged by malware scanning and cannot be reviewed." }, { status: scan.clean ? 201 : 422, headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const limited = error instanceof RateLimitedError;
+    const uploadLimit = error instanceof Error && error.message === "IDENTITY_DOCUMENT_UPLOAD_LIMIT";
     const missing = error instanceof Error && error.message.includes("Missing required environment");
     if (pendingDocumentId) await prisma.verificationDocument.update({ where: { id: pendingDocumentId }, data: { scanStatus: "SCAN_FAILED", scanProvider: "configured-scanner", scanResult: "Scan unavailable or inconclusive", scannedAt: new Date() } }).catch(() => undefined);
-    return NextResponse.json({ error: limited ? "Too many uploads. Please wait." : missing ? "Private storage or malware scanning is not configured. The file remains quarantined." : "Identity document upload or malware scanning failed. The file will not be available for review." }, { status: limited ? 429 : missing ? 503 : 400, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ error: limited ? "Too many uploads. Please wait." : uploadLimit ? "A verification request can contain at most five documents and 30 MB in total." : missing ? "Private storage or malware scanning is not configured. The file remains quarantined." : "Identity document upload or malware scanning failed. The file will not be available for review." }, { status: limited ? 429 : uploadLimit ? 409 : missing ? 503 : 400, headers: { "Cache-Control": "no-store" } });
   }
 }
