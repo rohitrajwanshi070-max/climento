@@ -130,7 +130,7 @@ describe("Razorpay webhook envelope validation", () => {
     for (const value of [
       null, [], "payment.captured", 42, {}, { event: "" },
       { event: " Payment.captured" }, { event: "payment captured" },
-      { event: "payment\\n.captured" }, { event: "payment..captured" },
+      { event: "payment\n.captured" }, { event: "payment..captured" },
       { event: "x".repeat(101) },
     ]) {
       expect(isValidWebhookEnvelope(value)).toBe(false);
@@ -143,7 +143,7 @@ describe("Razorpay webhook envelope validation", () => {
   });
 
   it("rejects empty, padded, oversized and control-character event IDs", () => {
-    for (const value of ["", " evt_123", "evt_123 ", "evt\\n123", "evt\\t123", "a".repeat(256)]) {
+    for (const value of ["", " evt_123", "evt_123 ", "evt\n123", "evt\t123", "a".repeat(256)]) {
       expect(isValidWebhookEventId(value)).toBe(false);
     }
   });
