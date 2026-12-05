@@ -34,7 +34,8 @@ export async function POST(request: Request) {
     const document = await prisma.$transaction(async (tx) => {
       // Serialize finalization per verification request. The upload-signature pre-check is
       // intentionally advisory; this locked check is the authoritative 5-file / 30 MB limit.
-      await tx.$queryRaw`SELECT "id" FROM "VerificationRequest" WHERE "id" = ${requestRecord.id} AND "submittedById" = ${user.id} AND "status" = 'PENDING'::"VerificationRequestStatus" FOR UPDATE`;
+      const lockedRequest = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "VerificationRequest" WHERE "id" = ${requestRecord.id} AND "submittedById" = ${user.id} AND "status" = 'PENDING'::"VerificationRequestStatus" FOR UPDATE`;
+      if (lockedRequest.length !== 1) throw new Error("IDENTITY_REQUEST_NOT_PENDING");
       const current = await tx.verificationDocument.aggregate({
         where: { verificationRequestId: requestRecord.id, deletedAt: null },
         _count: { _all: true },
@@ -76,8 +77,9 @@ export async function POST(request: Request) {
   } catch (error) {
     const limited = error instanceof RateLimitedError;
     const uploadLimit = error instanceof Error && error.message === "IDENTITY_DOCUMENT_UPLOAD_LIMIT";
+    const requestNoLongerPending = error instanceof Error && error.message === "IDENTITY_REQUEST_NOT_PENDING";
     const missing = error instanceof Error && error.message.includes("Missing required environment");
     if (pendingDocumentId) await prisma.verificationDocument.update({ where: { id: pendingDocumentId }, data: { scanStatus: "SCAN_FAILED", scanProvider: "configured-scanner", scanResult: "Scan unavailable or inconclusive", scannedAt: new Date() } }).catch(() => undefined);
-    return NextResponse.json({ error: limited ? "Too many uploads. Please wait." : uploadLimit ? "A verification request can contain at most five documents and 30 MB in total." : missing ? "Private storage or malware scanning is not configured. The file remains quarantined." : "Identity document upload or malware scanning failed. The file will not be available for review." }, { status: limited ? 429 : uploadLimit ? 409 : missing ? 503 : 400, headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ error: limited ? "Too many uploads. Please wait." : uploadLimit ? "A verification request can contain at most five documents and 30 MB in total." : requestNoLongerPending ? "This verification request is no longer pending." : missing ? "Private storage or malware scanning is not configured. The file remains quarantined." : "Identity document upload or malware scanning failed. The file will not be available for review." }, { status: limited ? 429 : uploadLimit || requestNoLongerPending ? 409 : missing ? 503 : 400, headers: { "Cache-Control": "no-store" } });
   }
 }
