@@ -29,13 +29,15 @@ export function evaluateLedgerIntegrity(transactions: LedgerIntegrityTransaction
 
     for (const entry of transaction.entries) {
       if (entry.currency !== transaction.currency) currencyMismatch = true;
-      if (entry.direction !== "DEBIT" && entry.direction !== "CREDIT") {
-        invalidDirection = true;
-        continue;
-      }
+      const validDirection = entry.direction === "DEBIT" || entry.direction === "CREDIT";
+      if (!validDirection) invalidDirection = true;
+
+      // Validate the amount even when the direction is invalid so a corrupt
+      // line can report both defects instead of hiding one behind the other.
       try {
         const amount = parseRupees(entry.amount);
         if (amount <= 0n) nonPositive = true;
+        if (!validDirection) continue;
         if (entry.direction === "DEBIT") { debit += amount; debitCount += 1; }
         else { credit += amount; creditCount += 1; }
       } catch {
