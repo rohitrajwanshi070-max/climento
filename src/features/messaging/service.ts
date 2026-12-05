@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getBookingChatParticipantIds } from "@/lib/booking-chat-access";
 import { createInAppNotification } from "@/features/notifications/service";
 import { detectOffPlatformContact } from "@/lib/off-platform-contact";
 import { isMessageRead } from "@/lib/message-read-state";
@@ -30,15 +31,9 @@ async function getBookingChatAccess(
       conversation: { select: { id: true } },
     },
   });
-  if (!booking || booking.status === "REJECTED") return null;
-
-  const participantIds = new Set<string>([booking.customer.userId]);
-  if (booking.provider?.userId) participantIds.add(booking.provider.userId);
-  if (booking.agency?.ownerId) participantIds.add(booking.agency.ownerId);
-  if (booking.assignedMember?.status === "ACTIVE") participantIds.add(booking.assignedMember.userId);
-  if (!participantIds.has(userId)) return null;
-
-  return { booking, participantIds: [...participantIds] };
+  const participantIds = getBookingChatParticipantIds(booking, userId);
+  if (!participantIds) return null;
+  return { booking, participantIds };
 }
 
 async function ensureConversation(
