@@ -50,6 +50,7 @@ describe("server-action rate-limit coverage", () => {
       join(apiRoot, "cron", "notifications", "dispatch", "route.ts"),
       join(apiRoot, "cron", "subscriptions", "expire", "route.ts"),
       join(apiRoot, "cron", "dispute-evidence", "cleanup", "route.ts"),
+      join(apiRoot, "cron", "verification-documents", "retention", "route.ts"),
       join(apiRoot, "health", "route.ts"),
       join(apiRoot, "health", "live", "route.ts"),
     ];
@@ -62,7 +63,7 @@ describe("server-action rate-limit coverage", () => {
 
     const webhook = readFileSync(infrastructureExemptions[0]!, "utf8");
     expect(webhook).toMatch(/verifyRazorpayWebhookSignature/);
-    for (const cronRoute of infrastructureExemptions.slice(1, 4)) {
+    for (const cronRoute of infrastructureExemptions.slice(1, 5)) {
       expect(readFileSync(cronRoute, "utf8"), cronRoute).toMatch(/CRON_SECRET/);
     }
   });
