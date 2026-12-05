@@ -26,7 +26,8 @@
     "logo:process": "node scripts/process-logo.mjs",
     "e2e:ci": "playwright test --project=desktop --project=mobile",
     "db:backup": "node scripts/backup-postgres.mjs",
-    "db:restore": "node scripts/restore-postgres.mjs"
+    "db:restore": "node scripts/restore-postgres.mjs",
+    "check:production-env": "node scripts/check-production-env.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
