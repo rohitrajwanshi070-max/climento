@@ -10,6 +10,7 @@ import { readJsonBody } from "@/lib/security/request-body";
 import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
+  let pendingDocumentId: string | null = null;
   if (!isSameOriginRequest(request)) return NextResponse.json({ error: "Cross-origin request rejected." }, { status: 403 });
   try {
     const { user } = await assertSession(["PROVIDER", "AGENCY_OWNER"]);
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
     const format = (asset.format ?? "").toLowerCase();
     if (asset.public_id !== body.publicId || asset.resource_type !== rule.resourceType || asset.type !== "authenticated" || !rule.format.split(",").includes(format) || !Number.isSafeInteger(asset.bytes) || (asset.bytes ?? 0) <= 0 || (asset.bytes ?? 0) > rule.maxBytes || (asset.folder && asset.folder !== `climento/verification/${requestRecord.id}`)) return NextResponse.json({ error: "Identity document failed privacy, format or size checks." }, { status: 400 });
     const document = await prisma.verificationDocument.create({ data: { verificationRequestId: requestRecord.id, uploadedById: user.id, storage: "CLOUDINARY", storageKey: body.publicId, mimeType: rule.mimeType, originalName: sanitizeVerificationDocumentName(body.fileName), sizeBytes: asset.bytes!, scanStatus: "PENDING_SCAN" }, select: { id: true } });
+    pendingDocumentId = document.id;
     const scannerUrl = requireEnv("MALWARE_SCANNER_URL"), scannerToken = requireEnv("MALWARE_SCANNER_TOKEN");
     const parsedScanner = new URL(scannerUrl);
     if (parsedScanner.protocol !== "https:" && parsedScanner.hostname !== "localhost") throw new Error("MALWARE_SCANNER_URL must use HTTPS.");
@@ -54,6 +56,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const limited = error instanceof RateLimitedError;
     const missing = error instanceof Error && error.message.includes("Missing required environment");
+    if (pendingDocumentId) await prisma.verificationDocument.update({ where: { id: pendingDocumentId }, data: { scanStatus: "SCAN_FAILED", scanProvider: "configured-scanner", scanResult: "Scan unavailable or inconclusive", scannedAt: new Date() } }).catch(() => undefined);
     return NextResponse.json({ error: limited ? "Too many uploads. Please wait." : missing ? "Private storage or malware scanning is not configured. The file remains quarantined." : "Identity document upload or malware scanning failed. The file will not be available for review." }, { status: limited ? 429 : missing ? 503 : 400, headers: { "Cache-Control": "no-store" } });
   }
 }
