@@ -9,6 +9,7 @@ const adminLinks: Array<[string, string]> = [
   ["/admin/users", "Manage customer & professional accounts"],
   ["/admin/bookings", "Manage marketplace bookings"],
   ["/admin/providers", "Manage professional listings"],
+  ["/admin/agencies", "Manage agency accounts and listings"],
   ["/admin/promotions", "Manage promotions & campaigns"],
   ["/admin/featured", "Manage featured professionals"],
   ["/admin/plans", "Manage subscription plans"],
