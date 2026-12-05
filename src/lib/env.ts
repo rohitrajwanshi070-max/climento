@@ -13,6 +13,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required").startsWith("postgres"),
 
   SESSION_SECRET: optionalString,
+  ABLY_API_KEY: optionalString,
 
   SMTP_HOST: optionalString,
   SMTP_PORT: z.coerce.number().int().positive().optional(),
