@@ -11,7 +11,7 @@ export function VerificationRequestForm({latestRequest}:{latestRequest:RequestDa
  return <section className="rounded-[1.6rem] border border-midnight/10 bg-white p-6 shadow-[0_12px_36px_rgba(16,28,44,0.04)] sm:p-8">
  <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-peach-deep">Account verification</p><h2 className="mt-2 font-display text-2xl font-extrabold text-midnight">Get your verified badge</h2>
  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Share accurate business details for a manual review. Never enter Aadhaar, PAN, bank details, passwords or other sensitive identity numbers here.</p>
- {approved?<div className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">Your account has been verified.</div>:pending?<div className="mt-5"><div className="rounded-xl bg-sky-50 p-4 text-sm text-sky-800">Your request is under review. Upload supporting identity/business documents below. Files remain private and are not visible to other marketplace users.</div><IdentityDocumentUploader requestId={latestRequest.id} documents={latestRequest.documents}/></div>:<>
+ {approved?<div className="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">Your account has been verified.</div>:pending?<div className="mt-5"><div className="rounded-xl bg-sky-50 p-4 text-sm text-sky-800">Your request is under review. Upload supporting identity/business documents below. Files remain private and are not visible to other marketplace users.</div><IdentityDocumentUploader requestId={latestRequest?.id ?? ""} documents={latestRequest?.documents ?? []}/></div>:<>
  {latestRequest?.status==="REJECTED"?<div className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-800"><strong>Previous request was not approved.</strong> {latestRequest.adminNote||"Please review your details and submit again."}</div>:null}
  <form action={action} className="mt-6 space-y-5">{state.error?<FormAlert tone="error">{state.error}</FormAlert>:null}{state.success?<FormAlert tone="success">{state.success}</FormAlert>:null}
  <div className="grid gap-5 sm:grid-cols-2">
@@ -24,7 +24,7 @@ export function VerificationRequestForm({latestRequest}:{latestRequest:RequestDa
  </section>;
 }
 
-function IdentityDocumentUploader({requestId,documents}:{requestId:string;documents:RequestData extends null?never:NonNullable<RequestData>["documents"]}) {
+function IdentityDocumentUploader({requestId,documents}:{requestId:string;documents:NonNullable<RequestData>["documents"]}) {
  const [busy,setBusy]=useState(false);
  const [message,setMessage]=useState("");
  async function upload(file:File) {
