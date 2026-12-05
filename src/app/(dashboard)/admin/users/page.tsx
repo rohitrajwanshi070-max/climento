@@ -4,13 +4,15 @@ import { getAdminUsers } from "@/features/admin/user-management";
 import { updateManagedUserStatusAction } from "@/features/admin/user-management-actions";
 import { requireRole } from "@/lib/auth/guards";
 
-type SearchParams = Promise<{ q?: string }>;
+type SearchParams = Promise<{ q?: string; page?: string }>;
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
   const params = await searchParams;
   const query = (params.q ?? "").trim().slice(0, 100);
-  const users = await getAdminUsers(query);
+  const requestedPage = Number.parseInt(params.page ?? "1", 10) || 1;
+  const result = await getAdminUsers(query, requestedPage);
+  const { users, total, page, pageCount } = result;
 
   return (
     <DashboardHome roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"} heading="User management" description="Find customer and professional accounts, review their activity and manage account access." nextStepTitle="Account access controls" nextStepDescription="Suspending an account revokes its active sessions. Privileged administrator accounts are intentionally excluded.">
@@ -23,7 +25,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         <button className="min-h-11 rounded-full bg-midnight px-6 text-sm font-bold text-white hover:bg-midnight-raised" type="submit">Search accounts</button>
         {query ? <Link href="/admin/users" className="inline-flex min-h-11 items-center justify-center rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight">Clear</Link> : null}
       </form>
-      <p className="mt-4 text-sm text-slate-500">Showing {users.length} {users.length === 100 ? "most recent matching" : "matching"} account(s). Search is limited to the latest 100 matches.</p>
+      <p className="mt-4 text-sm text-slate-500">Showing {users.length ? (page - 1) * result.pageSize + 1 : 0}–{(page - 1) * result.pageSize + users.length} of {total.toLocaleString("en-IN")} matching accounts.</p>
       <div className="mt-5 space-y-4">
         {users.length ? users.map((item) => {
           const business = item.provider?.displayName ?? item.ownedAgencies[0]?.name;
@@ -59,6 +61,15 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
           );
         }) : <div className="rounded-2xl border border-midnight/10 bg-white p-8 text-sm text-slate-600">No matching customer or professional accounts were found.</div>}
       </div>
+      {pageCount > 1 ? (
+        <nav aria-label="User management pages" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-midnight/10 bg-white p-4">
+          <p className="text-sm text-slate-600">Page {page} of {pageCount}</p>
+          <div className="flex gap-2">
+            {page > 1 ? <Link href={{ pathname: "/admin/users", query: { ...(query ? { q: query } : {}), page: String(page - 1) } }} className="inline-flex min-h-10 items-center rounded-full border border-midnight/15 px-4 text-sm font-bold text-midnight hover:bg-ivory">Previous</Link> : null}
+            {page < pageCount ? <Link href={{ pathname: "/admin/users", query: { ...(query ? { q: query } : {}), page: String(page + 1) } }} className="inline-flex min-h-10 items-center rounded-full bg-midnight px-4 text-sm font-bold text-white hover:bg-midnight-raised">Next</Link> : null}
+          </div>
+        </nav>
+      ) : null}
     </DashboardHome>
   );
 }
