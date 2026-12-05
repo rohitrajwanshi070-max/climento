@@ -115,27 +115,37 @@ export async function revokeAgencyInvitation(ownerId: string, invitationId: stri
 }
 
 export async function acceptAgencyInvitation(userId: string, token: string): Promise<TeamResult> {
-  const invitation = await prisma.agencyInvitation.findUnique({
-    where: { tokenHash: hashToken(token) },
-    select: { id: true, agencyId: true, email: true, role: true, permissions: true, status: true, expiresAt: true },
-  });
-  if (!invitation || invitation.status !== "PENDING" || invitation.expiresAt.getTime() <= Date.now()) {
-    return { ok: false, error: "This invitation is invalid, expired or has already been used." };
-  }
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { email: true, role: true, status: true, emailVerifiedAt: true, deletedAt: true },
-  });
-  if (!user || user.deletedAt || user.status !== "ACTIVE" || !user.emailVerifiedAt || user.email !== invitation.email || user.role !== "AGENCY_MEMBER") {
-    return { ok: false, error: "Sign in with the verified agency team-member account invited at this email address." };
-  }
-
   try {
     await prisma.$transaction(async (tx) => {
-      // Serialize invitation acceptance for this account. Without this lock,
-      // two invitations from different agencies could be accepted concurrently
-      // and leave the account attached to multiple agency workspaces.
+      // Serialize all agency invitation acceptance attempts for this account.
+      // Re-read the account only after acquiring the row lock so a suspension,
+      // role change or email-verification change cannot race with acceptance.
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`);
+
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { email: true, role: true, status: true, emailVerifiedAt: true, deletedAt: true },
+      });
+      if (!user || user.deletedAt || user.status !== "ACTIVE" || !user.emailVerifiedAt || user.role !== "AGENCY_MEMBER") {
+        throw new Error("INVITED_ACCOUNT_NOT_ELIGIBLE");
+      }
+
+      const invitation = await tx.agencyInvitation.findUnique({
+        where: { tokenHash: hashToken(token) },
+        select: { id: true, agencyId: true, email: true, role: true, permissions: true, status: true, expiresAt: true },
+      });
+      const now = new Date();
+      if (!invitation || invitation.status !== "PENDING" || invitation.expiresAt.getTime() <= now.getTime()) {
+        throw new Error("INVITATION_INVALID_OR_EXPIRED");
+      }
+      if (user.email !== invitation.email) throw new Error("INVITATION_EMAIL_MISMATCH");
+
+      // The agency may have been disabled after the invitation page was rendered.
+      const agency = await tx.agency.findUnique({
+        where: { id: invitation.agencyId },
+        select: { isActive: true },
+      });
+      if (!agency?.isActive) throw new Error("INVITATION_AGENCY_UNAVAILABLE");
 
       const activeMembership = await tx.agencyMember.findFirst({
         where: { userId, status: "ACTIVE" },
@@ -148,19 +158,22 @@ export async function acceptAgencyInvitation(userId: string, token: string): Pro
         throw new Error("ALREADY_ACTIVE_IN_THIS_AGENCY");
       }
 
+      // Claim the invitation atomically. Concurrent attempts with different
+      // users cannot both consume the same one-time token.
       const claimed = await tx.agencyInvitation.updateMany({
-        where: { id: invitation.id, status: "PENDING", expiresAt: { gt: new Date() } },
-        data: { status: "ACCEPTED", acceptedAt: new Date() },
+        where: { id: invitation.id, status: "PENDING", expiresAt: { gt: now } },
+        data: { status: "ACCEPTED", acceptedAt: now },
       });
       if (claimed.count !== 1) throw new Error("INVITATION_ALREADY_CLAIMED");
+
       await tx.agencyMember.upsert({
         where: { agencyId_userId: { agencyId: invitation.agencyId, userId } },
         create: {
           agencyId: invitation.agencyId, userId, role: invitation.role,
-          permissions: invitation.permissions, status: "ACTIVE", joinedAt: new Date(),
+          permissions: invitation.permissions, status: "ACTIVE", joinedAt: now,
         },
         update: {
-          role: invitation.role, permissions: invitation.permissions, status: "ACTIVE", joinedAt: new Date(),
+          role: invitation.role, permissions: invitation.permissions, status: "ACTIVE", joinedAt: now,
         },
       });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
@@ -169,13 +182,26 @@ export async function acceptAgencyInvitation(userId: string, token: string): Pro
     if (error instanceof Error && error.message === "INVITATION_ALREADY_CLAIMED") {
       return { ok: false, error: "This invitation has already been used." };
     }
+    if (error instanceof Error && error.message === "INVITATION_INVALID_OR_EXPIRED") {
+      return { ok: false, error: "This invitation is invalid, expired or has already been used." };
+    }
+    if (error instanceof Error && error.message === "INVITATION_EMAIL_MISMATCH") {
+      return { ok: false, error: "Sign in with the email address this invitation was sent to." };
+    }
+    if (error instanceof Error && error.message === "INVITED_ACCOUNT_NOT_ELIGIBLE") {
+      return { ok: false, error: "Sign in with the verified, active agency team-member account invited at this email address." };
+    }
+    if (error instanceof Error && error.message === "INVITATION_AGENCY_UNAVAILABLE") {
+      return { ok: false, error: "This agency workspace is no longer available. Contact the agency owner." };
+    }
     if (error instanceof Error && error.message === "ACCOUNT_ALREADY_LINKED_TO_ANOTHER_AGENCY") {
       return { ok: false, error: "This account is already an active member of another agency. Contact Climento support if you need to change agencies." };
     }
     if (error instanceof Error && error.message === "ALREADY_ACTIVE_IN_THIS_AGENCY") {
       return { ok: false, error: "You are already an active member of this agency." };
     }
-    throw error;
+    console.error("[agency-team] invitation acceptance transaction failed", error);
+    return { ok: false, error: "We couldn't accept this invitation right now. Refresh and try again." };
   }
 }
 
