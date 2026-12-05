@@ -49,6 +49,9 @@ export async function createAgencyInvitation(ownerId: string, input: InviteInput
       });
     });
   } catch (error) {
+    if (error instanceof Error && error.message === "AGENCY_UNAVAILABLE") {
+      return { ok: false, error: "Your agency workspace is no longer active." };
+    }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return { ok: false, error: "An invitation is already being created. Please try again." };
     }
