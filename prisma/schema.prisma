@@ -68,6 +68,13 @@ enum VerificationRequestStatus {
   REJECTED
 }
 
+enum VerificationDocumentScanStatus {
+  PENDING_SCAN
+  CLEAN
+  INFECTED
+  SCAN_FAILED
+}
+
 enum AgencyMemberRole {
   OWNER
   MANAGER
@@ -343,6 +350,7 @@ model User {
   customer                 Customer?
   provider                 Provider?
   verificationRequests     VerificationRequest[]
+  verificationDocuments    VerificationDocument[]
   ownedAgencies            Agency[]                  @relation("AgencyOwner")
   agencyMemberships        AgencyMember[]
   addresses                Address[]
@@ -869,6 +877,7 @@ model VerificationRequest {
   createdAt             DateTime                  @default(now())
   updatedAt             DateTime                  @updatedAt
   submittedBy User      @relation(fields: [submittedById], references: [id], onDelete: Cascade)
+  documents   VerificationDocument[]
   provider    Provider? @relation(fields: [providerId], references: [id], onDelete: Cascade)
   agency      Agency?   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
   @@index([status, createdAt])
@@ -876,6 +885,33 @@ model VerificationRequest {
   @@index([providerId, status])
   @@index([agencyId, status])
 }
+
+/// Private identity/business verification evidence. Only CLEAN documents are reviewable or downloadable.
+model VerificationDocument {
+  id                   String                       @id @default(cuid())
+  verificationRequestId String
+  uploadedById         String
+  storage              StorageProvider
+  storageKey           String                       @unique
+  mimeType             String
+  originalName         String
+  sizeBytes            Int
+  scanStatus           VerificationDocumentScanStatus @default(PENDING_SCAN)
+  scanProvider         String?
+  scanResult           String?
+  scannedAt            DateTime?
+  retentionUntil       DateTime?
+  deletedAt            DateTime?
+  createdAt            DateTime                     @default(now())
+
+  verificationRequest VerificationRequest @relation(fields: [verificationRequestId], references: [id], onDelete: Cascade)
+  uploadedBy User @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([verificationRequestId, scanStatus])
+  @@index([scanStatus, retentionUntil])
+  @@index([uploadedById, createdAt])
+}
+
 model MediaAsset {
   id              String          @id @default(cuid())
   ownerId         String
