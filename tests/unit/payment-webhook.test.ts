@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideWebhookClaim, isSameWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
+import { decideWebhookClaim, isSameWebhookEvent, isValidWebhookEnvelope, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
 
 describe("Razorpay webhook event identity", () => {
   it("accepts an identical event redelivery", () => {
@@ -117,5 +117,18 @@ describe("Razorpay event state consistency", () => {
     expect(matchesPaymentWebhookStatus("refund.processed", "failed")).toBe(false);
     expect(matchesPaymentWebhookStatus("refund.failed", "failed")).toBe(true);
     expect(matchesPaymentWebhookStatus("unsupported.event", "processed")).toBe(false);
+  });
+});
+
+
+describe("Razorpay webhook envelope validation", () => {
+  it("accepts a non-empty bounded event name on a JSON object", () => {
+    expect(isValidWebhookEnvelope({ event: "payment.captured", payload: {} })).toBe(true);
+  });
+
+  it("rejects null, arrays, primitives, missing event names and oversized names", () => {
+    for (const value of [null, [], "payment.captured", 42, {}, { event: "" }, { event: "x".repeat(101) }]) {
+      expect(isValidWebhookEnvelope(value)).toBe(false);
+    }
   });
 });
