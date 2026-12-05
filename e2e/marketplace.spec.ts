@@ -145,7 +145,14 @@ test.describe("agency invitation token boundaries", () => {
       page.getByRole("status").filter({ hasText: "You have joined the agency workspace" }),
     ).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole("button", { name: "Accept agency invitation" })).toBeDisabled();
-  });});
+
+    // The same high-entropy token must not grant access a second time.
+    const replay = await page.reload();
+    expect(replay?.status()).toBe(200);
+    await expect(page.getByRole("heading", { name: "Invitation unavailable" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Accept agency invitation" })).toHaveCount(0);
+  });
+});
 
 test.describe("search engine boundaries", () => {
   test("robots allows public discovery but disallows private workspaces", async ({ request }) => {
