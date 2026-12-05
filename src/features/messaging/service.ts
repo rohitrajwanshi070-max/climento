@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import { detectOffPlatformContact } from "@/lib/off-platform-contact";
 import { isMessageRead } from "@/lib/message-read-state";
+import { publishBookingChatEvent } from "./ably";
 import type { SendBookingMessageInput } from "./schemas";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -62,17 +63,17 @@ async function ensureConversation(
 }
 
 export async function getBookingConversation(userId: string, bookingId: string) {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const access = await getBookingChatAccess(tx, userId, bookingId);
     if (!access) return null;
     const conversation = await ensureConversation(tx, bookingId, access.participantIds);
     const participant = await tx.conversationParticipant.findFirst({
       where: { conversationId: conversation.id, userId },
-      select: { id: true },
+      select: { id: true, lastReadAt: true },
     });
     if (!participant) return null;
 
-    const [messages, total] = await Promise.all([
+    const [messages, total, unreadIncoming] = await Promise.all([
       tx.message.findMany({
         where: { conversationId: conversation.id },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -80,6 +81,13 @@ export async function getBookingConversation(userId: string, bookingId: string) 
         select: { id: true, body: true, createdAt: true, editedAt: true, deletedAt: true, senderId: true, sender: { select: { name: true } } },
       }),
       tx.message.count({ where: { conversationId: conversation.id } }),
+      tx.message.count({
+        where: {
+          conversationId: conversation.id,
+          senderId: { not: userId },
+          createdAt: { gt: participant.lastReadAt ?? new Date(0) },
+        },
+      }),
     ]);
     await tx.conversationParticipant.update({
       where: { id: participant.id },
@@ -95,20 +103,42 @@ export async function getBookingConversation(userId: string, bookingId: string) 
           .filter((item) => isMessageRead(latestOwnMessage.createdAt, item.lastReadAt))
           .map((item) => item.user.name)
       : [];
+
     return {
-      booking: {
-        id: access.booking.id,
-        reference: access.booking.reference,
-        eventName: access.booking.eventName,
-        serviceTitle: access.booking.service.title,
-        customerName: access.booking.customer.user.name,
-        professionalName: access.booking.provider?.displayName ?? access.booking.agency?.name ?? "Creative professional",
+      channelName: `climento-booking-${conversation.id}`,
+      shouldPublishRead: unreadIncoming > 0,
+      data: {
+        booking: {
+          id: access.booking.id,
+          reference: access.booking.reference,
+          eventName: access.booking.eventName,
+          serviceTitle: access.booking.service.title,
+          customerName: access.booking.customer.user.name,
+          professionalName: access.booking.provider?.displayName ?? access.booking.agency?.name ?? "Creative professional",
+        },
+        currentUserId: userId,
+        readBy,
+        messages: messages.slice(0, 50).reverse(),
+        hasMore: total > 50,
       },
-      currentUserId: userId,
-      readBy,
-      messages: messages.slice(0, 50).reverse(),
-      hasMore: total > 50,
     };
+  });
+
+  if (!result) return null;
+  if (result.shouldPublishRead) {
+    await publishBookingChatEvent(result.channelName, "read", { readerId: userId }).catch((error) => {
+      console.error("[messaging] Ably read-receipt publish failed", error);
+    });
+  }
+  return { ...result.data, channelName: result.channelName };
+}
+
+export async function getBookingRealtimeChannel(userId: string, bookingId: string): Promise<string | null> {
+  return prisma.$transaction(async (tx) => {
+    const access = await getBookingChatAccess(tx, userId, bookingId);
+    if (!access) return null;
+    const conversation = await ensureConversation(tx, bookingId, access.participantIds);
+    return `climento-booking-${conversation.id}`;
   });
 }
 
@@ -145,7 +175,7 @@ export async function loadOlderBookingMessages(userId: string, bookingId: string
 
 export async function sendBookingMessage(userId: string, input: SendBookingMessageInput): Promise<Result> {
   try {
-    return await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const access = await getBookingChatAccess(tx, userId, input.bookingId);
       if (!access) return { ok: false as const, error: "You do not have access to this booking conversation." };
       const conversation = await ensureConversation(tx, input.bookingId, access.participantIds);
@@ -195,20 +225,32 @@ export async function sendBookingMessage(userId: string, input: SendBookingMessa
           link: `/messages/${input.bookingId}`,
         });
       }
-      return { ok: true as const, messageId: message.id };
+      return {
+        ok: true as const,
+        messageId: message.id,
+        channelName: `climento-booking-${conversation.id}`,
+      };
     });
+
+    if (!result.ok) return result;
+    await publishBookingChatEvent(result.channelName, "message", {
+      messageId: result.messageId,
+      senderId: userId,
+    }).catch((error) => {
+      console.error("[messaging] Ably message publish failed", error);
+    });
+    return { ok: true };
   } catch (error) {
     console.error("[messaging] sending booking message failed", error);
     return { ok: false, error: "We couldn't send your message. Please try again." };
   }
 }
 
-
 export async function editBookingMessage(userId: string, messageId: string, body: string): Promise<Result> {
   const clean = body.trim();
   if (!clean || clean.length > 4000) return { ok: false, error: "Messages must contain 1–4,000 characters." };
   try {
-    return await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const message = await tx.message.findFirst({
         where: { id: messageId, senderId: userId, deletedAt: null },
         select: { id: true, body: true, createdAt: true, conversation: { select: { id: true, bookingId: true } } },
@@ -225,17 +267,22 @@ export async function editBookingMessage(userId: string, messageId: string, body
       }
       await tx.message.update({ where: { id: message.id }, data: { body: clean, editedAt: new Date() } });
       await tx.auditLog.create({ data: { actorId: userId, action: "messaging.message_edited", entityType: "Message", entityId: message.id, metadata: { bookingId: message.conversation.bookingId } } });
-      return { ok: true as const };
+      return { ok: true as const, channelName: `climento-booking-${message.conversation.id}` };
     });
+    if (!result.ok) return result;
+    await publishBookingChatEvent(result.channelName, "message-updated", { messageId, senderId: userId }).catch((error) => {
+      console.error("[messaging] Ably edit publish failed", error);
+    });
+    return { ok: true };
   } catch (error) {
-    console.error("[messaging] editing message failed", error);
+    console.error("[messaging] editing booking message failed", error);
     return { ok: false, error: "We couldn't edit this message. Please try again." };
   }
 }
 
 export async function deleteBookingMessage(userId: string, messageId: string): Promise<Result> {
   try {
-    return await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       const message = await tx.message.findFirst({
         where: { id: messageId, senderId: userId, deletedAt: null },
         select: { id: true, createdAt: true, conversation: { select: { id: true, bookingId: true } } },
@@ -247,10 +294,15 @@ export async function deleteBookingMessage(userId: string, messageId: string): P
       if (Date.now() - message.createdAt.getTime() > 15 * 60 * 1000) return { ok: false as const, error: "Messages can only be deleted within 15 minutes of sending." };
       await tx.message.update({ where: { id: message.id }, data: { body: "This message was deleted.", deletedAt: new Date() } });
       await tx.auditLog.create({ data: { actorId: userId, action: "messaging.message_deleted", entityType: "Message", entityId: message.id, metadata: { bookingId: message.conversation.bookingId } } });
-      return { ok: true as const };
+      return { ok: true as const, channelName: `climento-booking-${message.conversation.id}` };
     });
+    if (!result.ok) return result;
+    await publishBookingChatEvent(result.channelName, "message-deleted", { messageId, senderId: userId }).catch((error) => {
+      console.error("[messaging] Ably delete publish failed", error);
+    });
+    return { ok: true };
   } catch (error) {
-    console.error("[messaging] deleting message failed", error);
+    console.error("[messaging] deleting booking message failed", error);
     return { ok: false, error: "We couldn't delete this message. Please try again." };
   }
 }
