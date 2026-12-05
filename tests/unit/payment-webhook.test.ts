@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { canAdminRetryWebhookEvent } from "@/lib/payment-webhook";
 import { decideWebhookClaim, isSameWebhookEvent, isValidWebhookEnvelope, isValidWebhookEventId, isSupportedRazorpayWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
 
 describe("Razorpay webhook event identity", () => {
@@ -165,4 +166,15 @@ describe("Razorpay webhook envelope validation", () => {
       expect(isValidWebhookEventId(value)).toBe(false);
     }
   });
+});
+
+describe("administrator webhook retry eligibility", () => {
+  const now = new Date("2026-12-05T12:00:00.000Z");
+  const base = { eventType: "payment.captured", processedAt: null, processingAt: null, error: "Gateway order was not linked yet.", now };
+  it("allows a failed unprocessed supported event", () => expect(canAdminRetryWebhookEvent(base)).toBe(true));
+  it("allows a stale abandoned processing lease", () => expect(canAdminRetryWebhookEvent({ ...base, error: null, processingAt: new Date(now.getTime() - 16 * 60 * 1000) })).toBe(true));
+  it("rejects a currently active worker lease", () => expect(canAdminRetryWebhookEvent({ ...base, error: null, processingAt: new Date(now.getTime() - 60 * 1000) })).toBe(false));
+  it("never retries a completed event", () => expect(canAdminRetryWebhookEvent({ ...base, processedAt: new Date() })).toBe(false));
+  it("does not replay an untouched received event", () => expect(canAdminRetryWebhookEvent({ ...base, error: null })).toBe(false));
+  it("rejects unsupported event types even when an error is present", () => expect(canAdminRetryWebhookEvent({ ...base, eventType: "payment.authorized" })).toBe(false));
 });

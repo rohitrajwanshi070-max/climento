@@ -99,3 +99,18 @@ export function isSupportedRazorpayWebhookEvent(event: string): boolean {
     "payout.reversed",
   ]).has(event);
 }
+/** Decide whether an administrator may retry a failed or abandoned signed gateway event. */
+export function canAdminRetryWebhookEvent(input: {
+  eventType: string;
+  processedAt: Date | null;
+  processingAt: Date | null;
+  error: string | null;
+  now: Date;
+  staleAfterMs?: number;
+}): boolean {
+  if (input.processedAt || !isSupportedRazorpayWebhookEvent(input.eventType)) return false;
+  const staleBefore = input.now.getTime() - (input.staleAfterMs ?? 15 * 60 * 1000);
+  if (input.processingAt && input.processingAt.getTime() >= staleBefore) return false;
+  return Boolean(input.error?.trim())
+    || Boolean(input.processingAt && input.processingAt.getTime() < staleBefore);
+}

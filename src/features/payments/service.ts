@@ -10,7 +10,7 @@ import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
 import { decideCaptureReplay } from "@/lib/payment-capture";
 import { isValidRazorpayOrderResponse, isValidRazorpayRefundResponse } from "@/lib/razorpay-contracts";
-import { decideWebhookClaim, isSameWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
+import { canAdminRetryWebhookEvent, decideWebhookClaim, isSameWebhookEvent, isSupportedRazorpayWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
 import {
   createRazorpayOrder,
   createRazorpayRefund,
@@ -578,6 +578,41 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
   } catch (error) {
     await prisma.paymentWebhookEvent.update({ where: { id: event.id }, data: { processingAt: null, error: error instanceof Error ? error.message.slice(0, 500) : "Webhook processing failed." } });
     throw error;
+  }
+}
+
+/** Admin recovery for a failed or abandoned signed webhook; payload is never client-controlled. */
+export async function retryAdminPaymentWebhookEvent(adminId: string, eventRecordId: string): Promise<Result<null>> {
+  const event = await prisma.paymentWebhookEvent.findFirst({
+    where: { id: eventRecordId, gateway: "RAZORPAY" },
+    select: { id: true, eventId: true, eventType: true, payload: true, processedAt: true, processingAt: true, error: true },
+  });
+  if (!event) return { ok: false, error: "Webhook event not found." };
+  if (!isSupportedRazorpayWebhookEvent(event.eventType) || !canAdminRetryWebhookEvent({
+    eventType: event.eventType, processedAt: event.processedAt, processingAt: event.processingAt,
+    error: event.error, now: new Date(),
+  })) {
+    return { ok: false, error: "This event is not eligible for manual retry. Active, completed or untouched events cannot be replayed." };
+  }
+  await prisma.auditLog.create({
+    data: { actorId: adminId, action: "payment.webhook.admin_retry_requested", entityType: "PaymentWebhookEvent", entityId: event.id,
+      metadata: { gateway: "RAZORPAY", eventId: event.eventId, eventType: event.eventType } },
+  });
+  try {
+    await processRazorpayWebhookEvent(event.eventId, event.eventType, event.payload as Prisma.InputJsonValue);
+    await prisma.auditLog.create({
+      data: { actorId: adminId, action: "payment.webhook.admin_retry_completed", entityType: "PaymentWebhookEvent", entityId: event.id,
+        metadata: { gateway: "RAZORPAY", eventId: event.eventId, eventType: event.eventType } },
+    });
+    return { ok: true, data: null };
+  } catch (error) {
+    await prisma.auditLog.create({
+      data: { actorId: adminId, action: "payment.webhook.admin_retry_failed", entityType: "PaymentWebhookEvent", entityId: event.id,
+        metadata: { gateway: "RAZORPAY", eventId: event.eventId, eventType: event.eventType,
+          reason: error instanceof Error ? error.message.slice(0, 300) : "Webhook retry failed." } },
+    });
+    console.error("[payments] admin webhook retry failed", { eventRecordId: event.id });
+    return { ok: false, error: "Webhook retry failed. The event remains available for financial review." };
   }
 }
 

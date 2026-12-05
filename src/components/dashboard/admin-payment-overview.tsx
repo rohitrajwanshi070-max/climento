@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { FormAlert, SubmitButton } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
-import { issueAdminRefundAction } from "@/features/payments/actions";
+import { issueAdminRefundAction, retryAdminPaymentWebhookAction } from "@/features/payments/actions";
 import { parseRupees, toDecimalString } from "@/lib/money";
 
 type ReconciliationOverviewProps = { checked: number; issues: { paymentId: string; code: string }[] };
@@ -144,6 +144,19 @@ type WebhookEventRow = {
   state: "FAILED" | "STALE" | "PROCESSING" | "RECEIVED";
 };
 
+function WebhookRetryForm({ event }: { event: WebhookEventRow }) {
+  const [state, action] = useActionState(retryAdminPaymentWebhookAction, initialFormState);
+  return (
+    <form action={action} className="mt-3 border-t border-midnight/10 pt-3">
+      <input type="hidden" name="eventRecordId" value={event.id} />
+      <p className="text-xs text-slate-600">Manual retry uses the original stored signed event. It cannot change its payment amount, destination or payload.</p>
+      {state.error ? <div className="mt-2"><FormAlert tone="error">{state.error}</FormAlert></div> : null}
+      {state.success ? <div className="mt-2"><FormAlert tone="success">{state.success}</FormAlert></div> : null}
+      <SubmitButton pendingLabel="Retrying webhook...">Retry failed event</SubmitButton>
+    </form>
+  );
+}
+
 function WebhookEventOverview({ events }: { events: WebhookEventRow[] }) {
   return (
     <section className="mb-8 rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
@@ -165,6 +178,7 @@ function WebhookEventOverview({ events }: { events: WebhookEventRow[] }) {
               <p className="mt-1 break-all font-mono text-[11px] text-slate-500">Event: {event.eventId}</p>
               <p className="mt-1 text-xs text-slate-500">Received {new Date(event.receivedAt).toLocaleString("en-IN")}{event.processingAt ? ` · Last claimed ${new Date(event.processingAt).toLocaleString("en-IN")}` : ""}</p>
               {event.error ? <p className="mt-2 rounded-lg bg-rose-50 p-2 text-xs text-rose-800">{event.error}</p> : null}
+              {event.state === "FAILED" || event.state === "STALE" ? <WebhookRetryForm event={event} /> : null}
             </article>
           ))}
         </div>

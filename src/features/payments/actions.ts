@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/guards";
 import { enforceSharedRateLimit } from "@/lib/auth/limits";
 import { RateLimitedError } from "@/lib/errors";
-import { issueAdminRefund } from "./service";
 import type { FormState } from "@/features/auth/form-state";
+import { issueAdminRefund, retryAdminPaymentWebhookEvent } from "./service";
 
 export async function issueAdminRefundAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
@@ -25,4 +25,20 @@ export async function issueAdminRefundAction(_previous: FormState, formData: For
   if (!result.ok) return { error: result.error };
   revalidatePath("/admin/payments");
   return { success: "Refund request sent to Razorpay. The final status will update from its signed webhook." };
+}
+
+export async function retryAdminPaymentWebhookAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireRole(["ADMIN", "SUPER_ADMIN"]);
+  try { await enforceSharedRateLimit("account", user.id); }
+  catch (error) {
+    if (error instanceof RateLimitedError) return { error: "Too many webhook retry attempts. Please wait and try again." };
+    console.error("[payments] shared rate-limit service unavailable");
+    return { error: "Payment security checks are temporarily unavailable. Please try again shortly." };
+  }
+  const eventRecordId = String(formData.get("eventRecordId") ?? "").trim();
+  if (!eventRecordId || eventRecordId.length > 64) return { error: "Invalid webhook event reference." };
+  const result = await retryAdminPaymentWebhookEvent(user.id, eventRecordId);
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/admin/payments");
+  return { success: "Webhook retry completed. Refresh the payment monitor to review its latest status." };
 }
