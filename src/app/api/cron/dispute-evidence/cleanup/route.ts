@@ -43,6 +43,10 @@ export async function POST(request: Request) {
       let cursor = getCloudinaryCleanupCursor(previous?.metadata, resourceType);
       let pages = 0;
       do {
+        // Keep the incoming cursor until every deletion on this page succeeds.
+        // A failed destroy must retry this same page on the next cron run.
+        const pageCursor = cursor;
+        let pageFailed = false;
         const query = new URLSearchParams({ prefix: "climento/disputes/", max_results: "100" });
         if (cursor) query.set("next_cursor", cursor);
         const listingUrl = `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/resources/${resourceType}/authenticated?${query.toString()}`;
@@ -67,21 +71,27 @@ export async function POST(request: Request) {
             });
             const result = deletion.ok ? await deletion.json() as { result?: string } : null;
             if (result?.result === "ok" || result?.result === "not found") stats.deleted += 1;
-            else stats.failed += 1;
+            else { stats.failed += 1; pageFailed = true; }
           }
         }
-        cursor = payload.next_cursor;
+        cursor = pageFailed ? pageCursor : payload.next_cursor;
         pages += 1;
-        // Persist only after the page has been fully processed. If a run crashes
-        // before this write, the same page is retried; destroy is idempotent.
+        // Persist the page's incoming cursor when any deletion failed. This
+        // makes the next invocation retry the page rather than silently skip
+        // an orphan; successful destroys are safe to repeat (not found = done).
         await prisma.auditLog.create({
           data: {
             action: "dispute.evidence.orphan_cleanup.cursor",
             entityType: "DisputeEvidenceStorage",
             entityId: resourceType,
-            metadata: { resourceType, nextCursor: cursor ?? null, completed: !cursor, pagesProcessed: pages, ...stats, checkedAt: new Date().toISOString() },
+            metadata: {
+              resourceType, nextCursor: cursor ?? null,
+              completed: !cursor && !pageFailed, pagesProcessed: pages,
+              pageRetryRequired: pageFailed, ...stats, checkedAt: new Date().toISOString(),
+            },
           },
         });
+        if (pageFailed) { stats.incomplete = true; break; }
       } while (cursor && pages < 10);
       if (cursor) stats.incomplete = true;
     }
