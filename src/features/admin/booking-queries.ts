@@ -1,5 +1,5 @@
 import "server-only";
-import type { BookingStatus } from "@prisma/client";
+import type { BookingStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 const bookingStatuses: BookingStatus[] = ["PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "DISPUTED", "REFUND_PENDING", "REFUNDED"];
@@ -10,7 +10,7 @@ export function isBookingStatus(value: string): value is BookingStatus {
 
 export async function getAdminBookings(input: { search?: string; status?: BookingStatus; page?: number }) {
   const term = (input.search ?? "").trim().slice(0, 100);
-  const where = {
+  const where: Prisma.BookingWhereInput = {
       ...(input.status ? { status: input.status } : {}),
       ...(term ? { OR: [
         { reference: { contains: term, mode: "insensitive" } },
