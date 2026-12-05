@@ -142,3 +142,10 @@ export function createRazorpaySubscription(input: { planId: string; accountId: s
 export function fetchRazorpaySubscription(subscriptionId: string) {
   return razorpayRequest<{ id: string; plan_id: string; status: string; current_start?: number; current_end?: number }>(`subscriptions/${encodeURIComponent(subscriptionId)}`, { method: "GET" });
 }
+
+export function cancelRazorpaySubscription(subscriptionId: string) {
+  return razorpayRequest<{ id: string; status: string; cancel_at_cycle_end?: boolean }>(`subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
+    method: "POST",
+    body: JSON.stringify({ cancel_at_cycle_end: 1 }),
+  });
+}
