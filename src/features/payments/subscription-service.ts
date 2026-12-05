@@ -1,7 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { parseRupees } from "@/lib/money";
-import { createRazorpayPlan, createRazorpaySubscription, fetchRazorpaySubscription, razorpayKeyId } from "@/lib/payments/razorpay";
+import { cancelRazorpaySubscription, createRazorpayPlan, createRazorpaySubscription, fetchRazorpaySubscription, razorpayKeyId } from "@/lib/payments/razorpay";
 import { verifySubscriptionCheckoutSignatureWithSecret } from "@/lib/payments/signatures";
 import { requireEnv } from "@/lib/env";
 
@@ -117,4 +117,35 @@ export async function verifyAccountSubscriptionCheckout(userId: string, role: Ac
   }
   await prisma.auditLog.create({ data: { actorId: userId, action: "subscription.checkout_verified", entityType: "Subscription", entityId: subscription.id, metadata: { gatewaySubscriptionId: input.subscriptionId, gatewayPaymentId: input.paymentId, gatewayStatus: remote.status, mappedStatus: nextStatus ?? subscription.status } } });
   return { ok: true, data: { status: nextStatus ?? subscription.status } };
+}
+
+export async function getAccountSubscription(userId: string, role: AccountRole) {
+  const where = role === "PROVIDER" ? { provider: { userId } } : { agency: { ownerId: userId } };
+  const row = await prisma.subscription.findFirst({
+    where: { ...where, status: { in: ["TRIALING", "ACTIVE", "PAST_DUE"] } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, status: true, billingInterval: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, plan: { select: { name: true } } },
+  });
+  return row ? { ...row, currentPeriodEnd: row.currentPeriodEnd.toISOString() } : null;
+}
+
+export async function cancelAccountSubscription(userId: string, role: AccountRole, subscriptionId: string): Promise<Result<{ cancelAtPeriodEnd: boolean }>> {
+  if (role !== "PROVIDER" && role !== "AGENCY_OWNER") return { ok: false, error: "Only the subscription owner can cancel this plan." };
+  const subscription = await prisma.subscription.findFirst({
+    where: { id: subscriptionId, ...(role === "PROVIDER" ? { provider: { userId } } : { agency: { ownerId: userId } }), status: { in: ["TRIALING", "ACTIVE", "PAST_DUE"] } },
+    select: { id: true, gatewaySubscriptionId: true, cancelAtPeriodEnd: true, currentPeriodEnd: true },
+  });
+  if (!subscription?.gatewaySubscriptionId) return { ok: false, error: "Active subscription not found in your account." };
+  if (subscription.cancelAtPeriodEnd) return { ok: true, data: { cancelAtPeriodEnd: true } };
+  if (subscription.currentPeriodEnd <= new Date()) return { ok: false, error: "This subscription period has ended. Refresh your dashboard." };
+  try {
+    const remote = await cancelRazorpaySubscription(subscription.gatewaySubscriptionId);
+    if (remote.id !== subscription.gatewaySubscriptionId || (remote.status !== "active" && remote.status !== "cancelled")) throw new Error("Razorpay did not confirm end-of-cycle cancellation.");
+    await prisma.subscription.updateMany({ where: { id: subscription.id, gatewaySubscriptionId: subscription.gatewaySubscriptionId }, data: { cancelAtPeriodEnd: remote.status === "active" } });
+    await prisma.auditLog.create({ data: { actorId: userId, action: "subscription.cancel_at_period_end_requested", entityType: "Subscription", entityId: subscription.id, metadata: { gatewaySubscriptionId: subscription.gatewaySubscriptionId, gatewayStatus: remote.status, currentPeriodEnd: subscription.currentPeriodEnd.toISOString() } } });
+    return { ok: true, data: { cancelAtPeriodEnd: remote.status === "active" } };
+  } catch (error) {
+    console.error("[subscriptions] cancellation request failed", error);
+    return { ok: false, error: "Razorpay could not confirm cancellation. Your subscription has not been changed." };
+  }
 }
