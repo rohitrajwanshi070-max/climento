@@ -6,6 +6,16 @@ export type CloudinaryListedAsset = {
   created_at?: string;
 };
 
+/** Reads a continuation token only from a matching, unfinished resource scan. */
+export function getCloudinaryCleanupCursor(metadata: unknown, resourceType: string): string | undefined {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return undefined;
+  const value = metadata as { resourceType?: unknown; nextCursor?: unknown; completed?: unknown };
+  return value.resourceType === resourceType && value.completed !== true &&
+    typeof value.nextCursor === "string" && value.nextCursor.length > 0
+    ? value.nextCursor
+    : undefined;
+}
+
 /** Only private Climento dispute assets older than the grace period qualify. */
 export function isEligibleCloudinaryOrphan(
   asset: CloudinaryListedAsset,

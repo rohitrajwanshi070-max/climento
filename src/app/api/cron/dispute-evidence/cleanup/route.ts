@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { isEligibleCloudinaryOrphan, cloudinaryDestroyParams, type CloudinaryListedAsset } from "@/lib/cloudinary-orphan-cleanup";
+import { getCloudinaryCleanupCursor, isEligibleCloudinaryOrphan, cloudinaryDestroyParams, type CloudinaryListedAsset } from "@/lib/cloudinary-orphan-cleanup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,8 +15,8 @@ function authorized(request: Request) {
 
 /**
  * Removes only authenticated Cloudinary dispute uploads which are at least
- * 24 hours old and have no matching DisputeEvidence database row. The grace
- * period protects uploads whose completion request is still being retried.
+ * 24 hours old and have no matching DisputeEvidence database row. A durable
+ * per-resource cursor lets later invocations continue beyond the page budget.
  * Listing failures fail closed; no asset is deleted from an incomplete page.
  */
 export async function POST(request: Request) {
@@ -30,12 +30,17 @@ export async function POST(request: Request) {
   }
 
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const stats = { scanned: 0, deleted: 0, retained: 0, failed: 0 };
+  const stats = { scanned: 0, deleted: 0, retained: 0, failed: 0, incomplete: false };
   const auth = `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}`;
 
   try {
     for (const resourceType of ["image", "video", "raw"] as const) {
-      let cursor: string | undefined;
+      const previous = await prisma.auditLog.findFirst({
+        where: { action: "dispute.evidence.orphan_cleanup.cursor", entityType: "DisputeEvidenceStorage", entityId: resourceType },
+        orderBy: { createdAt: "desc" },
+        select: { metadata: true },
+      });
+      let cursor = getCloudinaryCleanupCursor(previous?.metadata, resourceType);
       let pages = 0;
       do {
         const query = new URLSearchParams({ prefix: "climento/disputes/", max_results: "100" });
@@ -67,13 +72,27 @@ export async function POST(request: Request) {
         }
         cursor = payload.next_cursor;
         pages += 1;
+        // Persist only after the page has been fully processed. If a run crashes
+        // before this write, the same page is retried; destroy is idempotent.
+        await prisma.auditLog.create({
+          data: {
+            action: "dispute.evidence.orphan_cleanup.cursor",
+            entityType: "DisputeEvidenceStorage",
+            entityId: resourceType,
+            metadata: { resourceType, nextCursor: cursor ?? null, completed: !cursor, pagesProcessed: pages, ...stats, checkedAt: new Date().toISOString() },
+          },
+        });
       } while (cursor && pages < 10);
+      if (cursor) stats.incomplete = true;
     }
 
     await prisma.auditLog.create({
       data: { action: "dispute.evidence.orphan_cleanup", entityType: "DisputeEvidenceStorage", entityId: "cloudinary", metadata: { ...stats, cutoff: cutoff.toISOString(), checkedAt: new Date().toISOString() } },
     });
-    return NextResponse.json({ ok: stats.failed === 0, ...stats, checkedAt: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: stats.failed === 0 && !stats.incomplete, complete: !stats.incomplete, ...stats, checkedAt: new Date().toISOString() }, {
+      status: stats.incomplete ? 202 : 200,
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (error) {
     console.error("[disputes] orphan evidence cleanup failed", error);
     return NextResponse.json({ error: "Evidence cleanup could not complete safely.", ...stats }, { status: 502, headers: { "Cache-Control": "no-store" } });

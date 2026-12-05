@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { cloudinaryDestroyParams, isEligibleCloudinaryOrphan } from "@/lib/cloudinary-orphan-cleanup";
+import { cloudinaryDestroyParams, getCloudinaryCleanupCursor, isEligibleCloudinaryOrphan } from "@/lib/cloudinary-orphan-cleanup";
 
 const cutoff = new Date("2026-12-03T00:00:00.000Z");
 
 describe("Cloudinary dispute orphan cleanup policy", () => {
+  it("resumes only the matching unfinished resource cursor", () => {
+    expect(getCloudinaryCleanupCursor({ resourceType: "image", nextCursor: "page-2", completed: false }, "image")).toBe("page-2");
+    expect(getCloudinaryCleanupCursor({ resourceType: "video", nextCursor: "page-2", completed: false }, "image")).toBeUndefined();
+    expect(getCloudinaryCleanupCursor({ resourceType: "image", nextCursor: "page-2", completed: true }, "image")).toBeUndefined();
+    expect(getCloudinaryCleanupCursor({ resourceType: "image", nextCursor: null, completed: false }, "image")).toBeUndefined();
+    expect(getCloudinaryCleanupCursor(null, "image")).toBeUndefined();
+    expect(getCloudinaryCleanupCursor(["page-2"], "image")).toBeUndefined();
+  });
+
   it("accepts only old authenticated Climento dispute assets without a DB reference", () => {
     expect(isEligibleCloudinaryOrphan({ public_id: "climento/disputes/d1/file", type: "authenticated", created_at: "2026-12-01T00:00:00Z" }, new Set(), cutoff)).toBe(true);
   });
