@@ -85,4 +85,26 @@ describe("shared Redis rate limiter", () => {
     ));
     await expect(consumeSharedRateLimit({ limit: 2, windowMs: 1000, key: "account:hash" })).rejects.toThrow("invalid counter values");
   });
+  it("fails closed in production when shared Redis credentials are absent", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const { consumeSharedRateLimit } = await loadLimiter();
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "");
+
+    await expect(consumeSharedRateLimit({ limit: 5, windowMs: 60_000, key: "account:hashed-user" }))
+      .rejects.toThrow("Shared rate limiting is unavailable");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the Redis request cannot connect", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error("network unavailable"));
+    vi.stubGlobal("fetch", fetchMock);
+    const { consumeSharedRateLimit } = await loadLimiter();
+
+    await expect(consumeSharedRateLimit({ limit: 5, windowMs: 60_000, key: "account:hashed-user" }))
+      .rejects.toThrow("network unavailable");
+  });
+
 });
