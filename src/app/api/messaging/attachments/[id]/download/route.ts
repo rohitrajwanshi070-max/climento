@@ -17,7 +17,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (!asset?.bookingId || !await getBookingRealtimeChannel(session.user.id, asset.bookingId)) return NextResponse.json({ error: "Attachment not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
     await prisma.auditLog.create({ data: { actorId: session.user.id, action: "messaging.attachment_downloaded", entityType: "MediaAsset", entityId: asset.id, metadata: { bookingId: asset.bookingId, mimeType: asset.mimeType } } });
     const cloudName = requireEnv("CLOUDINARY_CLOUD_NAME"), apiKey = requireEnv("CLOUDINARY_API_KEY"), apiSecret = requireEnv("CLOUDINARY_API_SECRET");
-    const timestamp = Math.floor(Date.now() / 1000), expiresAt = timestamp + 10 * 60, format = asset.mimeType === "image/jpeg" ? "jpg" : asset.mimeType.split("/")[1];
+    const timestamp = Math.floor(Date.now() / 1000), expiresAt = timestamp + 10 * 60;
+    const formatByMime: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+    const format = formatByMime[asset.mimeType];
+    if (!format || (asset.type === "IMAGE") !== asset.mimeType.startsWith("image/")) return NextResponse.json({ error: "Attachment format is not supported." }, { status: 404, headers: { "Cache-Control": "no-store" } });
     const resourceType = asset.type === "IMAGE" ? "image" : "raw";
     const signedParams = { attachment: "true", expires_at: expiresAt, format, public_id: asset.storageKey, timestamp, type: "authenticated" };
     const signature = signCloudinaryParams(signedParams, apiSecret);
