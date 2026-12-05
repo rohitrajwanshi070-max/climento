@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { BookingChat } from "@/components/dashboard/booking-chat";
 import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { getBookingConversation } from "@/features/messaging/service";
@@ -22,6 +23,8 @@ export default async function BookingMessagesPage({
   }
   const conversation = await getBookingConversation(user.id, bookingId);
   if (!conversation) notFound();
+  const requestHeaders = await headers();
+  const nonce = requestHeaders.get("x-nonce") ?? undefined;
 
   return (
     <DashboardHome
@@ -31,7 +34,7 @@ export default async function BookingMessagesPage({
       nextStepTitle="Keep everything in one place"
       nextStepDescription="Your messages stay connected to this booking."
     >
-      <BookingChat data={conversation} backHref={user.role === "CUSTOMER" ? `/customer/bookings/${bookingId}` : user.role === "PROVIDER" ? "/provider/bookings" : "/agency/bookings"} />
+      <BookingChat data={conversation} nonce={nonce} backHref={user.role === "CUSTOMER" ? `/customer/bookings/${bookingId}` : user.role === "PROVIDER" ? "/provider/bookings" : "/agency/bookings"} />
     </DashboardHome>
   );
 }
