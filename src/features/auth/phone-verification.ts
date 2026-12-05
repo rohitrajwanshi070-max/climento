@@ -12,6 +12,7 @@ export async function requestPhoneVerification(userId: string): Promise<{ ok: tr
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true, phoneVerifiedAt: true } });
   if (!user?.phone || !PHONE_E164.test(user.phone)) return { ok: false, error: "Save a valid phone number in international format before requesting verification." };
   if (user.phoneVerifiedAt) return { ok: false, error: "This phone number is already verified." };
+  await prisma.authToken.deleteMany({ where: { userId, type: "PHONE_VERIFICATION", usedAt: null } });
   const code = String(randomInt(100000, 1000000));
   const tokenHash = hashToken(userId + ":" + user.phone + ":" + code);
   const token = await prisma.authToken.create({
@@ -40,6 +41,7 @@ export async function confirmPhoneVerification(userId: string, code: string): Pr
       if (claimed.count !== 1) throw new Error("PHONE_CODE_ALREADY_USED");
       const updated = await tx.user.updateMany({ where: { id: userId, phone: user.phone }, data: { phoneVerifiedAt: new Date() } });
       if (updated.count !== 1) throw new Error("PHONE_NUMBER_CHANGED");
+      await tx.auditLog.create({ data: { actorId: userId, action: "user.phone.verified", entityType: "User", entityId: userId, metadata: { phoneLastFour: user.phone.slice(-4) } } });
     });
     return { ok: true };
   } catch {

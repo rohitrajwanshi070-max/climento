@@ -276,7 +276,7 @@ export async function updateCustomerMarketingPreferencesAction(_previous: FormSt
 
 export async function requestPhoneVerificationAction(_previous: FormState, _formData: FormData): Promise<FormState> {
   const { user } = await requireUser("/account");
-  const limited = await limitMessage([["account", user.id]]);
+  const limited = await limitMessage([["verificationEmail", user.id]]);
   if (limited) return { error: limited };
   const result = await requestPhoneVerification(user.id);
   if (!result.ok) return { error: result.error };
@@ -285,7 +285,7 @@ export async function requestPhoneVerificationAction(_previous: FormState, _form
 
 export async function confirmPhoneVerificationAction(_previous: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireUser("/account");
-  const limited = await limitMessage([["account", user.id]]);
+  const limited = await limitMessage([["verificationEmail", user.id]]);
   if (limited) return { error: limited };
   const parsed = phoneVerificationCodeSchema.safeParse({ code: formData.get("code") });
   if (!parsed.success) return { fieldErrors: { code: parsed.error.issues[0]?.message ?? "Enter the 6-digit code." } };

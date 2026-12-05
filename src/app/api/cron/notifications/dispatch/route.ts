@@ -82,7 +82,12 @@ export async function POST(request: NextRequest) {
           ? { status: "SENT", sentAt: new Date(), processingAt: null, error: null, providerMessageId: result.providerMessageId ?? null }
           : { status: "FAILED", processingAt: null, error: delivery.channel + " provider did not confirm delivery." },
       });
-      if (result.delivered) { counts.sent += 1; counts.byChannel[delivery.channel] += 1; }
+      if (result.delivered) {
+        counts.sent += 1;
+        if (delivery.channel === "EMAIL") counts.byChannel.EMAIL += 1;
+        else if (delivery.channel === "SMS") counts.byChannel.SMS += 1;
+        else if (delivery.channel === "WHATSAPP") counts.byChannel.WHATSAPP += 1;
+      }
       else counts.failed += 1;
     } catch (error) {
       console.error("[notifications] delivery provider threw", { deliveryId: delivery.id, channel: delivery.channel, error });

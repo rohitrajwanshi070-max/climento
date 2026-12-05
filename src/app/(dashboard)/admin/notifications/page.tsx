@@ -8,6 +8,7 @@ export default async function AdminNotificationsPage() {
   await requireRole(["ADMIN", "SUPER_ADMIN"]);
   const [rows, counts] = await Promise.all([
     prisma.notificationDelivery.findMany({
+      where: { channel: { in: ["EMAIL", "SMS", "WHATSAPP"] } },
       orderBy: { createdAt: "desc" }, take: 150,
       select: {
         id: true, channel: true, status: true, attempts: true, error: true, createdAt: true, sentAt: true,
@@ -17,7 +18,7 @@ export default async function AdminNotificationsPage() {
         } } } },
       },
     }),
-    prisma.notificationDelivery.groupBy({ by: ["channel", "status"], _count: { _all: true } }),
+    prisma.notificationDelivery.groupBy({ where: { channel: { in: ["EMAIL", "SMS", "WHATSAPP"] } }, by: ["channel", "status"], _count: { _all: true } }),
   ]);
   const countFor = (channel: string, status: string) => counts.find((item) => item.channel === channel && item.status === status)?._count._all ?? 0;
   const channels = ["EMAIL", "SMS", "WHATSAPP"] as const;
