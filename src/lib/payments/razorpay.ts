@@ -126,12 +126,12 @@ export function createRazorpayPlan(input: { name: string; description: string; a
   });
 }
 
-export function createRazorpaySubscription(input: { planId: string; accountId: string; accountType: "provider" | "agency"; planCode: string }) {
+export function createRazorpaySubscription(input: { planId: string; accountId: string; accountType: "provider" | "agency"; planCode: string; interval: "monthly" | "yearly" }) {
   return razorpayRequest<{ id: string; status: string; short_url?: string; plan_id: string }>("subscriptions", {
     method: "POST",
     body: JSON.stringify({
       plan_id: input.planId,
-      total_count: 120,
+      total_count: input.interval === "yearly" ? 10 : 120,
       quantity: 1,
       customer_notify: 1,
       notes: { climento_account_id: input.accountId, climento_account_type: input.accountType, climento_plan_code: input.planCode },
