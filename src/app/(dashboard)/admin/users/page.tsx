@@ -47,6 +47,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
                 <form action={updateManagedUserStatusAction} className="mt-5 flex flex-col gap-3 border-t border-midnight/10 pt-4 sm:flex-row sm:items-end">
                   <input type="hidden" name="userId" value={item.id} />
                   <input type="hidden" name="nextStatus" value={item.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED"} />
+                  <input type="hidden" name="expectedStatus" value={item.status} />
                   <div className="min-w-0 flex-1">
                     <label className="mb-1 block text-xs font-bold text-slate-600" htmlFor={`reason-${item.id}`}>Reason (required, audit logged)</label>
                     <input id={`reason-${item.id}`} name="reason" required minLength={8} maxLength={500} placeholder={item.status === "SUSPENDED" ? "Reason for restoring account access" : "Reason for account suspension"} className="min-h-10 w-full rounded-lg border border-midnight/15 px-3 text-sm text-midnight" />
