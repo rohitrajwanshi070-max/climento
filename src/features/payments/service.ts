@@ -446,6 +446,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
       }
       if (eventType === "subscription.charged") {
         const payment = root.payload?.payment?.entity;
+        if (!payment?.id || !Number.isSafeInteger(payment.amount)) throw new Error("Razorpay recurring charge is missing its payment ID or amount.");
         const expectedPrice = subscription.billingInterval === "yearly" ? subscription.plan.priceYearly : subscription.plan.priceMonthly;
         if (!expectedPrice || !matchesRazorpaySubscriptionCharge({ subscriptionId: entity.id, expectedAmountPaise: expectedPrice ? parseRupees(expectedPrice.toString()) : 0n, payment })) {
           throw new Error("Razorpay recurring charge does not match the linked subscription, plan amount or INR currency.");
