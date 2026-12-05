@@ -719,3 +719,14 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Desktop and mobile Playwright now cover the payment-order, payment-verification, dispute-evidence upload-signature and evidence-completion endpoints.
 - Each endpoint must reject a cross-origin POST before attempting authentication, then reject an unauthenticated same-origin POST with HTTP 401 and a no-store response.
 - Latest verification on commit `dab375f`: clean PostgreSQL migrations, Prisma validation/generation, TypeScript, ESLint, all unit tests, production build, seeded agency fixtures, desktop/mobile Playwright and CodeQL all pass.
+
+
+### Marketplace operations and multi-channel notifications — 5 Dec 2026
+- Added protected admin booking operations at `/admin/bookings`, with status/search filters, customer and partner identity, event schedule, payment/refund snapshots, pending reschedule requests, disputes/support counts and recent booking history. Booking state remains read-only here; paid cancellation/refund and disputed cases stay on audited support/finance paths.
+- Added protected individual professional listing management at `/admin/providers`. Admins can deactivate/reactivate marketplace visibility with a mandatory reason and audit record; this does not delete bookings, financial records or suspend the user login.
+- Added phone OTP verification using a one-time, 6-digit code bound to the account and exact E.164 phone value, a 10-minute expiry, one-time token consumption, rate limiting and an audit event. Changing the saved phone number clears its verification and disables SMS/WhatsApp preferences.
+- Added explicit per-account opt-in for transactional SMS and WhatsApp. Only verified phone numbers with channel opt-in are queued; email still requires a verified email address.
+- Extended the protected notification worker to dispatch email through Resend, SMS through Twilio and WhatsApp through Meta WhatsApp Business Cloud API approved templates. Delivery rows retain channel, attempt count, provider message ID and failure status; retry remains an audited admin action and uncertain sends are not automatically retried.
+- Expanded the admin notification queue to show delivery state by channel. Added configuration entries for Twilio and WhatsApp Cloud API; no provider credentials are stored in source control.
+- Added unit coverage for phone verification code validation and desktop/mobile unauthenticated access coverage for the new admin workspaces.
+- External provider delivery is not claimed until Resend/Twilio/Meta credentials, approved WhatsApp template, sender registration/Indian DLT compliance and scheduled CRON_SECRET worker are configured and verified in provider sandboxes. Paid-booking cancellation/refund remains protected by manual support review until gateway refund execution is approved and end-to-end tested.

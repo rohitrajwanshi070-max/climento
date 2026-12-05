@@ -9,7 +9,7 @@ export default async function AccountPage() {
   const { user } = await requireUser("/account");
   const record = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { name: true, email: true, phone: true, emailVerifiedAt: true, customer: { select: { marketingOptIn: true } } },
+    select: { name: true, email: true, phone: true, phoneVerifiedAt: true, smsNotificationsEnabled: true, whatsappNotificationsEnabled: true, emailVerifiedAt: true, customer: { select: { marketingOptIn: true } } },
   });
   if (!record) return null;
 
@@ -28,6 +28,9 @@ export default async function AccountPage() {
           name={record.name}
           email={record.email}
           phone={record.phone}
+          phoneVerifiedAt={record.phoneVerifiedAt}
+          smsNotificationsEnabled={record.smsNotificationsEnabled}
+          whatsappNotificationsEnabled={record.whatsappNotificationsEnabled}
           emailVerified={record.emailVerifiedAt !== null}
           roleLabel={roleLabel}
           marketingOptIn={user.role === "CUSTOMER" ? record.customer?.marketingOptIn ?? false : null}

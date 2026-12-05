@@ -7,6 +7,8 @@ import { getAdminOperationsMetrics } from "@/features/admin/operations-metrics";
 const adminLinks: Array<[string, string]> = [
   ["/admin/reports", "Operations reports"],
   ["/admin/users", "Manage customer & professional accounts"],
+  ["/admin/bookings", "Manage marketplace bookings"],
+  ["/admin/providers", "Manage professional listings"],
   ["/admin/promotions", "Manage promotions & campaigns"],
   ["/admin/featured", "Manage featured professionals"],
   ["/admin/plans", "Manage subscription plans"],
@@ -20,7 +22,7 @@ const adminLinks: Array<[string, string]> = [
   ["/admin/fraud", "Review fraud & safety signals"],
   ["/admin/payments", "Review payments and refunds"],
   ["/admin/invoices", "Review invoice drafts"],
-  ["/admin/notifications", "Email delivery queue"],
+  ["/admin/notifications", "Email, SMS & WhatsApp delivery queue"],
   ["/admin/ledger", "Open financial ledger"],
   ["/admin/payouts", "Review partner payouts"],
   ["/admin/audit", "View audit log"],

@@ -7,25 +7,33 @@ import {
   signOutOtherDevicesAction,
   updateProfileAction,
   updateCustomerMarketingPreferencesAction,
+  requestPhoneVerificationAction,
+  confirmPhoneVerificationAction,
 } from "@/features/auth/actions";
 import { initialFormState } from "@/features/auth/form-state";
 import { FormAlert, PasswordField, SubmitButton, TextField } from "./form-controls";
+import { updateNotificationChannelPreferencesAction } from "@/features/notifications/preferences-actions";
 
 type Props = {
   name: string;
   email: string;
   phone: string | null;
+  phoneVerifiedAt: Date | null;
+  smsNotificationsEnabled: boolean;
+  whatsappNotificationsEnabled: boolean;
   emailVerified: boolean;
   roleLabel: string;
   marketingOptIn?: boolean | null;
 };
 
-export function AccountSettings({ name, email, phone, emailVerified, roleLabel, marketingOptIn }: Props) {
+export function AccountSettings({ name, email, phone, phoneVerifiedAt, smsNotificationsEnabled, whatsappNotificationsEnabled, emailVerified, roleLabel, marketingOptIn }: Props) {
   const [profileState, profileAction] = useActionState(updateProfileAction, initialFormState);
   const [passwordState, passwordAction] = useActionState(changePasswordAction, initialFormState);
   const [verificationState, verificationAction] = useActionState(resendVerificationAction, initialFormState);
   const [sessionsState, sessionsAction] = useActionState(signOutOtherDevicesAction, initialFormState);
   const [marketingState, marketingAction] = useActionState(updateCustomerMarketingPreferencesAction, initialFormState);
+  const [phoneRequestState, phoneRequestAction] = useActionState(requestPhoneVerificationAction, initialFormState);
+  const [phoneConfirmState, phoneConfirmAction] = useActionState(confirmPhoneVerificationAction, initialFormState);
 
   return (
     <div className="space-y-7">
@@ -45,6 +53,49 @@ export function AccountSettings({ name, email, phone, emailVerified, roleLabel, 
           <TextField label="Email address" name="email-display" type="email" value={email} readOnly hint="Email changes are handled by support to protect account ownership." />
           <TextField label="Phone number" name="phone" type="tel" autoComplete="tel" defaultValue={profileState.values?.phone ?? phone ?? ""} error={profileState.fieldErrors?.phone} />
           <SubmitButton pendingLabel="Saving profile...">Save changes</SubmitButton>
+        </form>
+      </section>
+
+
+      <section className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm sm:p-8">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-peach-deep">Phone security</p>
+        <h2 className="mt-2 font-display text-xl font-extrabold text-midnight">Verify your phone number</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Phone verification is required before Climento can send optional booking alerts by SMS or WhatsApp.</p>
+        {phoneVerifiedAt ? (
+          <p className="mt-4 inline-flex rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">Phone verified</p>
+        ) : (
+          <div className="mt-5 space-y-4">
+            {!phone ? <p className="text-sm text-amber-800">Save your phone number above first. Use international format, for example +919876543210.</p> : null}
+            <form action={phoneRequestAction} className="space-y-3">
+              {phoneRequestState.error ? <FormAlert tone="error">{phoneRequestState.error}</FormAlert> : null}
+              {phoneRequestState.success ? <FormAlert tone="success">{phoneRequestState.success}</FormAlert> : null}
+              <SubmitButton pendingLabel="Sending code...">Send verification code by SMS</SubmitButton>
+            </form>
+            <form action={phoneConfirmAction} className="space-y-3">
+              {phoneConfirmState.error ? <FormAlert tone="error">{phoneConfirmState.error}</FormAlert> : null}
+              {phoneConfirmState.success ? <FormAlert tone="success">{phoneConfirmState.success}</FormAlert> : null}
+              <TextField label="6-digit verification code" name="code" inputMode="numeric" maxLength={6} autoComplete="one-time-code" error={phoneConfirmState.fieldErrors?.code} />
+              <SubmitButton pendingLabel="Verifying phone...">Verify phone number</SubmitButton>
+            </form>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-midnight/10 bg-white p-6 shadow-sm sm:p-8">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-peach-deep">Transactional alerts</p>
+        <h2 className="mt-2 font-display text-xl font-extrabold text-midnight">SMS and WhatsApp notifications</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-600">These preferences cover booking and account activity only. Email and in-app notifications remain available. You can opt out at any time.</p>
+        <form action={updateNotificationChannelPreferencesAction} className="mt-5 space-y-4">
+          <label className="flex items-start gap-3 text-sm text-slate-700">
+            <input type="checkbox" name="smsNotificationsEnabled" defaultChecked={smsNotificationsEnabled} disabled={!phoneVerifiedAt} className="mt-0.5 h-4 w-4 rounded border-midnight/30 accent-midnight" />
+            <span>Send me transactional SMS updates.</span>
+          </label>
+          <label className="flex items-start gap-3 text-sm text-slate-700">
+            <input type="checkbox" name="whatsappNotificationsEnabled" defaultChecked={whatsappNotificationsEnabled} disabled={!phoneVerifiedAt} className="mt-0.5 h-4 w-4 rounded border-midnight/30 accent-midnight" />
+            <span>Send me transactional WhatsApp updates.</span>
+          </label>
+          {!phoneVerifiedAt ? <p className="text-xs text-amber-800">Verify your phone number above before enabling these channels.</p> : null}
+          <button type="submit" className="inline-flex min-h-10 items-center rounded-full bg-midnight px-5 text-sm font-bold text-white hover:bg-midnight-raised">Save notification preferences</button>
         </form>
       </section>
 

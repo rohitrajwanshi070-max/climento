@@ -358,7 +358,18 @@ export async function updateProfile(
   input: { name: string; phone?: string | undefined },
 ): Promise<{ ok: true } | Failure> {
   try {
-    await prisma.user.update({ where: { id: userId }, data: { name: input.name, phone: input.phone ?? null } });
+    const current = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true } });
+    if (!current) return { ok: false, error: "Your account could not be found." };
+    const nextPhone = input.phone ?? null;
+    const phoneChanged = current.phone !== nextPhone;
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        name: input.name,
+        phone: nextPhone,
+        ...(phoneChanged ? { phoneVerifiedAt: null, smsNotificationsEnabled: false, whatsappNotificationsEnabled: false } : {}),
+      },
+    });
     return { ok: true };
   } catch (error) {
     const conflict = describeConflict(error);

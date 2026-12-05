@@ -8,6 +8,8 @@ import { getRequestMeta } from "@/lib/auth/request";
 import { createSession, destroyCurrentSession, revokeOtherSessions } from "@/lib/auth/session";
 import { RateLimitedError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
+import { requestPhoneVerification, confirmPhoneVerification } from "./phone-verification";
+import { phoneVerificationCodeSchema } from "./phone-verification-schemas";
 import { revalidatePath } from "next/cache";
 import { dashboardPathFor } from "@/lib/permissions";
 import { echoValues, formDataToObject, zodFieldErrors, type FormState } from "./form-state";
@@ -269,4 +271,26 @@ export async function updateCustomerMarketingPreferencesAction(_previous: FormSt
   if (updated.count !== 1) return { error: "Your customer profile could not be updated. Please contact support." };
   revalidatePath("/account");
   return { success: marketingOptIn ? "Product and offer updates enabled." : "Product and offer updates disabled." };
+}
+
+
+export async function requestPhoneVerificationAction(_previous: FormState, _formData: FormData): Promise<FormState> {
+  const { user } = await requireUser("/account");
+  const limited = await limitMessage([["account", user.id]]);
+  if (limited) return { error: limited };
+  const result = await requestPhoneVerification(user.id);
+  if (!result.ok) return { error: result.error };
+  return { success: "A verification code was sent to your phone. It expires in 10 minutes." };
+}
+
+export async function confirmPhoneVerificationAction(_previous: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await requireUser("/account");
+  const limited = await limitMessage([["account", user.id]]);
+  if (limited) return { error: limited };
+  const parsed = phoneVerificationCodeSchema.safeParse({ code: formData.get("code") });
+  if (!parsed.success) return { fieldErrors: { code: parsed.error.issues[0]?.message ?? "Enter the 6-digit code." } };
+  const result = await confirmPhoneVerification(user.id, parsed.data.code);
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/account");
+  return { success: "Your phone number is verified." };
 }
