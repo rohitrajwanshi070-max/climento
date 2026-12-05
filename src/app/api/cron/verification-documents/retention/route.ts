@@ -14,13 +14,13 @@ export async function POST(request:Request) {
  if(!cloudName||!apiKey||!apiSecret)return NextResponse.json({error:"Private storage is not configured."},{status:503});
  const daysRaw=process.env.IDENTITY_DOCUMENT_RETENTION_DAYS;
  if(!daysRaw||!/^\d+$/.test(daysRaw)||Number(daysRaw)<30||Number(daysRaw)>3650)return NextResponse.json({error:"Set IDENTITY_DOCUMENT_RETENTION_DAYS to a reviewed value between 30 and 3650."},{status:503});
- const cutoff=new Date(Date.now());const batch=await prisma.verificationDocument.findMany({where:{deletedAt:null,retentionUntil:{lte:cutoff},verificationRequest:{status:{not:"PENDING"}}},orderBy:{retentionUntil:"asc"},take:50,select:{id:true,storageKey:true}});
+ const cutoff=new Date(Date.now());const batch=await prisma.verificationDocument.findMany({where:{deletedAt:null,retentionUntil:{lte:cutoff},verificationRequest:{status:{not:"PENDING"}}},orderBy:{retentionUntil:"asc"},take:50,select:{id:true,storageKey:true,mimeType:true}});
  const auth=`Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}`;let deleted=0,failed=0;
  for(const doc of batch){
   const timestamp=Math.floor(Date.now()/1000);const signed=cloudinaryDestroyParams(doc.storageKey,timestamp,apiSecret);
   const body=new URLSearchParams({public_id:signed.public_id,timestamp:String(signed.timestamp),type:signed.type,signature:signed.signature,api_key:apiKey});
   try{
-   const response=await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/raw/destroy`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Authorization:auth},body,cache:"no-store",signal:AbortSignal.timeout(15000)});
+   const response=await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${doc.mimeType === "application/pdf" ? "raw" : "image"}/destroy`,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Authorization:auth},body,cache:"no-store",signal:AbortSignal.timeout(15000)});
    const result=response.ok?await response.json() as {result?:string}:null;
    if(result?.result==="ok"||result?.result==="not found"){
     await prisma.verificationDocument.update({where:{id:doc.id},data:{deletedAt:new Date(),storageKey:`deleted-${doc.id}`}});
