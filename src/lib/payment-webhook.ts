@@ -74,7 +74,7 @@ export function isValidWebhookEnvelope(value: unknown): value is { event: string
   const event = (value as Record<string, unknown>).event;
   return typeof event === "string"
     && event.length <= 100
-    && /^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$/.test(event);
+    && /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/.test(event);
 }
 
 /** Event IDs are opaque gateway identifiers, but must be safe to persist and log. */
@@ -82,5 +82,5 @@ export function isValidWebhookEventId(value: string): boolean {
   return value.length > 0
     && value.length <= 255
     && value.trim() === value
-    && !/[\\u0000-\\u001f\\u007f]/.test(value);
+    && !/[\u0000-\u001f\u007f]/.test(value);
 }
