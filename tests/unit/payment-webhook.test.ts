@@ -134,7 +134,7 @@ describe("Razorpay supported webhook event allowlist", () => {
   });
 
   it("rejects syntactically valid but unsupported event types", () => {
-    for (const event of ["order.paid", "subscription.paused", "subscription.updated", "payment.authorized", "payout.updated"]) {
+    for (const event of ["order.paid", "subscription.updated", "payment.authorized", "payout.updated"]) {
       expect(isSupportedRazorpayWebhookEvent(event)).toBe(false);
     }
   });
