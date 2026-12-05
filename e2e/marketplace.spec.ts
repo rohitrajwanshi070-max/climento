@@ -92,6 +92,42 @@ test.describe("authentication and private route boundaries", () => {
   });
 
 
+test.describe("cookie-authenticated mutation API boundaries", () => {
+  const mutationRoutes = [
+    "/api/payments/orders",
+    "/api/payments/verify",
+    "/api/disputes/evidence/upload-signature",
+    "/api/disputes/evidence/complete-upload",
+  ];
+
+  for (const route of mutationRoutes) {
+    test(`${route} rejects cross-origin requests before authentication`, async ({ request }) => {
+      const response = await request.post(route, {
+        headers: {
+          origin: "https://attacker.invalid",
+          "content-type": "application/json",
+        },
+        data: {},
+      });
+      expect(response.status(), route).toBe(403);
+      await expect(response.json()).resolves.toMatchObject({ error: "Cross-origin request rejected." });
+    });
+
+    test(`${route} requires an authenticated same-origin session`, async ({ request }) => {
+      const origin = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+      const response = await request.post(route, {
+        headers: {
+          origin,
+          "content-type": "application/json",
+        },
+        data: {},
+      });
+      expect(response.status(), route).toBe(401);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+    });
+  }
+});
+
 test.describe("agency invitation token boundaries", () => {
   test("rejects malformed invitation tokens without exposing an invitation", async ({ request }) => {
     const response = await request.get("/agency/invitations/not-a-valid-token", { maxRedirects: 0 });
