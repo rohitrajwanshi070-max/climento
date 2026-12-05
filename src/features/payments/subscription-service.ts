@@ -1,11 +1,11 @@
 import "server-only";
+import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { parseRupees } from "@/lib/money";
 import { cancelRazorpaySubscription, createRazorpayPlan, createRazorpaySubscription, fetchRazorpaySubscription, razorpayKeyId } from "@/lib/payments/razorpay";
 import { verifySubscriptionCheckoutSignatureWithSecret } from "@/lib/payments/signatures";
 import { requireEnv } from "@/lib/env";
 
-type AccountRole = "PROVIDER" | "AGENCY_OWNER";
 type Interval = "monthly" | "yearly";
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -24,7 +24,7 @@ export async function getSubscriptionPlansForAccount() {
   });
 }
 
-export async function createAccountSubscriptionCheckout(userId: string, role: AccountRole, planId: string, interval: Interval): Promise<Result<{ subscriptionId: string; keyId: string; shortUrl: string | null; planName: string; amountPaise: number }>> {
+export async function createAccountSubscriptionCheckout(userId: string, role: Role, planId: string, interval: Interval): Promise<Result<{ subscriptionId: string; keyId: string; shortUrl: string | null; planName: string; amountPaise: number }>> {
   if (role !== "PROVIDER" && role !== "AGENCY_OWNER") return { ok: false, error: "Only a provider or agency owner can purchase a professional plan." };
   if (!["monthly", "yearly"].includes(interval)) return { ok: false, error: "Choose a valid billing interval." };
   try {
