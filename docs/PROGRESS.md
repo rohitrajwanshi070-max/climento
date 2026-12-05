@@ -6,12 +6,12 @@ Last updated: Desktop/mobile agency-invitation E2E now completes the real seeded
 - Admin support inbox now identifies paid-booking cancellation review tickets separately, removes the internal classification prefix from the displayed subject, and shows the linked booking context.
 - The inbox explicitly reminds staff to review captured payments, dispute holds and the applicable cancellation policy; opening a review request does not cancel the booking or issue a refund.
 - Added unit coverage for the paid-cancellation ticket classification and subject presentation.
-- CI verification pending for this branch head.
+- TypeScript, ESLint, unit tests, production build, desktop/mobile Playwright and CodeQL passed on commit `dab375f`.
 
 ### Notification email safety regression coverage
 - Same-origin notification destination resolution and HTML escaping are isolated in pure helpers and covered by unit tests for relative URLs, cross-origin URLs, protocol-relative URLs, JavaScript URLs, malformed base URLs and HTML metacharacters.
 - The dispatcher uses these helpers before composing notification emails; untrusted notification titles and bodies remain escaped and external links are omitted.
-- CI verification is pending for the current branch head.
+- TypeScript, ESLint, unit tests, production build, desktop/mobile Playwright and CodeQL passed on commit `dab375f`.
 
 ## Phases
 
