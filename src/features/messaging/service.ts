@@ -31,6 +31,7 @@ async function getBookingChatAccess(
       conversation: { select: { id: true } },
     },
   });
+  if (!booking) return null;
   const participantIds = getBookingChatParticipantIds(booking, userId);
   if (!participantIds) return null;
   return { booking, participantIds };
