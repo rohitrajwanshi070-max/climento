@@ -1,5 +1,12 @@
 
 
+### Admin notification delivery queue operations — 5 Dec 2026
+- Replaced the fixed latest-150 delivery view with database-backed 25-row pagination and stable newest-first ordering.
+- Added recipient/title search and channel/status filters; filter state is retained while paging and the clear action resets all filters.
+- Per-channel status totals remain global across the queue, while result totals reflect the active filters. Recipient eligibility and the existing audited retry guard remain enforced.
+- This is an admin queue usability improvement; provider credentials, scheduled worker configuration and real external delivery verification remain deployment-stage requirements.
+
+
 ### Booking engine edge-case hardening (5 Dec 2026)
 - Added a shared strict future-start guard to provider and agency acceptance. A pending request whose event has started can no longer be accepted; agency acceptance rechecks the locked booking time before changing state.
 - Agency booking creation now blocks self-booking by the agency owner or active team member, customer pending-request bursts, and duplicate active requests for the same agency/time window. Blocked attempts are audited.
