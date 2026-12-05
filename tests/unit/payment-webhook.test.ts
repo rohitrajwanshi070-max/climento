@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideWebhookClaim, isSameWebhookEvent, isValidWebhookEnvelope, isValidWebhookEventId, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
+import { decideWebhookClaim, isSameWebhookEvent, isValidWebhookEnvelope, isValidWebhookEventId, isSupportedRazorpayWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
 
 describe("Razorpay webhook event identity", () => {
   it("accepts an identical event redelivery", () => {
@@ -120,6 +120,24 @@ describe("Razorpay event state consistency", () => {
   });
 });
 
+
+
+describe("Razorpay supported webhook event allowlist", () => {
+  it("accepts only event types with implemented reconciliation handlers", () => {
+    for (const event of [
+      "payment.captured", "payment.failed", "refund.processed", "refund.failed",
+      "payout.queued", "payout.initiated", "payout.processed", "payout.failed", "payout.reversed",
+    ]) {
+      expect(isSupportedRazorpayWebhookEvent(event)).toBe(true);
+    }
+  });
+
+  it("rejects syntactically valid but unsupported event types", () => {
+    for (const event of ["order.paid", "subscription.charged", "payment.authorized", "payout.updated"]) {
+      expect(isSupportedRazorpayWebhookEvent(event)).toBe(false);
+    }
+  });
+});
 
 describe("Razorpay webhook envelope validation", () => {
   it("accepts a non-empty bounded event name on a JSON object", () => {
