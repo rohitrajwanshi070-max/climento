@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     const scanResponse = await fetch(scannerUrl, { method: "POST", headers: { Authorization: `Bearer ${scannerToken}` }, body: form, cache: "no-store", signal: AbortSignal.timeout(30000) });
     if (!scanResponse.ok) throw new Error(`Malware scanner returned HTTP ${scanResponse.status}.`);
     const scan = await scanResponse.json() as { clean?: boolean; infected?: boolean; engine?: string; signature?: string };
-    if (scan.clean !== true && scan.infected !== true) throw new Error("Malware scanner response was not conclusive.");
+    if (scan.clean === scan.infected || typeof scan.engine !== "string" || !scan.engine.trim()) throw new Error("Malware scanner response was not conclusive or did not identify its scanning engine.");
     const scanStatus = scan.clean ? "CLEAN" : "INFECTED";
     await prisma.verificationDocument.update({ where: { id: document.id }, data: { scanStatus, scanProvider: (scan.engine || "configured-scanner").slice(0, 80), scanResult: (scan.signature || (scan.clean ? "clean" : "infected")).slice(0, 160), scannedAt: new Date() } });
     await prisma.auditLog.create({ data: { actorId: user.id, action: scan.clean ? "verification.document_scanned_clean" : "verification.document_quarantined", entityType: "VerificationDocument", entityId: document.id, metadata: { verificationRequestId: requestRecord.id, mimeType: rule.mimeType, sizeBytes: asset.bytes, scanner: scan.engine ?? "configured-scanner" } } });
