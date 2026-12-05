@@ -406,7 +406,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
   }
 
   try {
-    const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; method?: string; status?: string; amount?: number; currency?: string } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string; currency?: string } }; subscription?: { entity?: { id?: string; status?: string; current_start?: number; current_end?: number } } } };
+    const root = payload as unknown as { payload?: { payment?: { entity?: { id?: string; order_id?: string; subscription_id?: string; method?: string; status?: string; amount?: number; currency?: string; created_at?: number } }; refund?: { entity?: { id?: string; payment_id?: string; amount?: number; status?: string; currency?: string } }; subscription?: { entity?: { id?: string; status?: string; current_start?: number; current_end?: number } } } };
     if (eventType.startsWith("payout.")) {
       await reconcileRazorpayPayoutWebhook(eventId, eventType, root as unknown as Parameters<typeof reconcileRazorpayPayoutWebhook>[2]);
     }
@@ -429,7 +429,7 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
       if (!expected || entity.status !== expected) throw new Error("Razorpay subscription event type does not match the subscription entity status.");
       const subscription = await prisma.subscription.findFirst({
         where: { gatewaySubscriptionId: entity.id },
-        select: { id: true, status: true, providerId: true, agencyId: true },
+        select: { id: true, status: true, providerId: true, agencyId: true, billingInterval: true, plan: { select: { priceMonthly: true, priceYearly: true } } },
       });
       if (!subscription) throw new Error("Razorpay subscription is not linked to a Climento subscription.");
       const nextStatus = eventType === "subscription.cancelled" ? "CANCELLED"
@@ -438,6 +438,34 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
         : eventType === "subscription.pending" || eventType === "subscription.authenticated" ? "TRIALING" : "ACTIVE";
       const periodStart = entity.current_start;
       const periodEnd = entity.current_end;
+      if (eventType === "subscription.charged") {
+        const payment = root.payload?.payment?.entity;
+        const expectedPrice = subscription.billingInterval === "yearly" ? subscription.plan.priceYearly : subscription.plan.priceMonthly;
+        if (!payment?.id || payment.subscription_id !== entity.id || payment.status !== "captured" || payment.currency !== "INR" ||
+          !Number.isSafeInteger(payment.amount) || (payment.amount ?? 0) <= 0 || !expectedPrice ||
+          BigInt(payment.amount!) !== parseRupees(expectedPrice.toString())) {
+          throw new Error("Razorpay recurring charge does not match the linked subscription, plan amount or INR currency.");
+        }
+        const capturedAmount = toDecimalString(BigInt(payment.amount!));
+        const existingCharge = await prisma.subscriptionPayment.findUnique({ where: { gatewayPaymentId: payment.id }, select: { subscriptionId: true, amount: true, currency: true } });
+        if (existingCharge) {
+          if (existingCharge.subscriptionId !== subscription.id || existingCharge.amount.toString() !== capturedAmount || existingCharge.currency !== "INR") {
+            throw new Error("Razorpay reused a subscription payment ID with different charge details.");
+          }
+        } else {
+          try {
+            await prisma.subscriptionPayment.create({ data: {
+              subscriptionId: subscription.id, gatewayPaymentId: payment.id, amount: capturedAmount, currency: "INR", status: "CAPTURED",
+              periodStart: new Date((periodStart as number) * 1000), periodEnd: new Date((periodEnd as number) * 1000),
+              capturedAt: Number.isSafeInteger(payment.created_at) ? new Date((payment.created_at as number) * 1000) : new Date(),
+            } });
+          } catch (error) {
+            if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+            const racedCharge = await prisma.subscriptionPayment.findUnique({ where: { gatewayPaymentId: payment.id }, select: { subscriptionId: true, amount: true, currency: true } });
+            if (!racedCharge || racedCharge.subscriptionId !== subscription.id || racedCharge.amount.toString() !== capturedAmount || racedCharge.currency !== "INR") throw error;
+          }
+        }
+      }
       if (eventType === "subscription.charged" || eventType === "subscription.activated") {
         if (!Number.isSafeInteger(periodStart) || !Number.isSafeInteger(periodEnd) || (periodStart as number) <= 0 || (periodEnd as number) <= (periodStart as number)) {
           throw new Error("Razorpay subscription renewal event has invalid billing period timestamps.");
