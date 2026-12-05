@@ -8,6 +8,7 @@ import { canCaptureBookingPayment, getBookingPaymentPlan } from "@/lib/booking-p
 import { canApplyBookingRefund, canReserveRefundAmount, isBookingFullyRefunded } from "@/lib/refund-reconciliation";
 import { assertLedgerBalanced, buildBalancedLedgerLines } from "@/lib/ledger";
 import { evaluatePaymentLedgerReconciliation } from "@/lib/payment-reconciliation";
+import { evaluateLedgerIntegrity } from "@/lib/ledger-reconciliation";
 import { decideCaptureReplay } from "@/lib/payment-capture";
 import { isValidRazorpayOrderResponse, isValidRazorpayRefundResponse } from "@/lib/razorpay-contracts";
 import { canAdminRetryWebhookEvent, decideWebhookClaim, isSameWebhookEvent, isSupportedRazorpayWebhookEvent, matchesPaymentWebhookStatus, matchesRefundWebhook } from "@/lib/payment-webhook";
@@ -846,6 +847,34 @@ export async function getAdminPaymentLedgerReconciliation() {
   );
   return { checked: payments.length, issues };
 }
+/**
+ * Read-only double-entry journal audit over the latest 500 ledger movements.
+ * This is an internal database integrity check, not a gateway settlement report.
+ */
+export async function getAdminLedgerIntegrityOverview() {
+  const transactions = await prisma.ledgerTransaction.findMany({
+    orderBy: { createdAt: "desc" },
+    take: 500,
+    select: {
+      id: true, sourceType: true, sourceId: true, currency: true,
+      entries: { select: { accountCode: true, direction: true, amount: true, currency: true } },
+    },
+  });
+  const issues = evaluateLedgerIntegrity(transactions.map((transaction) => ({
+    id: transaction.id,
+    sourceType: transaction.sourceType,
+    sourceId: transaction.sourceId,
+    currency: transaction.currency,
+    entries: transaction.entries.map((entry) => ({
+      accountCode: entry.accountCode,
+      direction: entry.direction,
+      amount: entry.amount.toString(),
+      currency: entry.currency,
+    })),
+  })));
+  return { checked: transactions.length, issues };
+}
+
 /** Issue a paid booking invoice only after finance checks. This is a commercial booking invoice, not a GST tax invoice. */
 export async function issueAdminBookingInvoice(adminId: string, invoiceId: string): Promise<Result<{ number: string }>> {
   try {

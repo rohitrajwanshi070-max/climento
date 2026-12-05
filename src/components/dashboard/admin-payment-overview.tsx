@@ -22,6 +22,37 @@ function ReconciliationOverview({ checked, issues }: ReconciliationOverviewProps
 }
 
 
+type LedgerIntegrityProps = {
+  checked: number;
+  issues: { transactionId: string; source: string; code: string }[];
+};
+
+function LedgerIntegrityOverview({ checked, issues }: LedgerIntegrityProps) {
+  return (
+    <section className="mb-8 rounded-2xl border border-midnight/10 bg-white p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-display text-lg font-extrabold text-midnight">Double-entry journal integrity</h2>
+          <p className="mt-1 text-sm text-slate-600">Checks debit/credit equality, positive amounts, INR consistency and duplicate source references.</p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-xs font-bold ${issues.length ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}`}>{issues.length} exceptions</span>
+      </div>
+      <p className="mt-3 text-sm text-slate-600">Checked {checked} latest journal transaction(s). This is an internal consistency sample, not bank or Razorpay settlement reconciliation.</p>
+      {issues.length ? (
+        <div className="mt-4 space-y-2">
+          {issues.slice(0, 50).map((issue, index) => (
+            <div key={issue.transactionId + issue.code + index} className="rounded-xl border border-rose-200 bg-rose-50 p-3">
+              <p className="text-sm font-bold text-rose-900">{issue.code.replaceAll("_", " ")}</p>
+              <p className="mt-1 break-all font-mono text-xs text-rose-800">{issue.source} · Journal {issue.transactionId}</p>
+            </div>
+          ))}
+          {issues.length > 50 ? <p className="text-xs text-slate-500">Showing first 50 of {issues.length} exceptions.</p> : null}
+        </div>
+      ) : <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">No journal inconsistencies found in this sample.</p>}
+    </section>
+  );
+}
+
 type PaymentRow = {
   id: string; gatewayOrderId: string; gatewayPaymentId: string | null; status: string; kind: string;
   amount: string; amountRefunded: string; currency: string; createdAt: Date; capturedAt: Date | null;
@@ -187,10 +218,11 @@ function WebhookEventOverview({ events }: { events: WebhookEventRow[] }) {
   );
 }
 
-export function AdminPaymentOverview({ payments, webhookEvents, webhookHistory, refundExceptions, reconciliation }: { payments: PaymentRow[]; webhookEvents: WebhookEventRow[]; webhookHistory: ProcessedWebhookEventRow[]; refundExceptions: RefundExceptionRow[]; reconciliation: { checked: number; issues: { paymentId: string; code: string }[] } }) {
+export function AdminPaymentOverview({ payments, webhookEvents, webhookHistory, refundExceptions, reconciliation, ledgerIntegrity }: { payments: PaymentRow[]; webhookEvents: WebhookEventRow[]; webhookHistory: ProcessedWebhookEventRow[]; refundExceptions: RefundExceptionRow[]; reconciliation: { checked: number; issues: { paymentId: string; code: string }[] }; ledgerIntegrity: LedgerIntegrityProps }) {
   return (
     <div className="mt-8">
       <ReconciliationOverview checked={reconciliation.checked} issues={reconciliation.issues} />
+      <LedgerIntegrityOverview checked={ledgerIntegrity.checked} issues={ledgerIntegrity.issues} />
       <RefundExceptionOverview refunds={refundExceptions} />
       <WebhookEventOverview events={webhookEvents} />
       <ProcessedWebhookHistory events={webhookHistory} />

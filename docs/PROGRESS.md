@@ -1,5 +1,11 @@
 
 
+### Double-entry journal integrity monitor (5 Dec 2026)
+- Added a read-only journal integrity evaluator for positive exact-paise amounts, balanced debit/credit totals, INR currency consistency, minimum journal line count, valid directions and duplicate immutable source references.
+- Admin Payments now shows a separate integrity panel over the latest 500 journal transactions alongside the existing captured-payment/refund reconciliation sample.
+- Added unit tests for balanced journals and each major invalid/duplicate condition. The monitor does not repair records or claim to reconcile bank/Razorpay settlement statements.
+
+
 ### Payout create-response finality guard (5 Dec 2026)
 - RazorpayX create-transfer responses now always leave a valid payout in PROCESSING, including responses whose status text says processed, failed or rejected.
 - The create response never posts payout ledger movements, sets processedAt or tells the partner that funds have arrived. Signed payout lifecycle webhooks remain the only path to PAID/FAILED transitions and financial postings.
