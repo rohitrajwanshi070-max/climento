@@ -1,31 +1,11 @@
 import { parseRupees } from "@/lib/money";
 
-export type LedgerIntegrityEntry = {
-  accountCode: string;
-  direction: string;
-  amount: string;
-  currency: string;
-};
-
-export type LedgerIntegrityTransaction = {
-  id: string;
-  sourceType: string;
-  sourceId: string;
-  currency: string;
-  entries: LedgerIntegrityEntry[];
-};
-
+export type LedgerIntegrityEntry = { accountCode: string; direction: string; amount: string; currency: string };
+export type LedgerIntegrityTransaction = { id: string; sourceType: string; sourceId: string; currency: string; entries: LedgerIntegrityEntry[] };
 export type LedgerIntegrityIssue = {
   transactionId: string;
   source: string;
-  code:
-    | "DUPLICATE_SOURCE"
-    | "TOO_FEW_ENTRIES"
-    | "INVALID_AMOUNT"
-    | "NON_POSITIVE_AMOUNT"
-    | "INVALID_DIRECTION"
-    | "CURRENCY_MISMATCH"
-    | "UNBALANCED";
+  code: "DUPLICATE_SOURCE" | "TOO_FEW_ENTRIES" | "INVALID_AMOUNT" | "NON_POSITIVE_AMOUNT" | "INVALID_DIRECTION" | "CURRENCY_MISMATCH" | "UNBALANCED";
 };
 
 /** Read-only journal checks. It never repairs or mutates financial records. */
@@ -36,10 +16,7 @@ export function evaluateLedgerIntegrity(transactions: LedgerIntegrityTransaction
   for (const transaction of transactions) {
     const source = `${transaction.sourceType}:${transaction.sourceId}`;
     sourceCounts.set(source, (sourceCounts.get(source) ?? 0) + 1);
-
-    if (transaction.entries.length < 2) {
-      issues.push({ transactionId: transaction.id, source, code: "TOO_FEW_ENTRIES" });
-    }
+    if (transaction.entries.length < 2) issues.push({ transactionId: transaction.id, source, code: "TOO_FEW_ENTRIES" });
 
     let debit = 0n;
     let credit = 0n;
@@ -52,12 +29,15 @@ export function evaluateLedgerIntegrity(transactions: LedgerIntegrityTransaction
 
     for (const entry of transaction.entries) {
       if (entry.currency !== transaction.currency) currencyMismatch = true;
+      if (entry.direction !== "DEBIT" && entry.direction !== "CREDIT") {
+        invalidDirection = true;
+        continue;
+      }
       try {
         const amount = parseRupees(entry.amount);
         if (amount <= 0n) nonPositive = true;
         if (entry.direction === "DEBIT") { debit += amount; debitCount += 1; }
-        else if (entry.direction === "CREDIT") { credit += amount; creditCount += 1; }
-        else invalidDirection = true;
+        else { credit += amount; creditCount += 1; }
       } catch {
         invalidAmount = true;
       }
@@ -74,10 +54,7 @@ export function evaluateLedgerIntegrity(transactions: LedgerIntegrityTransaction
 
   for (const transaction of transactions) {
     const source = `${transaction.sourceType}:${transaction.sourceId}`;
-    if ((sourceCounts.get(source) ?? 0) > 1) {
-      issues.push({ transactionId: transaction.id, source, code: "DUPLICATE_SOURCE" });
-    }
+    if ((sourceCounts.get(source) ?? 0) > 1) issues.push({ transactionId: transaction.id, source, code: "DUPLICATE_SOURCE" });
   }
-
   return issues;
 }
