@@ -139,11 +139,12 @@ test.describe("agency invitation token boundaries", () => {
     await expect(page.getByText(email)).toBeVisible();
     await expect(page.getByRole("button", { name: "Accept agency invitation" })).toBeVisible();
     await page.getByRole("button", { name: "Accept agency invitation" }).click();
-    const acceptanceError = page.getByRole("alert");
-    if (await acceptanceError.isVisible().catch(() => false)) {
-      throw new Error(`Agency invitation acceptance failed: ${await acceptanceError.innerText()}`);
-    }
-    await expect(page.getByRole("status")).toContainText("You have joined the agency workspace");
+    // Wait for this form's actual Server Action result. A generic or empty
+    // alert elsewhere in the dashboard shell is not an acceptance failure.
+    await expect(
+      page.getByRole("status").filter({ hasText: "You have joined the agency workspace" }),
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Accept agency invitation" })).toBeDisabled();
   });});
 
 test.describe("search engine boundaries", () => {
