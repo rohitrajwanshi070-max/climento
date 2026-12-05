@@ -8,10 +8,9 @@ export function isBookingStatus(value: string): value is BookingStatus {
   return bookingStatuses.includes(value as BookingStatus);
 }
 
-export async function getAdminBookings(input: { search?: string; status?: BookingStatus }) {
+export async function getAdminBookings(input: { search?: string; status?: BookingStatus; page?: number }) {
   const term = (input.search ?? "").trim().slice(0, 100);
-  return prisma.booking.findMany({
-    where: {
+  const where = {
       ...(input.status ? { status: input.status } : {}),
       ...(term ? { OR: [
         { reference: { contains: term, mode: "insensitive" } },
@@ -22,9 +21,16 @@ export async function getAdminBookings(input: { search?: string; status?: Bookin
         { provider: { is: { displayName: { contains: term, mode: "insensitive" } } } },
         { agency: { is: { name: { contains: term, mode: "insensitive" } } } },
       ] } : {}),
-    },
-    orderBy: { createdAt: "desc" },
-    take: 100,
+    };
+  const pageSize = 25;
+  const total = await prisma.booking.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(pageCount, Math.max(1, Math.floor(input.page ?? 1)));
+  const bookings = await prisma.booking.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * pageSize,
+    take: pageSize,
     select: {
       id: true, reference: true, status: true, eventName: true, venueName: true,
       startAt: true, endAt: true, totalAmount: true, amountPaid: true, currency: true,
@@ -39,4 +45,5 @@ export async function getAdminBookings(input: { search?: string; status?: Bookin
       _count: { select: { disputes: true, tickets: true } },
     },
   });
+  return { bookings, total, page, pageCount, pageSize };
 }
