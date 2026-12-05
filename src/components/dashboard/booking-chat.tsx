@@ -33,6 +33,7 @@ type ChatData = {
   channelName: string;
   readBy: string[];
   messages: ChatMessage[];
+  attachments: { id: string; type: "IMAGE" | "DOCUMENT" | "VIDEO"; mimeType: string; sizeBytes: number; altText: string | null; createdAt: Date; owner: { name: string } }[];
   hasMore: boolean;
 };
 
@@ -46,6 +47,8 @@ export function BookingChat({ data, backHref, nonce }: { data: ChatData; backHre
   const [hasMore, setHasMore] = useState(data.hasMore);
   const [ablyReady, setAblyReady] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
   const [loadingOlder, startLoadingOlder] = useTransition();
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
@@ -93,6 +96,35 @@ export function BookingChat({ data, backHref, nonce }: { data: ChatData; backHre
     };
   }, [ablyReady, data.booking.id, data.channelName, data.currentUserId, router]);
 
+  async function uploadAttachment(file: File) {
+    setUploadError("");
+    setUploading(true);
+    try {
+      const signatureResponse = await fetch("/api/messaging/attachments/upload-signature", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: data.booking.id, mimeType: file.type, sizeBytes: file.size, fileName: file.name }),
+      });
+      const signature = await signatureResponse.json();
+      if (!signatureResponse.ok) throw new Error(signature.error || "Could not prepare the private upload.");
+      const payload = new FormData();
+      payload.set("file", file); payload.set("api_key", signature.apiKey); payload.set("timestamp", String(signature.timestamp));
+      payload.set("folder", signature.folder); payload.set("public_id", signature.publicId); payload.set("overwrite", "false");
+      payload.set("allowed_formats", signature.allowedFormats); payload.set("signature", signature.signature);
+      const uploadResponse = await fetch(signature.uploadUrl, { method: "POST", body: payload });
+      const uploaded = await uploadResponse.json();
+      if (!uploadResponse.ok) throw new Error("Private storage rejected the file. Please try another file.");
+      const completeResponse = await fetch("/api/messaging/attachments/complete-upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId: data.booking.id, publicId: uploaded.public_id, resourceType: uploaded.resource_type, mimeType: file.type, sizeBytes: file.size, fileName: file.name }),
+      });
+      const completed = await completeResponse.json();
+      if (!completeResponse.ok) throw new Error(completed.error || "The uploaded file could not be verified.");
+      router.refresh();
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "Attachment upload failed.");
+    } finally { setUploading(false); }
+  }
+
   async function loadOlder() {
     const oldest = messages[0];
     if (!oldest) return;
@@ -133,6 +165,7 @@ export function BookingChat({ data, backHref, nonce }: { data: ChatData; backHre
           <p className="mt-3 text-sm text-slate-600">Use this private conversation to coordinate details for this booking. Only the customer and the assigned professional or agency contacts can access it.</p>
         </header>
 
+        {data.attachments.length ? <div className="border-b border-midnight/10 bg-white px-4 py-3 sm:px-6"><p className="mb-2 text-xs font-bold text-midnight">Booking attachments</p><ul className="flex flex-wrap gap-2">{data.attachments.map((file) => <li key={file.id}><a href={`/api/messaging/attachments/${file.id}/download`} className="inline-flex items-center gap-2 rounded-xl border border-midnight/10 bg-slate-50 px-3 py-2 text-xs font-semibold text-midnight hover:border-peach-deep"><span>{file.type === "IMAGE" ? "Photo" : "PDF"}</span><span className="max-w-40 truncate">{file.altText || "Attachment"}</span><span className="text-slate-400">{(file.sizeBytes / 1024 / 1024).toFixed(1)} MB</span></a></li>)}</ul></div> : null}
         <div className="max-h-[58vh] min-h-64 space-y-3 overflow-y-auto bg-slate-50/70 p-4 sm:p-6">
           {hasMore ? <div className="text-center"><button type="button" onClick={loadOlder} disabled={loadingOlder} className="rounded-full border border-midnight/15 bg-white px-4 py-2 text-xs font-bold text-midnight disabled:opacity-50">{loadingOlder ? "Loading..." : "Load older messages"}</button></div> : null}
           {historyError ? <p className="text-center text-xs text-rose-700">{historyError}</p> : null}
@@ -163,6 +196,8 @@ export function BookingChat({ data, backHref, nonce }: { data: ChatData; backHre
             <textarea id="booking-chat-message" name="body" required maxLength={4000} rows={2} placeholder="Write a message..." className="min-h-12 min-w-0 flex-1 resize-y rounded-2xl border border-midnight/15 bg-white px-4 py-3 text-sm text-midnight outline-none transition focus:border-peach-deep focus:ring-2 focus:ring-peach/30" />
             <button type="submit" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-full bg-midnight px-5 text-sm font-bold text-white transition hover:bg-midnight/90 disabled:cursor-not-allowed disabled:opacity-50" disabled={isSending} aria-busy={isSending}><Send className="mr-2 inline h-4 w-4" />{isSending ? "Sending..." : "Send"}</button>
           </form>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-midnight/15 px-4 py-2 text-xs font-bold text-midnight hover:border-peach-deep"><input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={uploading} onChange={(event) => { const file = event.currentTarget.files?.[0]; if (file) void uploadAttachment(file); event.currentTarget.value = ""; }} />{uploading ? "Uploading private file…" : "Attach photo / PDF"}</label><p className="text-[11px] text-slate-400">JPG, PNG, WEBP or PDF · max 10 MB</p></div>
+          {uploadError ? <p role="alert" className="mt-2 text-xs text-rose-700">{uploadError}</p> : null}
           <p className="mt-2 text-[11px] text-slate-400">Maximum 4,000 characters per message. Messages can be edited or deleted for 15 minutes; deletions remain in the conversation record.</p>
         </div>
       </section>
