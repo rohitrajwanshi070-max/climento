@@ -149,3 +149,14 @@ A passing preflight is not a provider connectivity test and does not establish t
 - [ ] Independent security review, accessibility/performance review, legal sign-off and named incident owner.
 
 No production deployment, live charge, refund or payout is initiated by this preflight.
+
+
+## 10. Private identity-document processing
+
+Provider/agency verification documents are stored as authenticated Cloudinary assets under a request-scoped folder. Uploads are limited to PDF/JPG/PNG, 10 MB per file, five files and 30 MB total per request. The application does not expose public URLs. A document remains quarantined until the configured malware scanner returns an explicit clean result; inconclusive or unavailable scans are marked SCAN_FAILED and cannot be downloaded by reviewers or approved. Verification approval requires at least one clean document and rejects any attached document that is not clean.
+
+Configure a private HTTPS malware-scanner adapter using `MALWARE_SCANNER_URL` and `MALWARE_SCANNER_TOKEN`. The adapter receives a multipart POST with field `file` and must return JSON with exactly one conclusive signal: `{ "clean": true, "engine": "ClamAV", "signature": null }` or `{ "infected": true, "engine": "ClamAV", "signature": "..." }`. The app fails closed when the scanner is missing, times out, returns non-2xx, or gives an inconclusive response. The adapter should run a maintained ClamAV engine/signature database, enforce request-size/time limits, avoid retaining document bytes, and emit its own health metrics.
+
+Set `IDENTITY_DOCUMENT_RETENTION_DAYS` to a value from 30 to 3650 only after legal review. The decision date schedules `retentionUntil`; a daily authenticated POST to `/api/cron/verification-documents/retention` deletes expired authenticated Cloudinary raw/image assets and marks their database records deleted. Configure the scheduler to send `Authorization: Bearer <CRON_SECRET>`; alert on non-2xx, `failed > 0`, or `hasMore = true`. Do not schedule the job until the retention period is approved and the scanner/storage accounts are configured.
+
+The repository contains the scanner adapter contract and fail-closed integration, not a hosted malware-scanning service. A production scanner endpoint, its credentials, approved retention duration, Cloudinary test and scheduled worker are external setup gates and are not represented as completed by CI.
