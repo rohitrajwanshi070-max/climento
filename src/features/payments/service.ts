@@ -415,10 +415,14 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
       const entity = root.payload?.subscription?.entity;
       if (!entity?.id || !entity.status) throw new Error("Razorpay subscription event is missing its subscription ID or status.");
       const expectedStatus: Record<string, string> = {
+        "subscription.pending": "pending",
+        "subscription.authenticated": "authenticated",
         "subscription.activated": "active",
         "subscription.charged": "active",
         "subscription.cancelled": "cancelled",
         "subscription.halted": "halted",
+        "subscription.paused": "paused",
+        "subscription.resumed": "active",
         "subscription.completed": "completed",
       };
       const expected = expectedStatus[eventType];
@@ -429,8 +433,9 @@ export async function processRazorpayWebhookEvent(eventId: string, eventType: st
       });
       if (!subscription) throw new Error("Razorpay subscription is not linked to a Climento subscription.");
       const nextStatus = eventType === "subscription.cancelled" ? "CANCELLED"
-        : eventType === "subscription.halted" ? "PAST_DUE"
-        : eventType === "subscription.completed" ? "EXPIRED" : "ACTIVE";
+        : eventType === "subscription.halted" || eventType === "subscription.paused" ? "PAST_DUE"
+        : eventType === "subscription.completed" ? "EXPIRED"
+        : eventType === "subscription.pending" || eventType === "subscription.authenticated" ? "TRIALING" : "ACTIVE";
       const periodStart = entity.current_start;
       const periodEnd = entity.current_end;
       if (eventType === "subscription.charged" || eventType === "subscription.activated") {
