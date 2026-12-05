@@ -48,7 +48,7 @@ export async function submitVerificationRequest(userId: string, role: Role, inpu
 }
 
 export async function getPendingVerificationRequests() {
- return prisma.verificationRequest.findMany({where:{status:"PENDING"},orderBy:{createdAt:"asc"},take:100,select:{id:true,legalName:true,businessType:true,registrationReference:true,websiteUrl:true,explanation:true,createdAt:true,provider:{select:{displayName:true,slug:true}},agency:{select:{name:true,slug:true}},submittedBy:{select:{name:true,email:true}}}});
+ return prisma.verificationRequest.findMany({where:{status:"PENDING"},orderBy:{createdAt:"asc"},take:100,select:{id:true,legalName:true,businessType:true,registrationReference:true,websiteUrl:true,explanation:true,createdAt:true,provider:{select:{displayName:true,slug:true}},agency:{select:{name:true,slug:true}},submittedBy:{select:{name:true,email:true}},documents:{where:{deletedAt:null},orderBy:{createdAt:"desc"},select:{id:true,originalName:true,mimeType:true,sizeBytes:true,scanStatus:true}}}});
 }
 
 export async function reviewVerificationRequest(adminId: string,input:ReviewVerificationInput):Promise<Result>{
