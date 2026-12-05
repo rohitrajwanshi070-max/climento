@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { verifyRazorpayWebhookSignature } from "@/lib/payments/razorpay";
 import { processRazorpayWebhookEvent } from "@/features/payments/service";
-import { isValidWebhookEnvelope } from "@/lib/payment-webhook";
+import { isValidWebhookEnvelope, isValidWebhookEventId } from "@/lib/payment-webhook";
 
 export const runtime = "nodejs";
 
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     }
     const eventType = payload.event;
     const suppliedEventId = request.headers.get("x-razorpay-event-id");
-    if (suppliedEventId && (suppliedEventId.length > 255 || /[\r\n]/.test(suppliedEventId))) {
+    if (suppliedEventId !== null && !isValidWebhookEventId(suppliedEventId)) {
       return NextResponse.json({ error: "Invalid webhook event identifier." }, { status: 400 });
     }
     const eventId = suppliedEventId || createHash("sha256").update(rawBody).digest("hex");
