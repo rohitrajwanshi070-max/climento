@@ -16,9 +16,10 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
       // acceptance and cancellation, preventing cross-workflow deadlocks.
       let booking = await tx.booking.findFirst({
         where: { id: input.bookingId, customer: { userId } },
-        select: { id: true, reference: true, providerId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } } },
+        select: { id: true, reference: true, providerId: true, agencyId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } },
       });
-      if (!booking || !booking.providerId || !booking.provider) return { ok: false as const, error: "This booking cannot be rescheduled online." };
+      if (!booking || (!booking.providerId && !booking.agencyId) || (booking.providerId && !booking.provider) || (booking.agencyId && !booking.agency)) return { ok: false as const, error: "This booking cannot be rescheduled online." };
+      const isProviderBooking = Boolean(booking.providerId);
       const originalStartAt = booking.startAt;
       const originalEndAt = booking.endAt;
       if (booking.status !== "ACCEPTED" || booking.startAt <= new Date()) return { ok: false as const, error: "Only future accepted bookings can be rescheduled online." };
@@ -31,8 +32,9 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
       // Calendar edits and booking requests share this provider lock. Acquire it
       // before the availability row so a proposed slot cannot be deleted while
       // this reschedule request is being created.
-      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Provider" WHERE "id" = ${booking.providerId} FOR UPDATE`);
-      const slot = await tx.availability.findFirst({ where: { id: input.availabilitySlotId, providerId: booking.providerId, status: "AVAILABLE", startsAt: { gt: new Date() } }, select: { id: true, startsAt: true, endsAt: true } });
+      if (isProviderBooking) await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Provider" WHERE "id" = ${booking.providerId} FOR UPDATE`);
+      else await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${booking.agencyId} FOR UPDATE`);
+      const slot = await tx.availability.findFirst({ where: { id: input.availabilitySlotId, ...(isProviderBooking ? { providerId: booking.providerId } : { agencyId: booking.agencyId }), status: "AVAILABLE", startsAt: { gt: new Date() } }, select: { id: true, startsAt: true, endsAt: true } });
       if (!slot) return { ok: false as const, error: "That time slot is no longer available. Refresh and choose another." };
       if (slot.startsAt.getTime() === booking.startAt.getTime()) return { ok: false as const, error: "Choose a different time from your current booking." };
       if (slot.endsAt.getTime() - slot.startsAt.getTime() !== booking.endAt.getTime() - booking.startAt.getTime()) return { ok: false as const, error: "Choose a slot with the same duration as your current booking." };
@@ -48,9 +50,9 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${input.bookingId} FOR UPDATE`);
       booking = await tx.booking.findFirst({
         where: { id: input.bookingId, customer: { userId } },
-        select: { id: true, reference: true, providerId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } } },
+        select: { id: true, reference: true, providerId: true, agencyId: true, status: true, startAt: true, endAt: true, amountPaid: true, provider: { select: { userId: true } }, agency: { select: { ownerId: true } } },
       });
-      if (!booking || !booking.providerId || !booking.provider || booking.status !== "ACCEPTED" || booking.startAt <= new Date() || booking.startAt.getTime() !== originalStartAt.getTime() || booking.endAt.getTime() !== originalEndAt.getTime() || hasPositiveBookingPayment(booking.amountPaid.toString())) {
+      if (!booking || (!booking.providerId && !booking.agencyId) || (booking.providerId && !booking.provider) || (booking.agencyId && !booking.agency) || booking.status !== "ACCEPTED" || booking.startAt <= new Date() || booking.startAt.getTime() !== originalStartAt.getTime() || booking.endAt.getTime() !== originalEndAt.getTime() || hasPositiveBookingPayment(booking.amountPaid.toString())) {
         return { ok: false as const, error: "This booking changed while you were choosing a new time. Refresh and try again." };
       }
       const paymentAfterLock = await tx.payment.findFirst({ where: { bookingId: booking.id, status: { in: [...BOOKING_PAYMENT_REVIEW_STATUSES] } }, select: { id: true } });
@@ -58,7 +60,7 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
       const pendingAfterLock = await tx.rescheduleRequest.findFirst({ where: { bookingId: booking.id, status: "PENDING" }, select: { id: true } });
       if (pendingAfterLock) return { ok: false as const, error: "You already have a reschedule request awaiting the professional's decision." };
 
-      const conflict = await tx.booking.findFirst({ where: { id: { not: booking.id }, providerId: booking.providerId, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: lockedSlot.endsAt }, endAt: { gt: lockedSlot.startsAt } }, select: { id: true } });
+      const conflict = await tx.booking.findFirst({ where: { id: { not: booking.id }, ...(isProviderBooking ? { providerId: booking.providerId } : { agencyId: booking.agencyId }), status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: lockedSlot.endsAt }, endAt: { gt: lockedSlot.startsAt } }, select: { id: true } });
       if (conflict) return { ok: false as const, error: "That time is already reserved. Please choose another slot." };
 
       const request = await tx.rescheduleRequest.create({ data: {
@@ -71,7 +73,7 @@ export async function createCustomerRescheduleRequest(userId: string, input: Cus
         actorId: userId, action: "booking.reschedule.request", entityType: "Booking", entityId: booking.id,
         metadata: { requestId: request.id, previousStartAt: booking.startAt.toISOString(), previousEndAt: booking.endAt.toISOString(), proposedStartAt: lockedSlot.startsAt.toISOString(), proposedEndAt: lockedSlot.endsAt.toISOString() },
       } });
-      await createInAppNotification(tx, { userId: booking.provider.userId, type: "BOOKING_RESCHEDULED", title: "Reschedule request received", body: `The customer has requested a new time for booking ${booking.reference}.`, link: "/provider/bookings" });
+      await createInAppNotification(tx, { userId: booking.provider?.userId ?? booking.agency!.ownerId, type: "BOOKING_RESCHEDULED", title: "Reschedule request received", body: `The customer has requested a new time for booking ${booking.reference}.`, link: isProviderBooking ? "/provider/bookings" : "/agency/bookings" });
       return { ok: true as const };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   } catch (error) {
