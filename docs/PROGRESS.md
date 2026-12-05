@@ -1,6 +1,6 @@
 # CLIMENTO build progress
 
-Last updated: Expanded the desktop/mobile agency-invitation E2E flow to use the seeded database-backed team-member session, accept the invitation through the real server action, assert the success state, and replay the consumed link to verify it cannot be accepted twice. CI verification pending.
+Last updated: Desktop/mobile agency-invitation E2E now completes the real seeded-session acceptance flow and verifies replay rejection. Cookie-authenticated payment and dispute-evidence mutation APIs also have browser regression coverage for cross-origin rejection and unauthenticated same-origin access. Latest CI and CodeQL both pass on commit dab375f.
 
 ### Paid cancellation admin review visibility
 - Admin support inbox now identifies paid-booking cancellation review tickets separately, removes the internal classification prefix from the displayed subject, and shows the linked booking context.
@@ -675,12 +675,19 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - Removed a duplicated private-note label in the support conversation renderer. Internal notes remain visible only to staff under the existing server-side query boundary.
 - This improves review visibility and operator guidance; it does not invent a cancellation/refund policy or automate a refund.
 
-### Authenticated agency invitation browser coverage — 4 Dec 2026
+### Authenticated agency invitation browser coverage — 5 Dec 2026
 - CI seeds isolated, disposable desktop/mobile invitation fixtures only when running against the `climento_ci` database; the fixture script refuses other environments.
-- Playwright verifies that a pre-authenticated, email-verified invited member sees the correct agency invitation and the acceptance action on desktop and mobile.
-- The browser-level server-action POST/acceptance transaction is not yet verified: the Next.js test server aborts that POST in CI before a persisted membership can be confirmed. The UI route and token-boundary tests remain covered; do not treat this as a passing acceptance-flow test.
+- Playwright uses the seeded database-backed team-member session and accepts the invitation through the real server action on desktop and mobile.
+- The browser test verifies the success state, disabled acceptance control and replay rejection after the invitation has been consumed.
+- TypeScript, lint, unit tests, production build, clean-database migrations and desktop/mobile Playwright all pass on commit `9d65eed`; CodeQL also passes.
 
 
 ### Razorpay refund webhook edge-case regression coverage — 4 Dec 2026
 - Expanded refund webhook matching tests to reject missing or mismatched linked payment IDs, non-INR stored payment currency, zero/negative/fractional/unsafe/non-finite paise amounts, and invalid expected reservation amounts.
 - This is deterministic unit coverage for the existing exact-payment/exact-amount guard; it does not replace signed sandbox webhook delivery or live gateway reconciliation.
+
+
+### Cookie-authenticated mutation API browser boundaries — 5 Dec 2026
+- Desktop and mobile Playwright now cover the payment-order, payment-verification, dispute-evidence upload-signature and evidence-completion endpoints.
+- Each endpoint must reject a cross-origin POST before attempting authentication, then reject an unauthenticated same-origin POST with HTTP 401 and a no-store response.
+- Latest verification on commit `dab375f`: clean PostgreSQL migrations, Prisma validation/generation, TypeScript, ESLint, all unit tests, production build, seeded agency fixtures, desktop/mobile Playwright and CodeQL all pass.
