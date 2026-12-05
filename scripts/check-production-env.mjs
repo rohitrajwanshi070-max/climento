@@ -60,6 +60,17 @@ if (storageProvider === "cloudinary") {
   failures.push("Unsupported STORAGE_PROVIDER: " + storageProvider);
 }
 
+optionalGroup("Identity malware scanner", ["MALWARE_SCANNER_URL", "MALWARE_SCANNER_TOKEN"]);
+const malwareScannerUrl = process.env.MALWARE_SCANNER_URL?.trim();
+if (malwareScannerUrl) {
+  try { if (new URL(malwareScannerUrl).protocol !== "https:") failures.push("MALWARE_SCANNER_URL must use HTTPS in production"); }
+  catch { failures.push("MALWARE_SCANNER_URL must be a valid URL"); }
+}
+const identityRetentionDays = process.env.IDENTITY_DOCUMENT_RETENTION_DAYS?.trim();
+if (!identityRetentionDays || !/^\\d+$/.test(identityRetentionDays) || Number(identityRetentionDays) < 30 || Number(identityRetentionDays) > 3650) {
+  failures.push("IDENTITY_DOCUMENT_RETENTION_DAYS must be configured between 30 and 3650 after legal retention review");
+}
+
 optionalGroup("Twilio SMS", ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER"]);
 optionalGroup("WhatsApp Cloud API", ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_TEMPLATE_NAME"]);
 if (!process.env.RAZORPAYX_ACCOUNT_NUMBER?.trim()) {
