@@ -62,7 +62,7 @@ export async function createAccountSubscriptionCheckout(userId: string, role: Ro
         select: { id: true, currentPeriodEnd: true },
       });
       if (existing && existing.currentPeriodEnd > new Date()) throw new Error("You already have a subscription that is active or awaiting payment. Manage it before starting another plan.");
-      const remote = await createRazorpaySubscription({ planId: gatewayPlanId!, accountId, accountType, planCode: plan.code });
+      const remote = await createRazorpaySubscription({ planId: gatewayPlanId!, accountId, accountType, planCode: plan.code, interval });
       if (!remote.id || remote.plan_id !== gatewayPlanId) throw new Error("Razorpay did not confirm the subscription for the selected plan.");
       const now = new Date();
       const row = await tx.subscription.create({
