@@ -68,14 +68,12 @@ export function matchesPaymentWebhookStatus(eventType: string, entityStatus: str
   return false;
 }
 
-
 /** Reject malformed signed envelopes before they reach persistence or event dispatch. */
 export function isValidWebhookEnvelope(value: unknown): value is { event: string } {
-  return value !== null
-    && typeof value === "object"
-    && !Array.isArray(value)
-    && typeof (value as Record<string, unknown>).event === "string"
-    && (value as Record<string, string>).event.length > 0
-    && (value as Record<string, string>).event.length <= 100
-    && !(value as Record<string, string>).event.includes("\\u0000");
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const event = (value as Record<string, unknown>).event;
+  return typeof event === "string"
+    && event.length > 0
+    && event.length <= 100
+    && !event.includes("\u0000");
 }
