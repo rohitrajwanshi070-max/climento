@@ -3,7 +3,7 @@ import { DashboardHome } from "@/components/dashboard/dashboard-home";
 import { getAdminBookings, isBookingStatus } from "@/features/admin/booking-queries";
 import { requireRole } from "@/lib/auth/guards";
 
-type SearchParams = Promise<{ q?: string; status?: string }>;
+type SearchParams = Promise<{ q?: string; status?: string; page?: string }>;
 const statuses = ["PENDING", "ACCEPTED", "REJECTED", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "DISPUTED", "REFUND_PENDING", "REFUNDED"];
 
 function inr(value: { toString(): string }, currency: string) {
@@ -15,7 +15,9 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
   const params = await searchParams;
   const query = (params.q ?? "").trim().slice(0, 100);
   const status = params.status && isBookingStatus(params.status) ? params.status : undefined;
-  const bookings = await getAdminBookings({ search: query, status });
+  const requestedPage = Number.parseInt(params.page ?? "1", 10) || 1;
+  const result = await getAdminBookings({ search: query, status, page: requestedPage });
+  const { bookings, total, page, pageCount } = result;
 
   return (
     <DashboardHome roleLabel={user.role === "SUPER_ADMIN" ? "Super admin" : "Administrator"} heading="Booking operations" description="Search bookings across customers, individual professionals and agencies. Review status history, payment/refund state, reschedule requests and linked support cases." nextStepTitle="Operational controls" nextStepDescription="This workspace is read-only for booking state. Paid cancellations, refunds and disputed bookings must go through the audited finance/support workflows.">
@@ -35,7 +37,7 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
         <button type="submit" className="min-h-11 rounded-full bg-midnight px-5 text-sm font-bold text-white">Filter</button>
         <Link href="/admin/bookings" className="inline-flex min-h-11 items-center justify-center rounded-full border border-midnight/15 px-5 text-sm font-bold text-midnight">Clear</Link>
       </form>
-      <p className="mt-4 text-sm text-slate-500">Showing {bookings.length} latest matching bookings (maximum 100).</p>
+      <p className="mt-4 text-sm text-slate-500">Showing {bookings.length ? (page - 1) * result.pageSize + 1 : 0}–{(page - 1) * result.pageSize + bookings.length} of {total.toLocaleString("en-IN")} matching bookings.</p>
       <div className="mt-5 space-y-4">
         {bookings.length ? bookings.map((booking) => {
           const partner = booking.provider?.displayName ?? booking.agency?.name ?? "Partner unavailable";
@@ -66,6 +68,15 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
           );
         }) : <div className="rounded-2xl border border-midnight/10 bg-white p-8 text-sm text-slate-600">No bookings match these filters.</div>}
       </div>
+      {pageCount > 1 ? (
+        <nav aria-label="Booking operations pages" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-midnight/10 bg-white p-4">
+          <p className="text-sm text-slate-600">Page {page} of {pageCount}</p>
+          <div className="flex gap-2">
+            {page > 1 ? <Link href={{ pathname: "/admin/bookings", query: { ...(query ? { q: query } : {}), ...(status ? { status } : {}), page: String(page - 1) } }} className="inline-flex min-h-10 items-center rounded-full border border-midnight/15 px-4 text-sm font-bold text-midnight hover:bg-ivory">Previous</Link> : null}
+            {page < pageCount ? <Link href={{ pathname: "/admin/bookings", query: { ...(query ? { q: query } : {}), ...(status ? { status } : {}), page: String(page + 1) } }} className="inline-flex min-h-10 items-center rounded-full bg-midnight px-4 text-sm font-bold text-white hover:bg-midnight-raised">Next</Link> : null}
+          </div>
+        </nav>
+      ) : null}
     </DashboardHome>
   );
 }
