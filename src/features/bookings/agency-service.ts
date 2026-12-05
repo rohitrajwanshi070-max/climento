@@ -5,6 +5,8 @@ import { depositFor, parsePercentToBps, parseRupees, splitCommission, toDecimalS
 import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import { agencyMemberCan } from "@/lib/permissions";
+import { evaluateBookingAbuse } from "@/lib/booking-abuse";
+import { isBookingStartInFuture } from "@/constants/booking";
 import { reserveBookingPromotion } from "./promotion";
 import type { BookingRequestInput } from "./schemas";
 import type { AgencyBookingDecisionInput } from "./agency-schemas";
@@ -31,9 +33,19 @@ export async function createAgencyBookingRequest(userId: string, input: BookingR
       if (!customer || customer.user.status !== "ACTIVE" || !customer.user.emailVerifiedAt) return { ok: false as const, error: "Please verify your email and activate your customer account before booking." };
       const pkg = await tx.package.findFirst({
         where: { id: input.packageId, serviceId: input.serviceId, isActive: true, service: { status: "PUBLISHED", agency: { isActive: true, verificationStatus: "VERIFIED", owner: { status: "ACTIVE" } } } },
-        select: { id: true, name: true, tier: true, price: true, currency: true, inclusions: true, service: { select: { id: true, title: true, agencyId: true, agency: { select: { id: true, ownerId: true, name: true, commissionRateOverride: true } } } } },
+        select: { id: true, name: true, tier: true, price: true, currency: true, inclusions: true, service: { select: { id: true, title: true, agencyId: true, agency: { select: { id: true, ownerId: true, name: true, commissionRateOverride: true, members: { where: { userId, status: "ACTIVE" }, take: 1, select: { id: true } } } } } } },
       });
       if (!pkg?.service.agencyId || !pkg.service.agency) return { ok: false as const, error: "This agency package is no longer available. Refresh and try again." };
+      const recentWindow = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const recentPendingRequests = await tx.booking.count({ where: { customerId: customer.id, status: "PENDING", createdAt: { gte: recentWindow } } });
+      const selfBooking = pkg.service.agency.ownerId === userId || pkg.service.agency.members.length > 0;
+      const abuseDecision = evaluateBookingAbuse({ customerUserId: userId, providerUserId: pkg.service.agency.ownerId, recentPendingRequests, duplicateActiveSlot: false, isSelfBooking: selfBooking });
+      if (abuseDecision.blocked) {
+        await tx.auditLog.create({ data: { actorId: userId, action: "booking.abuse.blocked", entityType: "BookingRequest", metadata: { agencyId: pkg.service.agencyId, signals: abuseDecision.signals, recentPendingRequests } } });
+        if (abuseDecision.signals.includes("SELF_BOOKING")) return { ok: false as const, error: "You cannot book services from an agency account you own or belong to." };
+        return { ok: false as const, error: "You have too many pending booking requests. Wait for existing requests to be resolved before creating another." };
+      }
+
       // Serialize agency calendar creation with incoming booking requests.
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Agency" WHERE "id" = ${pkg.service.agencyId} FOR UPDATE`);
       const initial = await tx.availability.findFirst({ where: { id: input.availabilitySlotId, agencyId: pkg.service.agencyId, status: "AVAILABLE", startsAt: { gt: new Date() } }, select: { id: true } });
@@ -41,6 +53,12 @@ export async function createAgencyBookingRequest(userId: string, input: BookingR
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${initial.id} FOR UPDATE`);
       const slot = await tx.availability.findFirst({ where: { id: initial.id, agencyId: pkg.service.agencyId, status: "AVAILABLE" }, select: { id: true, startsAt: true, endsAt: true } });
       if (!slot || slot.startsAt <= new Date()) return { ok: false as const, error: "That time is no longer available. Refresh and choose another slot." };
+      const duplicateActiveSlot = await tx.booking.findFirst({ where: { customerId: customer.id, agencyId: pkg.service.agencyId, status: { in: ["PENDING", "ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: slot.endsAt }, endAt: { gt: slot.startsAt } }, select: { id: true } });
+      const duplicateDecision = evaluateBookingAbuse({ customerUserId: userId, providerUserId: pkg.service.agency.ownerId, recentPendingRequests, duplicateActiveSlot: Boolean(duplicateActiveSlot), isSelfBooking: false });
+      if (duplicateDecision.blocked) {
+        await tx.auditLog.create({ data: { actorId: userId, action: "booking.abuse.blocked", entityType: "BookingRequest", metadata: { agencyId: pkg.service.agencyId, signals: duplicateDecision.signals, recentPendingRequests } } });
+        return { ok: false as const, error: "You already have an active request with this agency for this time. Open your existing booking instead." };
+      }
       const conflict = await tx.booking.findFirst({ where: { agencyId: pkg.service.agencyId, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: slot.endsAt }, endAt: { gt: slot.startsAt } }, select: { id: true } });
       if (conflict) return { ok: false as const, error: "This time is already reserved by the agency. Choose another slot." };
       const settings = await tx.platformSetting.findMany({ where: { key: { in: ["commission.default_bps", "booking.default_deposit_bps"] } }, select: { key: true, value: true } });
@@ -97,13 +115,15 @@ export async function decideAgencyBooking(userId: string, input: AgencyBookingDe
       }
       const initial = await tx.booking.findFirst({ where: { id: input.bookingId, agencyId: access.id }, select: { id: true, status: true, startAt: true, endAt: true, customer: { select: { userId: true } } } });
       if (!initial || initial.status !== "PENDING") return { ok: false as const, error: "This booking is not awaiting an agency decision." };
+      if (input.decision === "ACCEPT" && !isBookingStartInFuture(initial.startAt)) return { ok: false as const, error: "This event time has already started. The request can no longer be accepted online." };
       const slot = await tx.availability.findFirst({ where: { agencyId: access.id, startsAt: initial.startAt, endsAt: initial.endAt, status: "AVAILABLE" }, select: { id: true } });
       if (input.decision === "ACCEPT" && !slot) return { ok: false as const, error: "The matching agency availability slot is no longer open." };
       if (slot) await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Availability" WHERE "id" = ${slot.id} FOR UPDATE`);
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Booking" WHERE "id" = ${initial.id} FOR UPDATE`);
-      const current = await tx.booking.findFirst({ where: { id: initial.id, agencyId: access.id, status: "PENDING" }, select: { id: true } });
+      const current = await tx.booking.findFirst({ where: { id: initial.id, agencyId: access.id, status: "PENDING" }, select: { id: true, startAt: true, endAt: true } });
       if (!current) return { ok: false as const, error: "This booking was already processed." };
       if (input.decision === "ACCEPT") {
+        if (!isBookingStartInFuture(current.startAt) || current.startAt.getTime() !== initial.startAt.getTime() || current.endAt.getTime() !== initial.endAt.getTime()) return { ok: false as const, error: "This event time has changed or already started. Refresh the booking inbox." };
         const lockedSlot = await tx.availability.findFirst({ where: { id: slot!.id, agencyId: access.id, status: "AVAILABLE" }, select: { id: true } });
         if (!lockedSlot) return { ok: false as const, error: "The slot has just been taken. Refresh the booking inbox." };
         const conflict = await tx.booking.findFirst({ where: { id: { not: initial.id }, agencyId: access.id, status: { in: ["ACCEPTED", "CONFIRMED", "IN_PROGRESS"] }, startAt: { lt: initial.endAt }, endAt: { gt: initial.startAt } }, select: { id: true } });

@@ -1,5 +1,13 @@
 
 
+### Booking engine edge-case hardening (5 Dec 2026)
+- Added a shared strict future-start guard to provider and agency acceptance. A pending request whose event has started can no longer be accepted; agency acceptance rechecks the locked booking time before changing state.
+- Agency booking creation now blocks self-booking by the agency owner or active team member, customer pending-request bursts, and duplicate active requests for the same agency/time window. Blocked attempts are audited.
+- Added focused unit coverage for event-start boundaries and booking abuse signals.
+- Existing payment/refund guardrails remain unchanged: paid, failed/in-flight, captured, partially refunded and refunded payment histories are not automatically cancelled/rescheduled through partner/customer cancellation flows.
+- CI/CodeQL verification for this batch is pending.
+
+
 ### Agency booking rescheduling permissions and calendar ownership (5 Dec 2026)
 - Customer reschedule requests now support both individual-provider bookings and agency-owned bookings, selecting the correct provider or agency calendar and notifying the listing owner.
 - Reschedule decisions now support agency owners and active team members only when they hold the existing `agency.bookings.assign` permission; tenant ownership is checked again when the request is re-read under lock.

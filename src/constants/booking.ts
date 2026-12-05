@@ -58,3 +58,8 @@ export function isTerminalStatus(status: BookingStatus): boolean {
 export function holdsSlot(status: BookingStatus): boolean {
   return SLOT_HOLDING_STATUSES.includes(status);
 }
+
+/** A pending request must not be accepted after its event has already started. */
+export function isBookingStartInFuture(startAt: Date, now: Date = new Date()): boolean {
+  return startAt.getTime() > now.getTime();
+}

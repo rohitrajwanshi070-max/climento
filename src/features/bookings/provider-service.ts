@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createInAppNotification } from "@/features/notifications/service";
 import type { ProviderBookingDecisionInput } from "./provider-schemas";
 import { releaseBookingPromotion } from "./promotion";
+import { isBookingStartInFuture } from "@/constants/booking";
 
 type DecisionResult = { ok: true } | { ok: false; error: string };
 
@@ -79,6 +80,10 @@ export async function decideProviderBooking(
         return { ok: true as const };
       }
 
+      if (!isBookingStartInFuture(initialBooking.startAt)) {
+        return { ok: false as const, error: "This event time has already started. The request can no longer be accepted online." };
+      }
+
       // Serialize every acceptance for this provider, not just an identical slot row.
       // Two overlapping calendar slots can be different Availability records; locking
       // the provider prevents concurrent transactions from both passing the overlap query.
@@ -116,6 +121,10 @@ export async function decideProviderBooking(
       });
       if (!booking || booking.providerId !== initialBooking.providerId) {
         return { ok: false as const, error: "This request has already been processed. Refresh your inbox." };
+      }
+
+      if (!isBookingStartInFuture(booking.startAt)) {
+        return { ok: false as const, error: "This event time has already started. The request can no longer be accepted online." };
       }
 
       const conflict = await tx.booking.findFirst({
