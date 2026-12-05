@@ -13,7 +13,7 @@ describe("content security policy", () => {
   it("allows the app and Cloudinary for required media/network access", () => {
     const policy = buildContentSecurityPolicy("nonce", true);
     expect(policy).toContain("img-src 'self' data: blob: https://res.cloudinary.com");
-    expect(policy).toContain("connect-src 'self' https://api.cloudinary.com https://res.cloudinary.com https://api.razorpay.com");
+    expect(policy).toContain("connect-src 'self' https://api.cloudinary.com https://res.cloudinary.com https://api.razorpay.com https://rest.ably.io https://*.ably.io https://*.ably.net wss://*.ably.io wss://*.ably.net wss://*.ably-realtime.com");
     expect(policy).toContain("frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com");
     expect(policy).toContain("media-src 'self' blob: https://res.cloudinary.com");
   });
