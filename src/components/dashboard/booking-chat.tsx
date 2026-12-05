@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Script from "next/script";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useActionState } from "react";
@@ -9,10 +10,27 @@ import { FormAlert } from "@/components/auth/form-controls";
 import { initialFormState } from "@/features/auth/form-state";
 import { sendBookingMessageAction, loadOlderBookingMessagesAction, editBookingMessageAction, deleteBookingMessageAction } from "@/features/messaging/actions";
 
+declare global {
+  interface Window {
+    Ably?: {
+      Realtime: new (options: { authUrl: string }) => {
+        channels: {
+          get(name: string): {
+            subscribe(callback: (message: { data?: unknown }) => void): void;
+            unsubscribe(): void;
+          };
+        };
+        close(): void;
+      };
+    };
+  }
+}
+
 type ChatMessage = { id: string; body: string; createdAt: Date; editedAt?: Date | null; deletedAt?: Date | null; senderId: string; sender: { name: string } };
 type ChatData = {
   booking: { id: string; reference: string; eventName: string | null; serviceTitle: string; customerName: string; professionalName: string };
   currentUserId: string;
+  channelName: string;
   readBy: string[];
   messages: ChatMessage[];
   hasMore: boolean;
@@ -22,10 +40,11 @@ function timeLabel(value: Date) {
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(value));
 }
 
-export function BookingChat({ data, backHref }: { data: ChatData; backHref: string }) {
+export function BookingChat({ data, backHref, nonce }: { data: ChatData; backHref: string; nonce?: string }) {
   const [state, action, isSending] = useActionState(sendBookingMessageAction, initialFormState);
   const [messages, setMessages] = useState(data.messages);
   const [hasMore, setHasMore] = useState(data.hasMore);
+  const [ablyReady, setAblyReady] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [loadingOlder, startLoadingOlder] = useTransition();
   const router = useRouter();
@@ -55,6 +74,25 @@ export function BookingChat({ data, backHref }: { data: ChatData; backHref: stri
     setHasMore(data.hasMore);
   }, [data.messages, data.hasMore]);
 
+  useEffect(() => {
+    if (!ablyReady || !window.Ably) return;
+    const client = new window.Ably.Realtime({
+      authUrl: `/api/messaging/ably-token?bookingId=${encodeURIComponent(data.booking.id)}`,
+    });
+    const channel = client.channels.get(data.channelName);
+    channel.subscribe((message) => {
+      const signal = message.data && typeof message.data === "object"
+        ? message.data as { senderId?: string; readerId?: string }
+        : {};
+      if (signal.senderId === data.currentUserId || signal.readerId === data.currentUserId) return;
+      router.refresh();
+    });
+    return () => {
+      channel.unsubscribe();
+      client.close();
+    };
+  }, [ablyReady, data.booking.id, data.channelName, data.currentUserId, router]);
+
   async function loadOlder() {
     const oldest = messages[0];
     if (!oldest) return;
@@ -71,7 +109,14 @@ export function BookingChat({ data, backHref }: { data: ChatData; backHref: stri
   }
 
   return (
-    <div className="mt-8 space-y-5">
+    <>
+      <Script
+        src="https://cdn.ably.com/lib/ably.min-2.js"
+        strategy="afterInteractive"
+        nonce={nonce}
+        onReady={() => setAblyReady(true)}
+      />
+      <div className="mt-8 space-y-5">
       <Link href={backHref} className="inline-flex items-center gap-2 text-sm font-bold text-midnight hover:text-peach-deep">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to booking
       </Link>
@@ -121,6 +166,7 @@ export function BookingChat({ data, backHref }: { data: ChatData; backHref: stri
           <p className="mt-2 text-[11px] text-slate-400">Maximum 4,000 characters per message. Messages can be edited or deleted for 15 minutes; deletions remain in the conversation record.</p>
         </div>
       </section>
-    </div>
+      </div>
+    </>
   );
 }
