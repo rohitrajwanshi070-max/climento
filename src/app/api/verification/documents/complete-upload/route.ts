@@ -22,8 +22,8 @@ export async function POST(request: Request) {
     if (!requestRecord) return NextResponse.json({ error: "Pending verification request not found in your account." }, { status: 404 });
     const rule = getVerificationDocumentRule(body.mimeType, body.sizeBytes);
     if (!rule || rule.resourceType !== body.resourceType || !isValidVerificationStorageKey(body.publicId, requestRecord.id)) return NextResponse.json({ error: "Identity document ownership or format could not be verified." }, { status: 400 });
-    const verifiedPublicId = body.publicId;
-    const verifiedFileName = body.fileName;
+    const verifiedPublicId = body.publicId as string;
+    const verifiedFileName = body.fileName as string;
     const cloudName = requireEnv("CLOUDINARY_CLOUD_NAME"), apiKey = requireEnv("CLOUDINARY_API_KEY"), apiSecret = requireEnv("CLOUDINARY_API_SECRET");
     const metadataUrl = `https://api.cloudinary.com/v1_1/${cloudName}/resources/${rule.resourceType}/authenticated/${body.publicId.split("/").map(encodeURIComponent).join("/")}`;
     const metadataResponse = await fetch(metadataUrl, { headers: { Authorization: `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}` }, cache: "no-store", signal: AbortSignal.timeout(10000) });
