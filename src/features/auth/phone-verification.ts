@@ -30,18 +30,19 @@ export async function requestPhoneVerification(userId: string): Promise<{ ok: tr
 export async function confirmPhoneVerification(userId: string, code: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true } });
   if (!user?.phone || !PHONE_E164.test(user.phone)) return { ok: false, error: "Save a valid phone number before verifying it." };
-  const tokenHash = hashToken(userId + ":" + user.phone + ":" + code);
+  const verifiedPhone = user.phone;
+  const tokenHash = hashToken(userId + ":" + verifiedPhone + ":" + code);
   const token = await prisma.authToken.findUnique({ where: { tokenHash } });
-  if (!token || token.userId !== userId || token.type !== "PHONE_VERIFICATION" || token.targetPhone !== user.phone || token.usedAt || token.expiresAt.getTime() <= Date.now()) {
+  if (!token || token.userId !== userId || token.type !== "PHONE_VERIFICATION" || token.targetPhone !== verifiedPhone || token.usedAt || token.expiresAt.getTime() <= Date.now()) {
     return { ok: false, error: "That verification code is invalid or expired. Request a new code." };
   }
   try {
     await prisma.$transaction(async (tx) => {
       const claimed = await tx.authToken.updateMany({ where: { id: token.id, usedAt: null, expiresAt: { gt: new Date() } }, data: { usedAt: new Date() } });
       if (claimed.count !== 1) throw new Error("PHONE_CODE_ALREADY_USED");
-      const updated = await tx.user.updateMany({ where: { id: userId, phone: user.phone }, data: { phoneVerifiedAt: new Date() } });
+      const updated = await tx.user.updateMany({ where: { id: userId, phone: verifiedPhone }, data: { phoneVerifiedAt: new Date() } });
       if (updated.count !== 1) throw new Error("PHONE_NUMBER_CHANGED");
-      await tx.auditLog.create({ data: { actorId: userId, action: "user.phone.verified", entityType: "User", entityId: userId, metadata: { phoneLastFour: user.phone.slice(-4) } } });
+      await tx.auditLog.create({ data: { actorId: userId, action: "user.phone.verified", entityType: "User", entityId: userId, metadata: { phoneLastFour: verifiedPhone.slice(-4) } } });
     });
     return { ok: true };
   } catch {
