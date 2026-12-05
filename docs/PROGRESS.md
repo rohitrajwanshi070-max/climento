@@ -752,3 +752,10 @@ Keep deployment manual. Do not connect the GitHub repository to Netlify or enabl
 - The cancellation transaction serializes against the provider/agency calendar and booking rows, rechecks payment state after locks, releases the booked availability slot, releases reserved promotion usage, cancels pending reschedule requests, records booking history/audit metadata and notifies the customer.
 - Agency members must still have active booking-management permission; read-only members cannot cancel.
 - Paid or payment-in-progress bookings remain blocked from self-service cancellation and must go through support for gateway/refund reconciliation. This action does not initiate refunds.
+
+### Admin workspace pagination — 5 Dec 2026
+- Replaced the single-page 100-record cap in user management, professional management and booking operations with database-backed pagination (25 records per page).
+- Added total matching-record counts, stable newest-first ordering with an ID tie-breaker, bounded page selection and Previous/Next navigation.
+- Search terms and booking status filters are preserved while navigating pages; invalid or out-of-range page values are safely clamped.
+- Admin lists now fetch only the requested page rather than loading up to 100 full records into each server render.
+- Existing role guards, audit-logged account/listing actions and read-only booking-state boundary remain unchanged.
