@@ -9,7 +9,7 @@ export async function getVerificationRequestForAccount(userId: string, role: Rol
   if (role === "PROVIDER") {
     const p = await prisma.provider.findUnique({where:{userId},select:{id:true}});
     if (!p) return null;
-    return prisma.verificationRequest.findFirst({where:{providerId:p.id},orderBy:{createdAt:"desc"},select:{id:true,legalName:true,businessType:true,registrationReference:true,websiteUrl:true,explanation:true,status:true,adminNote:true,createdAt:true}});
+    return prisma.verificationRequest.findFirst({where:{providerId:p.id},orderBy:{createdAt:"desc"},select:{id:true,legalName:true,businessType:true,registrationReference:true,websiteUrl:true,explanation:true,status:true,adminNote:true,createdAt:true,documents:{where:{deletedAt:null},orderBy:{createdAt:"desc"},select:{id:true,originalName:true,mimeType:true,sizeBytes:true,scanStatus:true,createdAt:true}}}});
   }
   if (role === "AGENCY_OWNER") {
     const a = await prisma.agency.findFirst({where:{ownerId:userId},select:{id:true}});
